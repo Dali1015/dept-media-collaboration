@@ -1,0 +1,47 @@
+<view class="page">
+  <!-- 选择活动 + 首次完整发布 -->
+  <view class="card">
+    <view class="title">选择已承接活动</view>
+    <picker class="picker" mode="selector" range="{{activities}}" range-key="name" value="{{activityIndex}}" bindchange="onPickActivity">
+      <view class="picker-value">{{activityIndex >= 0 ? activities[activityIndex].name : '请选择活动'}}</view>
+    </picker>
+    <button class="btn" type="primary" bindtap="onPublishAll">首次完整发布全部草稿</button>
+  </view>
+
+  <!-- 新建任务表单 -->
+  <view class="card">
+    <view class="title">新建任务</view>
+    <input class="input" placeholder="任务名（必填）" value="{{name}}" data-field="name" bindinput="onInput" />
+    <picker class="picker" mode="selector" range="{{categories}}" range-key="label" value="{{categoryIndex}}" bindchange="onPickCategory">
+      <view class="picker-value">类别：{{categories[categoryIndex].label}}</view>
+    </picker>
+    <input class="input" placeholder="交付物（逗号分隔，如 photo,raw_video）" value="{{deliverables}}" data-field="deliverables" bindinput="onInput" />
+    <picker class="picker" mode="selector" range="{{modes}}" range-key="label" value="{{modeIndex}}" bindchange="onPickMode">
+      <view class="picker-value">分派模式：{{modes[modeIndex].label}}</view>
+    </picker>
+    <input class="input" type="number" placeholder="名额（必填）" value="{{quota}}" data-field="quota" bindinput="onInput" />
+    <button class="btn" type="primary" loading="{{saving}}" bindtap="onSave">创建任务</button>
+  </view>
+
+  <!-- 任务列表 -->
+  <view class="card">
+    <view class="title">任务列表</view>
+    <view wx:if="{{loading}}" class="checking">加载中…</view>
+    <view wx:elif="{{!tasks.length}}" class="checking">暂无任务</view>
+    <view wx:else>
+      <view class="row" wx:for="{{tasks}}" wx:key="_id">
+        <view class="row-info">
+          <view class="row-name">{{item.name}}</view>
+          <view class="row-meta">{{item.category}} · {{item.mode}} · 名额 {{item.quota}}</view>
+          <view class="row-status">{{item.publishLabel}} · 责任人 {{item.deliverOwnerId || '待定'}}</view>
+        </view>
+        <view class="row-actions">
+          <button wx:if="{{item.publishStatus === 'draft'}}" class="mini-btn mini-btn-primary" size="mini" bindtap="onAddToScope" data-id="{{item._id}}">纳入范围</button>
+          <button wx:if="{{item.publishStatus === 'published'}}" class="mini-btn" size="mini" bindtap="onRemoveScope" data-id="{{item._id}}">移出范围</button>
+          <button wx:if="{{item.publishStatus === 'published'}}" class="mini-btn" size="mini" bindtap="onAssign" data-id="{{item._id}}">分派</button>
+          <button wx:if="{{item.publishStatus === 'published'}}" class="mini-btn" size="mini" bindtap="onRemoveMember" data-id="{{item._id}}">移出成员</button>
+        </view>
+      </view>
+    </view>
+  </view>
+</view>

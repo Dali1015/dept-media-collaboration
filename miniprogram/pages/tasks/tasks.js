@@ -1,0 +1,285 @@
+const taskSvc = require('../../services/task');
+const activitySvc = require('../../services/activity');
+
+const PUBLISH_LABELS = { draft: '草稿', published: '已发布', removed_from_scope: '已移出' };
+const CATEGORIES = [
+  { value: 'photo', label: '摄影' },
+  { value: 'video', label: '摄像' },
+  { value: 'editing', label: '剪辑' },
+  { value: 'composite', label: '整体小组' }
+];
+const MODES = [
+  { value: 'assigned', label: '直接分派' },
+  { value: 'open_claim', label: '开放认领' }
+];
+
+function friendly(code) {
+  const map = {
+    AUTH_DENIED: '无权限操作',
+    AUTH_NOT_BOUND: '尚未登录',
+    GEN_INVALID: '请填写完整信息',
+    ACT_NOT_ACCEPTED: '该活动尚未被承接',
+    ACT_NOT_EDITABLE: '当前状态不可编辑',
+    ACT_BAD_STATE: '当前状态不可操作',
+    TASK_BAD_STATE: '任务状态不允许该操作',
+    GEN_INTERNAL: '操作失败，请重试'
+  };
+  return map[code] || '操作失败，请重试';
+}
+
+function currentActivity(data) {
+  return data.activities[data.activityIndex];
+}
+
+Page({
+  data: {
+    loading: false,
+    saving: false,
+    activities: [],
+    activityIndex: -1,
+    tasks: [],
+    categories: CATEGORIES,
+    modes: MODES,
+    // 创建任务表单
+    name: '',
+    categoryIndex: 0,
+    deliverables: '',
+    modeIndex: 0,
+    quota: ''
+  },
+
+  onShow() {
+    this.load();
+  },
+
+  async load() {
+    this.setData({ loading: true });
+    try {
+      const [acts, tks] = await Promise.all([activitySvc.listActivities(), taskSvc.listTasks()]);
+      const activities = (acts.activities || []).filter(
+        (a) => a.reviewStatus === 'accepted' && a.closeStatus === 'open'
+      );
+      const tasks = (tks.tasks || []).map((t) => ({
+        ...t,
+        publishLabel: PUBLISH_LABELS[t.publishStatus] || t.publishStatus
+      }));
+      this.setData({ activities, tasks });
+    } catch (e) {
+      wx.showToast({ title: friendly(e.code), icon: 'none' });
+    } finally {
+      this.setData({ loading: false });
+    }
+  },
+
+  onPickActivity(e) {
+    this.setData({ activityIndex: Number(e.detail.value) });
+  },
+  onPickCategory(e) {
+    this.setData({ categoryIndex: Number(e.detail.value) });
+  },
+  onPickMode(e) {
+    this.setData({ modeIndex: Number(e.detail.value) });
+  },
+  onInput(e) {
+    const field = e.currentTarget.dataset.field;
+    this.setData({ [field]: e.detail.value });
+  },
+
+  resetForm() {
+    this.setData({ name: '', categoryIndex: 0, deliverables: '', modeIndex: 0, quota: '' });
+  },
+
+  async onSave() {
+    const d = this.data;
+    const act = currentActivity(d);
+    if (!act) {
+      wx.showToast({ title: '请先选择已承接活动', icon: 'none' });
+      return;
+    }
+    if (!d.name) {
+      wx.showToast({ title: '请填写任务名', icon: 'none' });
+      return;
+    }
+    const deliverables = d.deliverables
+      .split(/[,，\s]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (!deliverables.length) {
+      wx.showToast({ title: '请填写交付物（逗号分隔）', icon: 'none' });
+      return;
+    }
+    const quota = parseInt(d.quota, 10);
+    if (!quota || quota < 1) {
+      wx.showToast({ title: '名额至少为 1', icon: 'none' });
+      return;
+    }
+    const payload = {
+      activityId: act._id,
+      name: d.name,
+      category: CATEGORIES[d.categoryIndex].value,
+      deliverables,
+      mode: MODES[d.modeIndex].value,
+      quota
+    };
+    this.setData({ saving: true });
+    try {
+      await taskSvc.createTask(payload);
+      wx.showToast({ title: '已创建任务', icon: 'success' });
+      this.resetForm();
+      this.load();
+    } catch (e) {
+      wx.showToast({ title: friendly(e.code), icon: 'none' });
+    } finally {
+      this.setData({ saving: false });
+    }
+  },
+
+  // 首次完整发布：一次性发布选中活动的全部草稿任务（CLOSE-004）。
+  async onPublishAll() {
+    const d = this.data;
+    const act = currentActivity(d);
+    if (!act) {
+      wx.showToast({ title: '请选择已承接活动', icon: 'none' });
+      return;
+    }
+    const draftIds = d.tasks
+      .filter((t) => t.activityId === act._id && t.publishStatus === 'draft')
+      .map((t) => t._id);
+    if (!draftIds.length) {
+      wx.showToast({ title: '该活动没有草稿任务', icon: 'none' });
+      return;
+    }
+    try {
+      await taskSvc.publishFirstFullSet(act._id, draftIds);
+      wx.showToast({ title: '已首次完整发布', icon: 'success' });
+      this.load();
+    } catch (e) {
+      wx.showToast({ title: friendly(e.code), icon: 'none' });
+    }
+  },
+
+  // 范围新增：活动已首次发布后，将单个草稿任务纳入范围（changeScope added）。
+  onAddToScope(e) {
+    const taskId = e.currentTarget.dataset.id;
+    const t = this.data.tasks.find((x) => x._id === taskId);
+    if (!t) return;
+    const that = this;
+    wx.showModal({
+      title: '纳入范围',
+      content: '把「' + t.name + '」纳入必要范围，整体生效',
+      editable: true,
+      placeholderText: '请填写变更原因',
+      success: async (r) => {
+        if (!r.confirm) return;
+        const reason = (r.content || '').trim();
+        if (!reason) {
+          wx.showToast({ title: '请填写原因', icon: 'none' });
+          return;
+        }
+        try {
+          await taskSvc.changeScope(t.activityId, [taskId], [], reason);
+          wx.showToast({ title: '已纳入范围', icon: 'success' });
+          that.load();
+        } catch (err) {
+          wx.showToast({ title: friendly(err.code), icon: 'none' });
+        }
+      }
+    });
+  },
+
+  // 范围移除：将已发布任务移出范围（changeScope removed），历史不删。
+  onRemoveScope(e) {
+    const taskId = e.currentTarget.dataset.id;
+    const t = this.data.tasks.find((x) => x._id === taskId);
+    if (!t) return;
+    const that = this;
+    wx.showModal({
+      title: '移出范围',
+      content: '把「' + t.name + '」移出必要范围，历史保留',
+      editable: true,
+      placeholderText: '请填写变更原因',
+      success: async (r) => {
+        if (!r.confirm) return;
+        const reason = (r.content || '').trim();
+        if (!reason) {
+          wx.showToast({ title: '请填写原因', icon: 'none' });
+          return;
+        }
+        try {
+          await taskSvc.changeScope(t.activityId, [], [taskId], reason);
+          wx.showToast({ title: '已移出范围', icon: 'success' });
+          that.load();
+        } catch (err) {
+          wx.showToast({ title: friendly(err.code), icon: 'none' });
+        }
+      }
+    });
+  },
+
+  // 直接分派：输入干事 memberId，立即生效并作为交付责任人。
+  onAssign(e) {
+    const taskId = e.currentTarget.dataset.id;
+    const that = this;
+    wx.showModal({
+      title: '直接分派',
+      content: '输入干事成员 ID（后续将提供成员选择器）',
+      editable: true,
+      placeholderText: '成员 ID',
+      success: async (r) => {
+        if (!r.confirm) return;
+        const memberId = (r.content || '').trim();
+        if (!memberId) {
+          wx.showToast({ title: '请输入成员 ID', icon: 'none' });
+          return;
+        }
+        try {
+          await taskSvc.assignParticipant(taskId, memberId, true);
+          wx.showToast({ title: '已分派', icon: 'success' });
+          that.load();
+        } catch (err) {
+          wx.showToast({ title: friendly(err.code), icon: 'none' });
+        }
+      }
+    });
+  },
+
+  // 移出成员：输入成员 ID 与原因，调整留痕（CL-003）。
+  onRemoveMember(e) {
+    const taskId = e.currentTarget.dataset.id;
+    const that = this;
+    wx.showModal({
+      title: '移出成员',
+      content: '输入要移出的成员 ID',
+      editable: true,
+      placeholderText: '成员 ID',
+      success: (r1) => {
+        if (!r1.confirm) return;
+        const memberId = (r1.content || '').trim();
+        if (!memberId) {
+          wx.showToast({ title: '请输入成员 ID', icon: 'none' });
+          return;
+        }
+        wx.showModal({
+          title: '调整原因',
+          editable: true,
+          placeholderText: '请填写调整原因',
+          success: async (r2) => {
+            if (!r2.confirm) return;
+            const reason = (r2.content || '').trim();
+            if (!reason) {
+              wx.showToast({ title: '请填写原因', icon: 'none' });
+              return;
+            }
+            try {
+              await taskSvc.adjustParticipant(taskId, { removeMemberId: memberId, reason });
+              wx.showToast({ title: '已移出成员', icon: 'success' });
+              that.load();
+            } catch (err) {
+              wx.showToast({ title: friendly(err.code), icon: 'none' });
+            }
+          }
+        });
+      }
+    });
+  }
+});
