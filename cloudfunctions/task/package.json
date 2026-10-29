@@ -1,0 +1,10 @@
+{
+  "name": "task",
+  "version": "1.0.0",
+  "description": "影像任务组织、发布与人员调整云函数（US3）",
+  "main": "index.js",
+  "private": true,
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3"
+  }
+}
