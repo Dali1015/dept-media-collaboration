@@ -1,0 +1,10 @@
+{
+  "name": "supplement",
+  "version": "1.0.0",
+  "description": "已关闭活动的独立关联补充工作云函数（US9）",
+  "main": "index.js",
+  "private": true,
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3"
+  }
+}

@@ -1,0 +1,153 @@
+/**
+ * supplement 云函数业务逻辑：已关闭活动的独立关联补充工作（SUP-001~005、CL-011）。
+ * 行政录入补充需求（create），负责人承接后创建任务并发布（accept）。
+ * 补充工作按自身生命周期处理，不改变原活动的关闭状态与完成时间。
+ * 纯逻辑（无 wx-server-sdk 直接依赖），由契约测试注入 fake store 直接调用。
+ */
+
+const { CODES, fail } = require('./shared/errors');
+const {
+  ACTIVITY_TYPE,
+  ACTIVITY_REVIEW,
+  ACTIVITY_CLOSE,
+  MAJOR_CHANGE,
+  TASK_CATEGORY,
+  DELIVERABLES,
+  TASK_MODE,
+  TASK_PUBLISH,
+  TASK_EXEC
+} = require('./shared/constants');
+const { writeAudit } = require('./shared/audit');
+const { writeNotify } = require('./shared/notify');
+
+function validCategory(c) {
+  return Object.values(TASK_CATEGORY).indexOf(c) >= 0;
+}
+function validDeliverables(list) {
+  return (
+    Array.isArray(list) && list.length > 0 && list.every((d) => Object.values(DELIVERABLES).indexOf(d) >= 0)
+  );
+}
+function validMode(m) {
+  return Object.values(TASK_MODE).indexOf(m) >= 0;
+}
+function validQuota(q) {
+  return typeof q === 'number' && q >= 1;
+}
+
+/** 补充分派任务字段（与 task.createTask 的最小可发布子集一致）。 */
+function parseTaskSpec(taskSpec) {
+  if (!taskSpec || typeof taskSpec !== 'object') fail(CODES.GEN_INVALID, 'taskSpec required');
+  const { name, category, deliverables } = taskSpec;
+  if (!name) fail(CODES.GEN_INVALID, 'taskSpec.name required');
+  if (!validCategory(category)) fail(CODES.GEN_INVALID, 'invalid category');
+  if (!validDeliverables(deliverables)) fail(CODES.GEN_INVALID, 'invalid deliverables');
+  const mode = taskSpec.mode === undefined ? TASK_MODE.ASSIGNED : taskSpec.mode;
+  if (!validMode(mode)) fail(CODES.GEN_INVALID, 'invalid mode');
+  const quota = taskSpec.quota === undefined ? 1 : taskSpec.quota;
+  if (!validQuota(quota)) fail(CODES.GEN_INVALID, 'invalid quota');
+  return { name, category, deliverables, mode, quota };
+}
+
+const actions = {
+  /** SUP-001/003：行政录入补充需求，独立关联已关闭原活动，不重开原活动。 */
+  'supplement.create': async (store, ctx, args) => {
+    const { originActivityId, requirement } = args || {};
+    if (!originActivityId) fail(CODES.GEN_INVALID, 'originActivityId required');
+    if (!requirement) fail(CODES.GEN_INVALID, 'requirement required');
+
+    const origin = await store.get('activities', originActivityId);
+    if (!origin) fail(CODES.GEN_INVALID, 'origin activity not found');
+    if (origin.closeStatus !== ACTIVITY_CLOSE.CLOSED) {
+      fail(CODES.ACT_NOT_CLOSED, 'origin activity must be closed');
+    }
+
+    const a = await store.insert('activities', {
+      type: ACTIVITY_TYPE.SUPPLEMENT,
+      originActivityId,
+      name: origin.name || null,
+      mediaRequirement: requirement,
+      reviewStatus: ACTIVITY_REVIEW.PENDING_REVIEW, // 待负责人承接（未承接不发布，US09-AC02）
+      majorChangeStatus: MAJOR_CHANGE.NONE,
+      closeStatus: ACTIVITY_CLOSE.OPEN,
+      createdBy: ctx.memberId
+    });
+
+    await writeAudit(store, {
+      actorId: ctx.memberId,
+      roleAtOp: ctx.roles,
+      type: 'supplement_create',
+      objectType: 'activity',
+      objectId: a._id,
+      result: 'success',
+      after: { type: ACTIVITY_TYPE.SUPPLEMENT, originActivityId, requirement }
+    });
+    return { supplementActivityId: a._id };
+  },
+
+  /** SUP-003/004：负责人承接并按 taskSpec 创建任务后立即发布；原活动须保持已关闭不构成障碍。 */
+  'supplement.accept': async (store, ctx, args) => {
+    const { supplementActivityId, taskSpec } = args || {};
+    if (!supplementActivityId) fail(CODES.GEN_INVALID, 'supplementActivityId required');
+
+    return store.runTransaction(async (tx) => {
+      const a = await tx.get('activities', supplementActivityId);
+      if (!a) fail(CODES.GEN_INVALID, 'supplement activity not found');
+      if (a.type !== ACTIVITY_TYPE.SUPPLEMENT) fail(CODES.GEN_INVALID, 'not a supplement activity');
+      if (a.reviewStatus !== ACTIVITY_REVIEW.PENDING_REVIEW) {
+        fail(CODES.ACT_BAD_STATE, 'supplement not awaiting accept');
+      }
+
+      // 原活动须保持已关闭（SUP-002）：既验证其仍关闭，也不改动其任何字段。
+      const origin = await tx.get('activities', a.originActivityId);
+      if (!origin || origin.closeStatus !== ACTIVITY_CLOSE.CLOSED) {
+        fail(CODES.ACT_NOT_CLOSED, 'origin activity not closed');
+      }
+
+      const spec = parseTaskSpec(taskSpec);
+      const now = new Date();
+
+      await tx.update('activities', supplementActivityId, {
+        reviewStatus: ACTIVITY_REVIEW.ACCEPTED,
+        firstPublishedAt: now
+      });
+
+      const task = await tx.insert('tasks', {
+        activityId: supplementActivityId,
+        name: spec.name,
+        category: spec.category,
+        deliverables: spec.deliverables,
+        mode: spec.mode,
+        required: true,
+        quota: spec.quota,
+        status: TASK_EXEC.PENDING_ARRANGE,
+        publishStatus: TASK_PUBLISH.PUBLISHED,
+        firstPublishedAt: now,
+        deliverOwnerId: null,
+        createdBy: ctx.memberId
+      });
+
+      await writeNotify(tx, {
+        eventId: 'supplement-accept:' + supplementActivityId,
+        recipients: [a.createdBy],
+        type: 'supplement_accepted',
+        summary: { supplementActivityId, originActivityId: a.originActivityId, taskId: task._id }
+      });
+
+      await writeAudit(tx, {
+        actorId: ctx.memberId,
+        roleAtOp: ctx.roles,
+        type: 'supplement_accept',
+        objectType: 'activity',
+        objectId: supplementActivityId,
+        result: 'success',
+        before: { reviewStatus: ACTIVITY_REVIEW.PENDING_REVIEW },
+        after: { reviewStatus: ACTIVITY_REVIEW.ACCEPTED, taskId: task._id, taskSpec: spec }
+      });
+
+      return { taskId: task._id };
+    });
+  }
+};
+
+module.exports = { actions };
