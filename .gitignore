@@ -1,0 +1,36 @@
+# Local credentials and environment files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+project.private.config.json
+
+# Codex local session state; keep project configuration if generated
+.agents/*
+!.agents/skills/
+!.agents/skills/**
+.codex/*
+!.codex/config.toml
+!.codex/rules/
+!.codex/rules/**
+
+# Local dependencies, caches and build outputs
+node_modules/
+.venv/
+__pycache__/
+*.py[cod]
+.tools/
+.tmp/
+dist/
+build/
+coverage/
+*.log
+
+# Editor and OS state
+.vscode/*.local.json
+.DS_Store
+Thumbs.db
+Desktop.ini
