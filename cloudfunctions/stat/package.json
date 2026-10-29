@@ -1,0 +1,10 @@
+{
+  "name": "stat",
+  "version": "1.0.0",
+  "description": "基础工作统计云函数（US10）",
+  "main": "index.js",
+  "private": true,
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3"
+  }
+}

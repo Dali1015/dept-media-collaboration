@@ -129,7 +129,7 @@ const ACTION_ROLES = {
   'delivery.registerTeacherReview': [ROLES.IMAGE_DIRECTOR],
   'supplement.create': [ROLES.ADMIN_DEPARTMENT],
   'supplement.accept': [ROLES.IMAGE_DIRECTOR],
-  'stat.query': [ROLES.ADMIN_DEPARTMENT, ROLES.IMAGE_DIRECTOR],
+  'stat.query': [ROLES.ADMIN_DEPARTMENT, ROLES.IMAGE_DIRECTOR, ROLES.IMAGE_STAFF],
   'config.initFirstAdmin': [],
   'config.update': [ROLES.ADMIN],
   'notify.list': [ROLES.ADMIN, ROLES.ADMIN_DEPARTMENT, ROLES.IMAGE_DIRECTOR, ROLES.IMAGE_STAFF],
