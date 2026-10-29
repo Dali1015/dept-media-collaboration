@@ -34,6 +34,7 @@
           <button wx:if="{{item.reviewStatus === 'draft' || item.reviewStatus === 'rejected' || item.reviewStatus === 'need_more'}}" class="mini-btn" size="mini" bindtap="onEdit" data-id="{{item._id}}">编辑</button>
           <button wx:if="{{item.reviewStatus === 'draft' || item.reviewStatus === 'rejected' || item.reviewStatus === 'need_more'}}" class="mini-btn mini-btn-primary" size="mini" bindtap="onSubmit" data-id="{{item._id}}">提交审核</button>
           <button wx:if="{{item.reviewStatus === 'accepted' && item.closeStatus === 'open'}}" class="mini-btn" size="mini" bindtap="onMajorChange" data-id="{{item._id}}">变更时间</button>
+          <button wx:if="{{item.closeStatus === 'open'}}" class="mini-btn mini-btn-danger" size="mini" bindtap="onCancel" data-id="{{item._id}}">取消</button>
         </view>
       </view>
     </view>

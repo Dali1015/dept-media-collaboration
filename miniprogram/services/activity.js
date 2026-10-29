@@ -40,6 +40,11 @@ function reviewMajorChange(activityId, decision, reason) {
   return callFunction('activity', 'activity.reviewMajorChange', { activityId, decision, reason });
 }
 
+/** 行政直接取消活动：入参 { activityId, reason }。 */
+function cancelActivity(activityId, reason) {
+  return callFunction('activity', 'activity.cancelActivity', { activityId, reason });
+}
+
 module.exports = {
   listActivities,
   createActivity,
@@ -47,5 +52,6 @@ module.exports = {
   submitReview,
   reviewDecision,
   submitMajorChange,
-  reviewMajorChange
+  reviewMajorChange,
+  cancelActivity
 };

@@ -186,5 +186,28 @@ Page({
 
   goReview() {
     wx.navigateTo({ url: '/pages/review/review' });
+  },
+
+  onCancel(e) {
+    const id = e.currentTarget.dataset.id;
+    const a = this.data.activities.find((x) => x._id === id);
+    if (!a) return;
+    wx.showModal({
+      title: '取消活动',
+      content: '确认取消「' + (a.name || '') + '」？取消后不可恢复，未完成工作将停止。',
+      editable: true,
+      placeholderText: '请填写取消原因',
+      success: async (r) => {
+        if (!r.confirm) return;
+        const reason = (r.content || '').trim();
+        try {
+          await activitySvc.cancelActivity(id, reason || null);
+          wx.showToast({ title: '已取消', icon: 'success' });
+          this.load();
+        } catch (err) {
+          wx.showToast({ title: friendly(err.code), icon: 'none' });
+        }
+      }
+    });
   }
 });

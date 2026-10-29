@@ -92,3 +92,7 @@
 .mini-btn-primary {
   color: #2f6fed;
 }
+
+.mini-btn-danger {
+  color: #e64340;
+}
