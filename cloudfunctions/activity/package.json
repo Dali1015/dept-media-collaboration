@@ -1,0 +1,10 @@
+{
+  "name": "activity",
+  "version": "1.0.0",
+  "description": "活动录入与审核云函数（US2）",
+  "main": "index.js",
+  "private": true,
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3"
+  }
+}
