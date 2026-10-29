@@ -1,4 +1,5 @@
 const activitySvc = require('../../services/activity');
+const supplementSvc = require('../../services/supplement');
 
 const REVIEW_LABELS = {
   draft: '草稿',
@@ -16,6 +17,7 @@ function friendly(code) {
     GEN_INVALID: '请填写完整信息',
     ACT_NOT_EDITABLE: '当前状态不可编辑',
     ACT_BAD_STATE: '当前状态不可操作',
+    ACT_NOT_CLOSED: '原活动未关闭，无法录入补充需求',
     GEN_INTERNAL: '操作失败，请重试'
   };
   return map[code] || '操作失败，请重试';
@@ -186,6 +188,66 @@ Page({
 
   goReview() {
     wx.navigateTo({ url: '/pages/review/review' });
+  },
+
+  onSupplement(e) {
+    const id = e.currentTarget.dataset.id;
+    const a = this.data.activities.find((x) => x._id === id);
+    if (!a) return;
+    wx.showModal({
+      title: '录入补充需求',
+      content: '为「' + (a.name || '') + '」录入补充影像需求？原活动保持已关闭。',
+      editable: true,
+      placeholderText: '请填写补充需求说明',
+      success: async (r) => {
+        if (!r.confirm) return;
+        const requirement = (r.content || '').trim();
+        if (!requirement) {
+          wx.showToast({ title: '请填写补充需求', icon: 'none' });
+          return;
+        }
+        try {
+          await supplementSvc.createSupplement(id, requirement);
+          wx.showToast({ title: '已录入补充需求', icon: 'success' });
+          this.load();
+        } catch (err) {
+          wx.showToast({ title: friendly(err.code), icon: 'none' });
+        }
+      }
+    });
+  },
+
+  onAcceptSupplement(e) {
+    const id = e.currentTarget.dataset.id;
+    const a = this.data.activities.find((x) => x._id === id);
+    if (!a) return;
+    wx.showModal({
+      title: '承接补充需求',
+      content: '确认承接并发布补充任务？',
+      editable: true,
+      placeholderText: '任务名称，如 补充摄影',
+      success: async (r) => {
+        if (!r.confirm) return;
+        const name = (r.content || '').trim();
+        if (!name) {
+          wx.showToast({ title: '请填写任务名称', icon: 'none' });
+          return;
+        }
+        try {
+          await supplementSvc.acceptSupplement(id, {
+            name,
+            category: 'photo',
+            deliverables: ['photo'],
+            mode: 'assigned',
+            quota: 1
+          });
+          wx.showToast({ title: '已承接并发布', icon: 'success' });
+          this.load();
+        } catch (err) {
+          wx.showToast({ title: friendly(err.code), icon: 'none' });
+        }
+      }
+    });
   },
 
   onCancel(e) {
