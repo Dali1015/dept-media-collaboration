@@ -1,0 +1,41 @@
+<view class="page">
+  <view class="toolbar">
+    <button class="nav-btn" size="mini" bindtap="goReview">审核入口</button>
+  </view>
+
+  <!-- 新建 / 编辑表单 -->
+  <view class="card">
+    <view class="title">{{editingId ? '编辑活动' : '新建活动'}}</view>
+    <input class="input" placeholder="名称（必填）" value="{{name}}" data-field="name" bindinput="onInput" />
+    <input class="input" placeholder="形式（必填），如现场拍摄" value="{{form}}" data-field="form" bindinput="onInput" />
+    <input class="input" placeholder="时间（必填），如 2026-11-01" value="{{time}}" data-field="time" bindinput="onInput" />
+    <input class="input" placeholder="地点（必填）" value="{{place}}" data-field="place" bindinput="onInput" />
+    <input class="input" placeholder="主办部门（必填）" value="{{host}}" data-field="host" bindinput="onInput" />
+    <input class="input" placeholder="影像需求（必填），如照片+视频" value="{{mediaRequirement}}" data-field="mediaRequirement" bindinput="onInput" />
+    <input class="input" placeholder="拍摄重点（选填）" value="{{shootingFocus}}" data-field="shootingFocus" bindinput="onInput" />
+    <input class="input" placeholder="交付截止（选填）" value="{{deliverDeadline}}" data-field="deliverDeadline" bindinput="onInput" />
+    <button class="btn" type="primary" loading="{{saving}}" bindtap="onSave">{{editingId ? '保存修改' : '创建活动'}}</button>
+    <button class="btn btn-plain" wx:if="{{editingId}}" bindtap="onNew">取消编辑</button>
+  </view>
+
+  <!-- 活动列表 -->
+  <view class="card">
+    <view class="title">活动列表</view>
+    <view wx:if="{{loading}}" class="checking">加载中…</view>
+    <view wx:elif="{{!activities.length}}" class="checking">暂无活动，请先创建</view>
+    <view wx:else>
+      <view class="row" wx:for="{{activities}}" wx:key="_id">
+        <view class="row-info">
+          <view class="row-name">{{item.name}}</view>
+          <view class="row-meta">{{item.time}} · {{item.place}}</view>
+          <view class="row-status">{{item.reviewLabel}} · {{item.closeLabel}}</view>
+        </view>
+        <view class="row-actions">
+          <button wx:if="{{item.reviewStatus === 'draft' || item.reviewStatus === 'rejected' || item.reviewStatus === 'need_more'}}" class="mini-btn" size="mini" bindtap="onEdit" data-id="{{item._id}}">编辑</button>
+          <button wx:if="{{item.reviewStatus === 'draft' || item.reviewStatus === 'rejected' || item.reviewStatus === 'need_more'}}" class="mini-btn mini-btn-primary" size="mini" bindtap="onSubmit" data-id="{{item._id}}">提交审核</button>
+          <button wx:if="{{item.reviewStatus === 'accepted' && item.closeStatus === 'open'}}" class="mini-btn" size="mini" bindtap="onMajorChange" data-id="{{item._id}}">变更时间</button>
+        </view>
+      </view>
+    </view>
+  </view>
+</view>
