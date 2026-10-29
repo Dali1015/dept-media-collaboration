@@ -1,0 +1,16 @@
+<view class="page">
+  <view class="card">
+    <view class="title">通知</view>
+    <view wx:if="{{loading}}" class="checking">加载中…</view>
+    <view wx:elif="{{!items.length}}" class="checking">暂无通知</view>
+    <view wx:else>
+      <view class="row" wx:for="{{items}}" wx:key="_id">
+        <view class="row-info">
+          <view class="row-name">{{item.typeLabel}}</view>
+          <view class="row-meta">{{item.summaryText}}</view>
+          <view class="row-time">{{item.timeLabel}}</view>
+        </view>
+      </view>
+    </view>
+  </view>
+</view>
