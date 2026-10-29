@@ -1,0 +1,53 @@
+<view class="page">
+  <!-- 预建成员档案 -->
+  <view class="card">
+    <view class="title">预建成员档案</view>
+    <view class="desc">先建立成员档案，再对其发放一次性邀请凭证完成微信绑定。</view>
+
+    <input class="input" placeholder="姓名" value="{{name}}" bindinput="onNameInput" />
+
+    <picker mode="selector" range="{{deptOptions}}" range-key="label" bindchange="onDeptChange">
+      <view class="picker">{{departmentLabel || '选择部门'}}</view>
+    </picker>
+
+    <view class="label">角色（可多选）</view>
+    <checkbox-group bindchange="onRolesChange">
+      <label class="role-item" wx:for="{{roleOptions}}" wx:key="value">
+        <checkbox value="{{item.value}}" checked="{{item.checked}}" />{{item.label}}
+      </label>
+    </checkbox-group>
+
+    <button class="btn" type="primary" loading="{{creating}}" bindtap="onCreate">建档</button>
+  </view>
+
+  <!-- 一次性凭证展示 -->
+  <view class="card token-card" wx:if="{{issuedToken}}">
+    <view class="title">邀请凭证（仅显示一次）</view>
+    <view class="desc">请复制后离线交付给对应成员，关闭后将无法再次查看。</view>
+    <view class="token">{{issuedToken}}</view>
+    <button class="btn" type="primary" bindtap="onCopyToken">复制凭证</button>
+    <button class="btn btn-plain" bindtap="onClearToken">关闭</button>
+  </view>
+
+  <!-- 成员列表 -->
+  <view class="card">
+    <view class="title">成员列表</view>
+    <view wx:if="{{loading}}" class="checking">加载中…</view>
+    <view wx:elif="{{!members.length}}" class="checking">暂无成员，请先建档</view>
+    <view wx:else>
+      <view class="member-row" wx:for="{{members}}" wx:key="_id">
+        <view class="member-info">
+          <view class="member-name">
+            {{item.name}}
+            <text wx:if="{{item.status === 'disabled'}}" class="disabled-tag">已停用</text>
+          </view>
+          <view class="member-meta">{{item.departmentLabel}} · {{item.roleLabels}}</view>
+        </view>
+        <view class="member-actions">
+          <button class="mini-btn" size="mini" bindtap="onIssue" data-id="{{item._id}}">发凭证</button>
+          <button class="mini-btn mini-btn-danger" size="mini" wx:if="{{item.status !== 'disabled'}}" bindtap="onDisable" data-id="{{item._id}}">停用</button>
+        </view>
+      </view>
+    </view>
+  </view>
+</view>

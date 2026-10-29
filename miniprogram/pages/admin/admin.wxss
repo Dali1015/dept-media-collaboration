@@ -1,0 +1,121 @@
+.page {
+  padding: 40rpx 40rpx 80rpx;
+}
+
+.card {
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 40rpx;
+  margin-bottom: 32rpx;
+}
+
+.title {
+  font-size: 36rpx;
+  font-weight: 600;
+}
+
+.desc {
+  font-size: 26rpx;
+  color: #888;
+  margin: 16rpx 0 32rpx;
+  line-height: 1.6;
+}
+
+.label {
+  font-size: 28rpx;
+  color: #666;
+  margin: 28rpx 0 12rpx;
+}
+
+.input,
+.picker {
+  border: 1rpx solid #e5e5e5;
+  border-radius: 8rpx;
+  padding: 20rpx 24rpx;
+  font-size: 30rpx;
+  margin-top: 20rpx;
+}
+
+.picker {
+  color: #333;
+}
+
+.role-item {
+  display: block;
+  padding: 12rpx 0;
+  font-size: 30rpx;
+}
+
+.btn {
+  margin-top: 32rpx;
+}
+
+.btn-plain {
+  background: transparent;
+  color: #666;
+  border: 1rpx solid #e5e5e5;
+}
+
+.checking {
+  text-align: center;
+  color: #999;
+  padding: 40rpx 0;
+  font-size: 28rpx;
+}
+
+.member-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 24rpx 0;
+  border-bottom: 1rpx solid #f0f0f0;
+}
+
+.member-row:last-child {
+  border-bottom: none;
+}
+
+.member-name {
+  font-size: 32rpx;
+  font-weight: 500;
+}
+
+.disabled-tag {
+  font-size: 22rpx;
+  color: #e64340;
+  margin-left: 12rpx;
+}
+
+.member-meta {
+  font-size: 26rpx;
+  color: #888;
+  margin-top: 8rpx;
+}
+
+.member-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+}
+
+.mini-btn {
+  margin: 0;
+}
+
+.mini-btn-danger {
+  color: #e64340;
+}
+
+.token-card {
+  background: #eef4ff;
+}
+
+.token {
+  font-size: 30rpx;
+  font-family: monospace;
+  word-break: break-all;
+  background: #fff;
+  border-radius: 8rpx;
+  padding: 24rpx;
+  margin: 24rpx 0;
+}
