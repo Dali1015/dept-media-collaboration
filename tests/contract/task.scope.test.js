@@ -292,7 +292,15 @@ test('人员调整：移出交付责任人未重指派则待补员', async () =>
 
 test('任务列表按角色裁剪字段', async () => {
   const store = seed();
-  await runAction(taskActions, store, 'director-openid', 'task.createTask', validCreateArgs());
+  const t1 = await runAction(taskActions, store, 'director-openid', 'task.createTask', {
+    activityId: 'act1',
+    name: '摄影',
+    category: 'photo',
+    deliverables: ['photo'],
+    mode: 'open_claim',
+    quota: 2
+  });
+  await runAction(taskActions, store, 'director-openid', 'task.publishFirstFullSet', { activityId: 'act1', taskIds: [t1.taskId] });
 
   const byDirector = await runAction(taskActions, store, 'director-openid', 'task.list', {});
   expect(byDirector.tasks.length).toBe(1);
@@ -300,6 +308,7 @@ test('任务列表按角色裁剪字段', async () => {
   expect(byDirector.tasks[0].deliverOwnerId).toBeDefined(); // 负责人全字段
 
   const byStaff = await runAction(taskActions, store, 'staff-openid', 'task.list', {});
+  expect(byStaff.tasks.length).toBe(1);
   expect(byStaff.tasks[0].name).toBe('摄影');
   expect(byStaff.tasks[0].deliverOwnerId).toBeUndefined(); // 干事仅白名单字段
 });

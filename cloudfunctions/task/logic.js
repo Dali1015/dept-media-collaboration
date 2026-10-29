@@ -67,7 +67,27 @@ const actions = {
   /** VIEW-001、CL-010：按角色裁剪返回任务列表。 */
   'task.list': async (store, ctx, args) => {
     const filter = (args && args.filter) || {};
-    const tasks = await store.find('tasks', filter);
+    let tasks = await store.find('tasks', filter);
+
+    // 干事仅看开放及本人相关任务；行政/负责人看全量（CL-010、VIEW-001）。
+    const roles = ctx.roles || [];
+    const staffOnly =
+      roles.indexOf(ROLES.IMAGE_STAFF) >= 0 &&
+      roles.indexOf(ROLES.IMAGE_DIRECTOR) < 0 &&
+      roles.indexOf(ROLES.ADMIN_DEPARTMENT) < 0;
+    if (staffOnly) {
+      const participants = await store.find('taskParticipants', { memberId: ctx.memberId });
+      const ownTaskIds = {};
+      participants.forEach((p) => {
+        ownTaskIds[p.taskId] = true;
+      });
+      tasks = tasks.filter(
+        (t) =>
+          (t.mode === TASK_MODE.OPEN_CLAIM && t.publishStatus === TASK_PUBLISH.PUBLISHED) ||
+          ownTaskIds[t._id]
+      );
+    }
+
     const cropped = tasks.map((t) => cropDoc(ctx.roles, OBJECTS.TASK, t)).filter((t) => t != null);
     return { tasks: cropped };
   },
