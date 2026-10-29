@@ -1,0 +1,68 @@
+.page {
+  padding: 20rpx 40rpx 80rpx;
+}
+
+.month-bar {
+  background: #2f6fed;
+  color: #fff;
+  text-align: center;
+  border-radius: 16rpx;
+  padding: 24rpx 0;
+  font-size: 32rpx;
+  font-weight: 600;
+  margin-bottom: 32rpx;
+}
+
+.card {
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 40rpx;
+  margin-bottom: 32rpx;
+}
+
+.title {
+  font-size: 36rpx;
+  font-weight: 600;
+  margin-bottom: 24rpx;
+}
+
+.checking {
+  text-align: center;
+  color: #999;
+  padding: 80rpx 0;
+  font-size: 28rpx;
+}
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.stat {
+  width: 25%;
+  text-align: center;
+  padding: 24rpx 0;
+}
+
+.stat-num {
+  font-size: 44rpx;
+  font-weight: 700;
+  color: #2f6fed;
+}
+
+.stat-label {
+  font-size: 24rpx;
+  color: #888;
+  margin-top: 6rpx;
+}
+
+.stat-line {
+  font-size: 32rpx;
+  color: #333;
+}
+
+.hint {
+  font-size: 24rpx;
+  color: #bbb;
+  margin-top: 12rpx;
+}

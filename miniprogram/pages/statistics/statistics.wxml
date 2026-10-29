@@ -1,0 +1,48 @@
+<view class="page">
+  <picker mode="date" fields="month" value="{{month}}" bindchange="onMonthChange">
+    <view class="month-bar">{{month}} 月 ▾</view>
+  </picker>
+
+  <view wx:if="{{loading}}" class="checking">加载中…</view>
+
+  <view wx:elif="{{staffOnly}}" class="card">
+    <view class="title">本人参与（干事视角）</view>
+    <view class="stat-line">参与任务：{{participation.pairs}} 项</view>
+    <view class="hint">业务汇总仅对行政部与影像部负责人开放</view>
+  </view>
+
+  <block wx:else>
+    <view class="card">
+      <view class="title">活动</view>
+      <view class="stats">
+        <view class="stat"><view class="stat-num">{{activities.total}}</view><view class="stat-label">总数</view></view>
+        <view class="stat"><view class="stat-num">{{activities.open}}</view><view class="stat-label">进行中</view></view>
+        <view class="stat"><view class="stat-num">{{activities.closed}}</view><view class="stat-label">正常关闭</view></view>
+        <view class="stat"><view class="stat-num">{{activities.cancelled}}</view><view class="stat-label">取消</view></view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="title">任务</view>
+      <view class="stats">
+        <view class="stat"><view class="stat-num">{{tasks.total}}</view><view class="stat-label">发布总数</view></view>
+        <view class="stat"><view class="stat-num">{{tasks.supplement}}</view><view class="stat-label">补充</view></view>
+        <view class="stat"><view class="stat-num">{{tasks.cancelled}}</view><view class="stat-label">取消</view></view>
+        <view class="stat"><view class="stat-num">{{tasks.removed}}</view><view class="stat-label">移出</view></view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="title">完成率</view>
+      <view class="stat-line">{{rateText}}</view>
+    </view>
+
+    <view class="card">
+      <view class="title">成员参与</view>
+      <view class="stats">
+        <view class="stat"><view class="stat-num">{{participation.members}}</view><view class="stat-label">去重成员</view></view>
+        <view class="stat"><view class="stat-num">{{participation.pairs}}</view><view class="stat-label">成员—任务组合</view></view>
+      </view>
+    </view>
+  </block>
+</view>
