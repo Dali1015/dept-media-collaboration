@@ -2,6 +2,16 @@
   padding: 20rpx 40rpx 80rpx;
 }
 
+.toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 20rpx;
+}
+
+.nav-btn {
+  margin: 0;
+}
+
 .card {
   background: #fff;
   border-radius: 16rpx;

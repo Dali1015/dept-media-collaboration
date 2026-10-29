@@ -1,4 +1,8 @@
 <view class="page">
+  <view class="toolbar">
+    <button class="nav-btn" size="mini" bindtap="goDelivery">交付入口</button>
+  </view>
+
   <!-- 选择活动 + 首次完整发布 -->
   <view class="card">
     <view class="title">选择已承接活动</view>
