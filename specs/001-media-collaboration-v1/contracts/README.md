@@ -40,6 +40,7 @@
 
 | action | 前置权限 | 入参 | 出参 | 主要错误 | 关联 |
 | --- | --- | --- | --- | --- | --- |
+| `list` | 行政部/负责人 | `{ filter? }` | `{ activities: [...] }` | `AUTH_DENIED` | VIEW-001、CL-010 |
 | `createActivity` | 行政部 | `{ name, form, time, place, host, externalContact, mediaRequirement, ...补充 }` | `{ activityId }` | `AUTH_DENIED` | ACT-001/002/003 |
 | `updateActivity` | 行政部 | `{ activityId, fields, reason? }`（重要变更带前后内容） | `{}` | `ACT_NOT_EDITABLE`（已关闭/终态） | ACT-005、CL-007、CL-011 |
 | `submitReview` | 行政部 | `{ activityId }` | `{}` | `ACT_BAD_STATE` | ACT-004、CL-011 |

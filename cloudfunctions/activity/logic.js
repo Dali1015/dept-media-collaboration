@@ -13,6 +13,7 @@ const {
   ACTIVITY_CLOSE
 } = require('./shared/constants');
 const { writeAudit } = require('./shared/audit');
+const { OBJECTS, cropDoc } = require('./shared/permission');
 
 // 活动业务内容字段（可录入/编辑）。状态类字段由状态机控制，不开放直接写入。
 const CONTENT_FIELDS = [
@@ -51,6 +52,16 @@ function assertOpen(a) {
 }
 
 const actions = {
+  /** VIEW-001、CL-010：按角色裁剪返回活动列表（行政/负责人全量，干事仅必要字段）。 */
+  'activity.list': async (store, ctx, args) => {
+    const filter = (args && args.filter) || {};
+    const activities = await store.find('activities', filter);
+    const cropped = activities
+      .map((a) => cropDoc(ctx.roles, OBJECTS.ACTIVITY, a))
+      .filter((a) => a != null);
+    return { activities: cropped };
+  },
+
   /** ACT-001/002/003：行政录入活动对接单，初始为 draft。 */
   'activity.createActivity': async (store, ctx, args) => {
     const required = ['name', 'form', 'time', 'place', 'host', 'mediaRequirement'];

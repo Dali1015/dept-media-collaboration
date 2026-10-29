@@ -105,6 +105,7 @@ const ACTION_ROLES = {
   'member.updateMember': [ROLES.ADMIN],
   'member.disableMember': [ROLES.ADMIN],
   'member.listMembers': [ROLES.ADMIN],
+  'activity.list': [ROLES.ADMIN_DEPARTMENT, ROLES.IMAGE_DIRECTOR],
   'activity.createActivity': [ROLES.ADMIN_DEPARTMENT],
   'activity.updateActivity': [ROLES.ADMIN_DEPARTMENT],
   'activity.submitReview': [ROLES.ADMIN_DEPARTMENT],

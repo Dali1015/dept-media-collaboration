@@ -249,3 +249,16 @@ test('已关闭/取消的活动不可编辑', async () => {
     })
   ).rejects.toMatchObject({ code: 'ACT_NOT_EDITABLE' });
 });
+
+test('活动列表：行政可全量列举，干事无权', async () => {
+  const store = seed();
+  const { activityId } = await createActivity(store);
+  const res = await runAction(activityActions, store, 'admin-openid', 'activity.list', {});
+  expect(res.activities.length).toBe(1);
+  expect(res.activities[0]._id).toBe(activityId);
+  expect(res.activities[0].name).toBe('校庆拍摄');
+
+  await expect(runAction(activityActions, store, 'staff-openid', 'activity.list', {})).rejects.toMatchObject({
+    code: 'AUTH_DENIED'
+  });
+});
