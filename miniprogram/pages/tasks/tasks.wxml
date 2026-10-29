@@ -40,6 +40,9 @@
           <button wx:if="{{item.publishStatus === 'published'}}" class="mini-btn" size="mini" bindtap="onRemoveScope" data-id="{{item._id}}">移出范围</button>
           <button wx:if="{{item.publishStatus === 'published'}}" class="mini-btn" size="mini" bindtap="onAssign" data-id="{{item._id}}">分派</button>
           <button wx:if="{{item.publishStatus === 'published'}}" class="mini-btn" size="mini" bindtap="onRemoveMember" data-id="{{item._id}}">移出成员</button>
+          <button wx:if="{{item.publishStatus === 'published' && item.mode === 'open_claim'}}" class="mini-btn mini-btn-primary" size="mini" bindtap="onClaim" data-id="{{item._id}}">认领</button>
+          <button wx:if="{{item.publishStatus === 'published'}}" class="mini-btn" size="mini" bindtap="onRequestExit" data-id="{{item._id}}">申请退出</button>
+          <button wx:if="{{item.publishStatus === 'published'}}" class="mini-btn" size="mini" bindtap="onReviewExit" data-id="{{item._id}}">审批退出</button>
         </view>
       </view>
     </view>

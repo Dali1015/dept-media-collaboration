@@ -1,5 +1,6 @@
 const taskSvc = require('../../services/task');
 const activitySvc = require('../../services/activity');
+const claimSvc = require('../../services/claim');
 
 const PUBLISH_LABELS = { draft: '草稿', published: '已发布', removed_from_scope: '已移出' };
 const CATEGORIES = [
@@ -22,6 +23,11 @@ function friendly(code) {
     ACT_NOT_EDITABLE: '当前状态不可编辑',
     ACT_BAD_STATE: '当前状态不可操作',
     TASK_BAD_STATE: '任务状态不允许该操作',
+    TASK_NOT_OPEN: '该任务不是开放认领',
+    CLAIM_NO_QUOTA: '名额已满',
+    CLAIM_DUP: '您已认领该任务',
+    CLAIM_ALREADY_PENDING: '已有待审批的退出申请',
+    CLAIM_ENDED: '该退出申请已结束',
     GEN_INTERNAL: '操作失败，请重试'
   };
   return map[code] || '操作失败，请重试';
@@ -276,6 +282,116 @@ Page({
               that.load();
             } catch (err) {
               wx.showToast({ title: friendly(err.code), icon: 'none' });
+            }
+          }
+        });
+      }
+    });
+  },
+
+  // 认领开放任务：先到先得，名额在云端事务内分配（CL-017、NFR-003）。
+  onClaim(e) {
+    const taskId = e.currentTarget.dataset.id;
+    const t = this.data.tasks.find((x) => x._id === taskId);
+    if (!t) return;
+    const that = this;
+    wx.showModal({
+      title: '认领任务',
+      content: '确认认领「' + t.name + '」？先到先得，名额有限',
+      success: async (r) => {
+        if (!r.confirm) return;
+        try {
+          await claimSvc.claimTask(taskId);
+          wx.showToast({ title: '认领成功', icon: 'success' });
+          that.load();
+        } catch (err) {
+          wx.showToast({ title: friendly(err.code), icon: 'none' });
+        }
+      }
+    });
+  },
+
+  // 申请退出：占用名额直到审批决定（TASK-007、CL-003）。
+  onRequestExit(e) {
+    const taskId = e.currentTarget.dataset.id;
+    const that = this;
+    wx.showModal({
+      title: '申请退出',
+      editable: true,
+      placeholderText: '请填写退出原因',
+      success: async (r) => {
+        if (!r.confirm) return;
+        const reason = (r.content || '').trim();
+        if (!reason) {
+          wx.showToast({ title: '请填写原因', icon: 'none' });
+          return;
+        }
+        try {
+          await claimSvc.requestExit(taskId, reason);
+          wx.showToast({ title: '已提交退出申请', icon: 'success' });
+          that.load();
+        } catch (err) {
+          wx.showToast({ title: friendly(err.code), icon: 'none' });
+        }
+      }
+    });
+  },
+
+  // 负责人审批退出：批准仅释放一次名额（TASK-008、CL-003/006）。
+  onReviewExit() {
+    const that = this;
+    wx.showModal({
+      title: '审批退出',
+      content: '输入要审批的退出申请 ID',
+      editable: true,
+      placeholderText: '退出申请 ID',
+      success: (r1) => {
+        if (!r1.confirm) return;
+        const exitRequestId = (r1.content || '').trim();
+        if (!exitRequestId) {
+          wx.showToast({ title: '请输入申请 ID', icon: 'none' });
+          return;
+        }
+        wx.showActionSheet({
+          itemList: ['批准退出', '拒绝退出'],
+          success: (r2) => {
+            const approve = r2.tapIndex === 0;
+            if (approve) {
+              wx.showModal({
+                title: '确认批准',
+                content: '批准后名额将释放一次，可补员',
+                success: async (r3) => {
+                  if (!r3.confirm) return;
+                  try {
+                    await claimSvc.reviewExit(exitRequestId, 'approved', '');
+                    wx.showToast({ title: '已批准退出', icon: 'success' });
+                    that.load();
+                  } catch (err) {
+                    wx.showToast({ title: friendly(err.code), icon: 'none' });
+                  }
+                }
+              });
+            } else {
+              wx.showModal({
+                title: '拒绝原因',
+                editable: true,
+                placeholderText: '请填写拒绝原因',
+                success: async (r3) => {
+                  if (!r3.confirm) return;
+                  const reason = (r3.content || '').trim();
+                  if (!reason) {
+                    wx.showToast({ title: '请填写原因', icon: 'none' });
+                    return;
+                  }
+                  try {
+                    await claimSvc.reviewExit(exitRequestId, 'rejected', reason);
+                    wx.showToast({ title: '已拒绝退出', icon: 'success' });
+                    that.load();
+                  } catch (err) {
+                    wx.showToast({ title: friendly(err.code), icon: 'none' });
+                  }
+                }
+              });
             }
           }
         });
