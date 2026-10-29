@@ -1,0 +1,24 @@
+{
+  "name": "dept-media-collaboration-miniprogram",
+  "version": "0.1.0",
+  "private": true,
+  "description": "融媒体中心部门对接微信小程序（原生小程序 + 微信云开发）",
+  "scripts": {
+    "sync:shared": "node scripts/sync-shared.js",
+    "pretest": "node scripts/sync-shared.js",
+    "test": "jest --runInBand",
+    "test:unit": "jest --runInBand tests/unit",
+    "test:contract": "jest --runInBand tests/contract",
+    "test:integration": "jest --runInBand tests/integration",
+    "lint": "eslint cloudfunctions miniprogram tests scripts --ext .js",
+    "format:check": "prettier --check \"{cloudfunctions,miniprogram,tests,scripts}/**/*.js\""
+  },
+  "devDependencies": {
+    "eslint": "^8.57.0",
+    "jest": "^29.7.0",
+    "prettier": "^3.2.5"
+  },
+  "engines": {
+    "node": ">=16"
+  }
+}

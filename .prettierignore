@@ -1,0 +1,7 @@
+node_modules/
+dist/
+build/
+coverage/
+cloudfunctions/*/shared/
+miniprogram_npm/
+package-lock.json

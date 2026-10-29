@@ -1,0 +1,32 @@
+{
+  "pages": [
+    "pages/login/login",
+    "pages/activities/activities",
+    "pages/activities/activity-detail",
+    "pages/tasks/tasks",
+    "pages/review/review",
+    "pages/delivery/delivery",
+    "pages/notifications/notifications",
+    "pages/statistics/statistics",
+    "pages/admin/admin"
+  ],
+  "window": {
+    "backgroundTextStyle": "light",
+    "navigationBarBackgroundColor": "#ffffff",
+    "navigationBarTitleText": "部门对接协作",
+    "navigationBarTextStyle": "black"
+  },
+  "tabBar": {
+    "color": "#7a7e83",
+    "selectedColor": "#2f6fed",
+    "backgroundColor": "#ffffff",
+    "list": [
+      { "pagePath": "pages/activities/activities", "text": "活动" },
+      { "pagePath": "pages/tasks/tasks", "text": "任务" },
+      { "pagePath": "pages/notifications/notifications", "text": "通知" },
+      { "pagePath": "pages/statistics/statistics", "text": "统计" }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}
