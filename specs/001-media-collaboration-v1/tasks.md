@@ -41,9 +41,12 @@
 - [ ] T008 创建 `cloudfunctions/_shared/permission.js`：角色×对象×字段权限矩阵（CL-010：行政/负责人/干事/管理员可见范围；CL-013 兼任按显式角色合并、禁自审；单一管理员不自动获业务权）
 - [ ] T009 [P] 创建 `cloudfunctions/_shared/audit.js`：只追加审计写入 helper（CL-015；主体+当时角色+时间+类型+对象+结果+前后内容）
 - [ ] T010 [P] 创建 `cloudfunctions/_shared/notify.js`：通知生成 helper（按「事件 + 接收人」去重，CL-008）
-- [ ] T011 创建数据集合初始化清单/脚本 `cloudfunctions/_shared/initCollections.js`：members、invitations、wechatBindings、activities、activityDecisions、tasks、taskParticipants、exitRequests、submissions、teacherReviews、auditLogs、notifications、configs（据 `data-model.md`）
+- [ ] T011 创建数据集合初始化清单/脚本 `cloudfunctions/_shared/initCollections.js`：members、invitations、wechatBindings、activities、activityDecisions、tasks、taskParticipants、exitRequests、submissions、teacherReviews、auditLogs、notifications、configs（据 `data-model.md`），并在部署时配置各集合安全规则为「仅云函数可读写、禁止小程序客户端直连」
 - [ ] T012 [P] 单元测试：权限矩阵裁剪结果 in `tests/unit/permission.test.js`（NFR-007、CL-010/013）
 - [ ] T013 [P] 单元测试：错误码与响应包装 in `tests/unit/errors.test.js`
+
+- [ ] T013a [P] 实现 `cloudfunctions/_shared` 共享代码打包/复制机制（构建脚本或公共层），使各云函数在部署时能引用 `_shared`（auth/errors/permission/audit/notify/db）
+- [ ] T013b [P] 契约测试：小程序客户端 SDK 直连云数据库被安全规则拒绝 in `tests/contract/db-security.test.js`（S1、NFR-001、宪章 IV）
 
 **Checkpoint**: 基础与共享中间件就绪，用户故事可并行开始
 
@@ -67,7 +70,7 @@
 - [ ] T018 [US1] 实现 `cloudfunctions/auth/index.js` action `revokeInvitation`/`rebind`：撤销未用凭证、管理员受控换绑（CL-004、AUTH-007）
 - [ ] T019 [P] [US1] 实现 `cloudfunctions/member/index.js` action `createMember`：管理员预建档案（AUTH-001、字段见 data-model.md members）
 - [ ] T020 [US1] 实现 `cloudfunctions/member/index.js` actions `updateMember`/`disableMember`/`listMembers`：角色调整与停用即时生效、保留历史、禁自提权（AUTH-006/007、CL-012/013）
-- [ ] T021 [US1] 实现 `cloudfunctions/config/index.js` actions `initFirstAdmin`/`update`：首位管理员受控初始化 + 基础配置维护（CL-016、CFG-001；配置键限 data-model.md configs 范围）
+- [ ] T021 [US1] 实现 `cloudfunctions/config/index.js` actions `initFirstAdmin`/`update`：首位管理员受控初始化（含线下核验受控引导流程 + 一次性初始化脚本）+ 基础配置维护（CL-016、CFG-001；配置键限 data-model.md configs 范围）
 - [ ] T022 [US1] 实现 `miniprogram/pages/login/` 与 `miniprogram/services/auth.js`：登录绑定页（前端仅调云函数，不接触 openid）
 - [ ] T023 [P] [US1] 实现 `miniprogram/pages/admin/` 与 `miniprogram/services/member.js`：管理员建档/角色/启停/凭证发放 UI
 
@@ -266,6 +269,7 @@
 - [ ] T064 按 `quickstart.md` 执行 12 条端到端验证场景并记录结果
 - [ ] T065 [P] 权限矩阵与错误码集中复核，`tests/unit/permission.test.js` 与 `tests/unit/errors.test.js` 全绿（宪章 VI/IV）
 - [ ] T066 安全加固复核：凭证明文不入日志不入库、秘密不入普通日志、无公开注册入口（CL-004、宪章 IV）
+- [ ] T067 [P] 复核所有云函数业务 action 均已接入 `_shared/audit` 与 `_shared/notify`，覆盖 US2—US7 每次业务变更（C1、LOG/NOTIFY/NFR-005）
 
 ---
 
