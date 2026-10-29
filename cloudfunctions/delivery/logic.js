@@ -11,7 +11,8 @@ const {
   PARTICIPANT_STATE,
   DELIVERABLES,
   SUBMISSION_STATUS,
-  TEACHER_CONCLUSION
+  TEACHER_CONCLUSION,
+  ACTIVITY_CLOSE
 } = require('./shared/constants');
 const { writeAudit } = require('./shared/audit');
 const { writeNotify } = require('./shared/notify');
@@ -128,6 +129,12 @@ const actions = {
       const t = await tx.get('tasks', taskId);
       if (!t) fail(CODES.GEN_INVALID, 'task not found');
       if (t.publishStatus !== TASK_PUBLISH.PUBLISHED) fail(CODES.TASK_BAD_STATE, 'task not published');
+      // 取消/关闭后正式提交不再生效（US07-AC04、CL-006）。
+      const act = await tx.get('activities', t.activityId);
+      if (!act) fail(CODES.GEN_INVALID, 'activity not found');
+      if (act.closeStatus === ACTIVITY_CLOSE.CLOSED || act.closeStatus === ACTIVITY_CLOSE.CANCELLED) {
+        fail(CODES.DEL_BAD_STATE, 'activity closed');
+      }
       if (!t.deliverOwnerId) fail(CODES.DEL_NO_OWNER, 'no deliver owner');
       if (t.deliverOwnerId !== memberId) fail(CODES.DEL_NO_OWNER, 'not deliver owner');
 

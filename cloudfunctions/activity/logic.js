@@ -10,9 +10,13 @@ const {
   MAJOR_CHANGE,
   ACTIVITY_DECISION,
   MAJOR_CHANGE_DECISION,
-  ACTIVITY_CLOSE
+  ACTIVITY_CLOSE,
+  TASK_EXEC,
+  PARTICIPANT_STATE,
+  EXIT_STATUS
 } = require('./shared/constants');
 const { writeAudit } = require('./shared/audit');
+const { writeNotify } = require('./shared/notify');
 const { OBJECTS, cropDoc } = require('./shared/permission');
 
 // 活动业务内容字段（可录入/编辑）。状态类字段由状态机控制，不开放直接写入。
@@ -273,6 +277,72 @@ const actions = {
       before: req.before,
       after: req.after,
       reason: reason || null
+    });
+    return {};
+  },
+
+  /** ACT-006/007、CL-006、NFR-004/006：行政直接取消未关闭活动，停止未完成任务、终态待退出申请、保留历史。 */
+  'activity.cancelActivity': async (store, ctx, args) => {
+    const { activityId, reason } = args || {};
+    if (!activityId) fail(CODES.GEN_INVALID, 'activityId required');
+
+    await store.runTransaction(async (tx) => {
+      const a = await tx.get('activities', activityId);
+      if (!a) fail(CODES.GEN_INVALID, 'activity not found');
+      // 取消是终态：已关闭/已取消均拒绝，关闭与取消不能同时成立（US07-AC04、SC-007）。
+      assertOpen(a);
+
+      const now = new Date();
+      await tx.update('activities', activityId, {
+        closeStatus: ACTIVITY_CLOSE.CANCELLED,
+        cancelledAt: now
+      });
+
+      const tasks = await tx.find('tasks', { activityId });
+      const recipients = {};
+      for (const t of tasks) {
+        const actives = await tx.find('taskParticipants', {
+          taskId: t._id,
+          state: PARTICIPANT_STATE.ACTIVE
+        });
+        for (const p of actives) {
+          await tx.update('taskParticipants', p._id, {
+            state: PARTICIPANT_STATE.ENDED_BY_CANCEL,
+            isDeliverOwner: false,
+            leftAt: now
+          });
+          recipients[p.memberId] = true;
+        }
+        // 停止未完成任务：清空交付责任人；已完成任务保留完成事实（含完成时的责任人）。
+        if (t.status !== TASK_EXEC.DONE && t.deliverOwnerId && actives.some((p) => p.memberId === t.deliverOwnerId)) {
+          await tx.update('tasks', t._id, { deliverOwnerId: null });
+        }
+        // 待退出申请因取消结束，不再释放名额（CL-006）。
+        await tx.updateWhere(
+          'exitRequests',
+          { taskId: t._id, status: EXIT_STATUS.PENDING },
+          { status: EXIT_STATUS.ENDED_BY_CANCEL, decidedBy: ctx.memberId, decidedAt: now }
+        );
+      }
+
+      await writeNotify(tx, {
+        eventId: 'activity-cancel:' + activityId,
+        recipients: Object.keys(recipients),
+        type: 'activity_cancelled',
+        summary: { activityId, reason: reason || null }
+      });
+
+      await writeAudit(tx, {
+        actorId: ctx.memberId,
+        roleAtOp: ctx.roles,
+        type: 'activity_cancel',
+        objectType: 'activity',
+        objectId: activityId,
+        result: 'success',
+        before: { closeStatus: a.closeStatus },
+        after: { closeStatus: ACTIVITY_CLOSE.CANCELLED, cancelledAt: now },
+        reason: reason || null
+      });
     });
     return {};
   }
