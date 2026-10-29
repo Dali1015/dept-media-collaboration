@@ -1,0 +1,10 @@
+{
+  "name": "claim",
+  "version": "1.0.0",
+  "description": "自主认领、退出申请与审批云函数（US4）",
+  "main": "index.js",
+  "private": true,
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3"
+  }
+}
