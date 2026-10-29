@@ -22,6 +22,7 @@ const {
 const { writeAudit } = require('./shared/audit');
 const { writeNotify } = require('./shared/notify');
 const { OBJECTS, cropDoc } = require('./shared/permission');
+const { judgeAndClose } = require('./shared/autoClose');
 
 async function getActivity(store, activityId) {
   const a = await store.get('activities', activityId);
@@ -192,6 +193,7 @@ const actions = {
           firstPublishedAt: t.firstPublishedAt || now
         });
       }
+      await judgeAndClose(tx, activityId);
       await writeAudit(tx, {
         actorId: ctx.memberId,
         roleAtOp: ctx.roles,

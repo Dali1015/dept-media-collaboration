@@ -172,3 +172,16 @@ test('审核退回后重新提交形成新版本并重走审核链（DEL-006）'
   expect((await store.get('submissions', first.submissionId)).status).toBe('returned');
   expect((await store.get('submissions', second.submissionId)).status).toBe('done');
 });
+
+test('交付审核完成最后一个必要任务后自动关闭活动（T048、CLOSE-001）', async () => {
+  const store = seedDelivery();
+  // 仅 t_photo 为有效必要任务；活动已完成首次完整发布。
+  await store.update('tasks', 't_video', { publishStatus: 'removed_from_scope' });
+  await store.update('activities', 'act1', { firstPublishedAt: new Date('2026-10-01') });
+
+  const { submissionId } = await runAction(deliveryActions, store, 'staff1-openid', 'delivery.finalSubmit', { taskId: 't_photo' });
+  await runAction(deliveryActions, store, 'director-openid', 'delivery.reviewDeliverable', { submissionId, result: 'approve' });
+
+  const a = await store.get('activities', 'act1');
+  expect(a.closeStatus).toBe('closed');
+});

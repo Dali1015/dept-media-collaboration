@@ -15,6 +15,7 @@ const {
 } = require('./shared/constants');
 const { writeAudit } = require('./shared/audit');
 const { writeNotify } = require('./shared/notify');
+const { judgeAndClose } = require('./shared/autoClose');
 
 /** 任务是否含剪辑成片：决定审核链是否需要老师终审（CL-014）。 */
 function hasEditedVideo(task) {
@@ -214,6 +215,7 @@ const actions = {
           reviewReason: reason || null
         });
         await tx.update('tasks', t._id, { status: TASK_EXEC.DONE });
+        await judgeAndClose(tx, t.activityId);
       } else {
         // 成片初审：转待老师终审，不计完成（DEL-004）。
         await tx.update('submissions', submissionId, {
@@ -283,6 +285,9 @@ const actions = {
         status: passed ? SUBMISSION_STATUS.DONE : SUBMISSION_STATUS.RETURNED
       });
       await tx.update('tasks', t._id, { status: passed ? TASK_EXEC.DONE : TASK_EXEC.RETURNED });
+      if (passed) {
+        await judgeAndClose(tx, t.activityId);
+      }
 
       await writeNotify(tx, {
         eventId: 'teacher-review:' + submissionId,
