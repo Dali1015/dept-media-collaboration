@@ -53,6 +53,7 @@
 
 | action | 前置权限 | 入参 | 出参 | 主要错误 | 关联 |
 | --- | --- | --- | --- | --- | --- |
+| `list` | 行政部/负责人/干事 | `{ filter? }` | `{ tasks: [...] }` | `AUTH_DENIED` | VIEW-001、CL-010 |
 | `createTask` | 负责人 | `{ activityId, name, category, deliverables, mode, quota, ... }` | `{ taskId }` | `ACT_NOT_ACCEPTED`、`AUTH_DENIED` | TASK-001/002/003、CL-014 |
 | `publishFirstFullSet` | 负责人 | `{ activityId, taskIds(完整必要集合) }` | `{}` | `AUTH_DENIED`、`ACT_BAD_STATE` | TASK-010、CLOSE-004、CL-001 |
 | `changeScope` | 负责人 | `{ activityId, added?, removed?, replaced?, reason }` | `{}` | `ACT_NOT_EDITABLE`（已关闭/取消） | TASK-010、CL-002、NFR-004 |

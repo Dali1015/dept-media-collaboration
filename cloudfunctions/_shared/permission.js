@@ -113,6 +113,7 @@ const ACTION_ROLES = {
   'activity.cancelActivity': [ROLES.ADMIN_DEPARTMENT],
   'activity.reviewDecision': [ROLES.IMAGE_DIRECTOR],
   'activity.reviewMajorChange': [ROLES.IMAGE_DIRECTOR],
+  'task.list': [ROLES.ADMIN_DEPARTMENT, ROLES.IMAGE_DIRECTOR, ROLES.IMAGE_STAFF],
   'task.createTask': [ROLES.IMAGE_DIRECTOR],
   'task.publishFirstFullSet': [ROLES.IMAGE_DIRECTOR],
   'task.changeScope': [ROLES.IMAGE_DIRECTOR],

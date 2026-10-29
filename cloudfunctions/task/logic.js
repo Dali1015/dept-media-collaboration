@@ -21,6 +21,7 @@ const {
 } = require('./shared/constants');
 const { writeAudit } = require('./shared/audit');
 const { writeNotify } = require('./shared/notify');
+const { OBJECTS, cropDoc } = require('./shared/permission');
 
 async function getActivity(store, activityId) {
   const a = await store.get('activities', activityId);
@@ -62,6 +63,14 @@ function validQuota(q) {
 }
 
 const actions = {
+  /** VIEW-001、CL-010：按角色裁剪返回任务列表。 */
+  'task.list': async (store, ctx, args) => {
+    const filter = (args && args.filter) || {};
+    const tasks = await store.find('tasks', filter);
+    const cropped = tasks.map((t) => cropDoc(ctx.roles, OBJECTS.TASK, t)).filter((t) => t != null);
+    return { tasks: cropped };
+  },
+
   /** TASK-001/002/003、CL-014：负责人创建整体小组或拆分任务（初始 draft）。 */
   'task.createTask': async (store, ctx, args) => {
     const { activityId, name, category, deliverables, mode, quota } = args || {};

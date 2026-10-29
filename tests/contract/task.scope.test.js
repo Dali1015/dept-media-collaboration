@@ -289,3 +289,17 @@ test('人员调整：移出交付责任人未重指派则待补员', async () =>
   const task = await store.get('tasks', t1.taskId);
   expect(task.deliverOwnerId).toBeNull();
 });
+
+test('任务列表按角色裁剪字段', async () => {
+  const store = seed();
+  await runAction(taskActions, store, 'director-openid', 'task.createTask', validCreateArgs());
+
+  const byDirector = await runAction(taskActions, store, 'director-openid', 'task.list', {});
+  expect(byDirector.tasks.length).toBe(1);
+  expect(byDirector.tasks[0].name).toBe('摄影');
+  expect(byDirector.tasks[0].deliverOwnerId).toBeDefined(); // 负责人全字段
+
+  const byStaff = await runAction(taskActions, store, 'staff-openid', 'task.list', {});
+  expect(byStaff.tasks[0].name).toBe('摄影');
+  expect(byStaff.tasks[0].deliverOwnerId).toBeUndefined(); // 干事仅白名单字段
+});
