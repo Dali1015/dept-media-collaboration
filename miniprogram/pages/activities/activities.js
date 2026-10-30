@@ -1,5 +1,6 @@
 const activitySvc = require('../../services/activity');
 const supplementSvc = require('../../services/supplement');
+const guidanceSvc = require('../../services/guidance');
 
 const REVIEW_LABELS = {
   draft: '草稿',
@@ -41,6 +42,10 @@ Page({
     externalContact: '',
     mediaUsage: '',
     attachmentNote: '',
+    guidanceTypes: [],
+    guidanceTypeIndex: -1,
+    guidanceTypeId: '',
+    guidanceTypeLabel: '',
     // R17：重大变更复核表单（仅可改需复核的字段）
     majorEditingId: '',
     majorTime: '',
@@ -64,7 +69,17 @@ Page({
         reviewLabel: REVIEW_LABELS[a.reviewStatus] || a.reviewStatus,
         closeLabel: CLOSE_LABELS[a.closeStatus] || a.closeStatus
       }));
-      this.setData({ activities });
+
+      // CR001-FR-006：行政按统一类型选择；无权限时保持空列表，不影响活动加载。
+      let guidanceTypes = [];
+      try {
+        const typeRes = await guidanceSvc.listTypes();
+        guidanceTypes = typeRes.types || [];
+      } catch (e) {
+        if (e.code !== 'AUTH_DENIED') throw e;
+      }
+
+      this.setData({ activities, guidanceTypes });
     } catch (e) {
       wx.showToast({ title: friendly(e.code), icon: 'none' });
     } finally {
@@ -75,6 +90,16 @@ Page({
   onInput(e) {
     const field = e.currentTarget.dataset.field;
     this.setData({ [field]: e.detail.value });
+  },
+
+  onPickGuidanceType(e) {
+    const index = Number(e.detail.value);
+    const type = (this.data.guidanceTypes || [])[index];
+    this.setData({
+      guidanceTypeIndex: index,
+      guidanceTypeId: type ? type._id : '',
+      guidanceTypeLabel: type ? type.name : ''
+    });
   },
 
   resetForm() {
@@ -90,7 +115,10 @@ Page({
       deliverDeadline: '',
       externalContact: '',
       mediaUsage: '',
-      attachmentNote: ''
+      attachmentNote: '',
+      guidanceTypeId: '',
+      guidanceTypeIndex: -1,
+      guidanceTypeLabel: ''
     });
   },
 
@@ -114,7 +142,14 @@ Page({
       deliverDeadline: a.deliverDeadline || '',
       externalContact: a.externalContact || '',
       mediaUsage: a.mediaUsage || '',
-      attachmentNote: a.attachmentNote || ''
+      attachmentNote: a.attachmentNote || '',
+      guidanceTypeId: a.guidanceTypeId || '',
+      guidanceTypeIndex: (this.data.guidanceTypes || []).findIndex(
+        (t) => t._id === a.guidanceTypeId
+      ),
+      guidanceTypeLabel: (this.data.guidanceTypes || []).find((t) => t._id === a.guidanceTypeId)
+        ? (this.data.guidanceTypes || []).find((t) => t._id === a.guidanceTypeId).name
+        : ''
     });
   },
 
@@ -135,7 +170,8 @@ Page({
       deliverDeadline: d.deliverDeadline,
       externalContact: d.externalContact,
       mediaUsage: d.mediaUsage,
-      attachmentNote: d.attachmentNote
+      attachmentNote: d.attachmentNote,
+      guidanceTypeId: d.guidanceTypeId || null
     };
     this.setData({ saving: true });
     try {
@@ -249,20 +285,35 @@ Page({
       content: '为「' + (a.name || '') + '」录入补充影像需求？原活动保持已关闭。',
       editable: true,
       placeholderText: '请填写补充需求说明',
-      success: async (r) => {
+      success: (r) => {
         if (!r.confirm) return;
         const requirement = (r.content || '').trim();
         if (!requirement) {
           wx.showToast({ title: '请填写补充需求', icon: 'none' });
           return;
         }
-        try {
-          await supplementSvc.createSupplement(id, requirement);
-          wx.showToast({ title: '已录入补充需求', icon: 'success' });
-          this.load();
-        } catch (err) {
-          wx.showToast({ title: friendly(err.code), icon: 'none' });
+        const types = this.data.guidanceTypes || [];
+        const create = async (gType) => {
+          try {
+            await supplementSvc.createSupplement(id, requirement, gType);
+            wx.showToast({ title: '已录入补充需求', icon: 'success' });
+            this.load();
+          } catch (err) {
+            wx.showToast({ title: friendly(err.code), icon: 'none' });
+          }
+        };
+        if (!types.length) {
+          create(null);
+          return;
         }
+        // CR001-FR-006：补充默认沿用原活动类型，也可选择其他类型。
+        wx.showActionSheet({
+          itemList: types.map((t) => t.name).concat(['沿用原活动类型']),
+          success: (pick) => {
+            const gType = pick.tapIndex < types.length ? types[pick.tapIndex]._id : null;
+            create(gType);
+          }
+        });
       }
     });
   },

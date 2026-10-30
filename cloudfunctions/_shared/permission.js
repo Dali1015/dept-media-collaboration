@@ -19,7 +19,11 @@ const OBJECTS = {
   TEACHER_REVIEW: 'teacherReview',
   AUDIT_LOG: 'auditLog',
   NOTIFICATION: 'notification',
-  CONFIG: 'config'
+  CONFIG: 'config',
+  GUIDANCE_TYPE: 'guidanceType',
+  GUIDANCE_TEMPLATE: 'guidanceTemplate',
+  GUIDANCE_SNAPSHOT: 'guidanceSnapshot',
+  TASK_CHECK: 'taskCheck'
 };
 
 // 原始素材位置字段（CL-010：行政与干事不默认读取原始素材位置）
@@ -134,6 +138,40 @@ const MATRIX = {
     [ROLES.ADMIN_DEPARTMENT]: null,
     [ROLES.IMAGE_DIRECTOR]: null,
     [ROLES.IMAGE_STAFF]: null
+  },
+  [OBJECTS.GUIDANCE_TYPE]: {
+    [ROLES.ADMIN]: null,
+    [ROLES.ADMIN_DEPARTMENT]: ['_id', 'name', 'status'],
+    [ROLES.IMAGE_DIRECTOR]: '*',
+    [ROLES.IMAGE_STAFF]: null
+  },
+  [OBJECTS.GUIDANCE_TEMPLATE]: {
+    [ROLES.ADMIN]: null,
+    [ROLES.ADMIN_DEPARTMENT]: null,
+    [ROLES.IMAGE_DIRECTOR]: '*',
+    [ROLES.IMAGE_STAFF]: null
+  },
+  [OBJECTS.GUIDANCE_SNAPSHOT]: {
+    [ROLES.ADMIN]: null,
+    [ROLES.ADMIN_DEPARTMENT]: [
+      'taskId',
+      'applicable',
+      'matched',
+      'reason',
+      'typeId',
+      'typeName',
+      'templateName',
+      'templateVersion',
+      'publishedAt'
+    ],
+    [ROLES.IMAGE_DIRECTOR]: '*',
+    [ROLES.IMAGE_STAFF]: '*'
+  },
+  [OBJECTS.TASK_CHECK]: {
+    [ROLES.ADMIN]: null,
+    [ROLES.ADMIN_DEPARTMENT]: null,
+    [ROLES.IMAGE_DIRECTOR]: '*',
+    [ROLES.IMAGE_STAFF]: ['taskId', 'memberId', 'checks', 'updatedAt']
   }
 };
 
@@ -174,6 +212,14 @@ const ACTION_ROLES = {
   'delivery.registerTeacherReview': [ROLES.IMAGE_DIRECTOR],
   'supplement.create': [ROLES.ADMIN_DEPARTMENT],
   'supplement.accept': [ROLES.IMAGE_DIRECTOR],
+  'guidance.createType': [ROLES.IMAGE_DIRECTOR],
+  'guidance.listTypes': [ROLES.ADMIN_DEPARTMENT, ROLES.IMAGE_DIRECTOR],
+  'guidance.saveTemplate': [ROLES.IMAGE_DIRECTOR],
+  'guidance.listTemplates': [ROLES.IMAGE_DIRECTOR],
+  'guidance.enableTemplate': [ROLES.IMAGE_DIRECTOR],
+  'guidance.disableTemplate': [ROLES.IMAGE_DIRECTOR],
+  'guidance.taskGuidance': [ROLES.IMAGE_STAFF, ROLES.IMAGE_DIRECTOR, ROLES.ADMIN_DEPARTMENT],
+  'guidance.setCheck': [ROLES.IMAGE_STAFF],
   'stat.query': [ROLES.ADMIN_DEPARTMENT, ROLES.IMAGE_DIRECTOR, ROLES.IMAGE_STAFF],
   'config.initFirstAdmin': [],
   'config.update': [ROLES.ADMIN],

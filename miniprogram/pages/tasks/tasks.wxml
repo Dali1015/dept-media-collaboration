@@ -1,5 +1,6 @@
 <view class="page">
   <view class="toolbar">
+    <button class="nav-btn" size="mini" bindtap="goGuidance">指导维护</button>
     <button class="nav-btn" size="mini" bindtap="goDelivery">交付入口</button>
   </view>
 
@@ -34,7 +35,7 @@
     <view wx:elif="{{!tasks.length}}" class="checking">暂无任务</view>
     <view wx:else>
       <view class="row" wx:for="{{tasks}}" wx:key="_id">
-        <view class="row-info">
+        <view class="row-info" bindtap="goTaskDetail" data-id="{{item._id}}">
           <view class="row-name">{{item.name}}</view>
           <view class="row-meta">{{item.category}} · {{item.mode}} · 名额 {{item.quota}}</view>
           <view class="row-status">{{item.publishLabel}} · 责任人 {{item.deliverOwnerId || '待定'}}</view>

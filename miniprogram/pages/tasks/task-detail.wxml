@@ -1,0 +1,81 @@
+<view class="page">
+  <view wx:if="{{loading}}" class="hint">加载中…</view>
+  <view wx:elif="{{!task}}" class="hint">任务不存在或无权查看</view>
+  <block wx:else>
+    <view class="card">
+      <view class="title">{{task.name}}</view>
+      <view class="row"><text class="label">状态</text><text class="value">{{statusLabel}}</text></view>
+      <view class="row" wx:if="{{task.category}}"><text class="label">类别</text><text class="value">{{task.category}}</text></view>
+      <view class="row" wx:if="{{task.quota}}"><text class="label">名额</text><text class="value">{{task.quota}}</text></view>
+    </view>
+
+    <view class="card" wx:if="{{!applicable}}">
+      <view class="title">摄影指导</view>
+      <view class="hint">本任务不适用摄影指导（仅摄影及包含摄影的整体任务适用）。</view>
+    </view>
+
+    <view class="card" wx:elif="{{unconfigured}}">
+      <view class="title">摄影指导</view>
+      <view class="hint">该任务发布时未配置指导（历史任务不回填）。</view>
+    </view>
+
+    <view class="card" wx:elif="{{snapshot && !snapshot.matched}}">
+      <view class="title">摄影指导</view>
+      <view class="hint">发布时未匹配指导：{{reasonLabel}}</view>
+    </view>
+
+    <view class="card" wx:elif="{{snapshot && snapshot.matched}}">
+      <view class="title">摄影指导</view>
+      <view class="row"><text class="label">活动类型</text><text class="value">{{snapshot.typeName}}</text></view>
+      <view class="row"><text class="label">模板</text><text class="value">{{snapshot.templateName}} · v{{snapshot.templateVersion}}</text></view>
+
+      <view class="frame" wx:for="{{frames}}" wx:key="frameId" wx:for-item="frame" wx:for-index="frameIndex">
+        <view class="frame-title">{{frame.order}}. {{frame.title}}</view>
+        <view class="frame-desc">{{frame.description}}</view>
+        <view class="samples">
+          <block wx:for="{{frame.samples}}" wx:key="sampleId" wx:for-item="sample" wx:for-index="sampleIndex">
+            <image
+              wx:if="{{!sample.unavailable}}"
+              class="sample"
+              src="{{sample.fileId}}"
+              mode="aspectFill"
+              data-frame="{{frameIndex}}"
+              data-sample="{{sampleIndex}}"
+              binderror="onSampleError"
+            />
+            <view wx:else class="sample-broken">样片暂时不可读，文字与清单仍可参考</view>
+          </block>
+        </view>
+        <view class="sample-note" wx:if="{{frame.samples[0].sourceNote}}">来源：{{frame.samples[0].sourceNote}}</view>
+      </view>
+
+      <view class="check-title" wx:if="{{checklist.length}}">
+        个人自查 {{checkCount}}/{{checklist.length}}
+        <text wx:if="{{readOnly}}" class="readonly-tag">只读</text>
+      </view>
+      <view
+        class="check-row {{item.checked ? 'checked' : ''}} {{readOnly ? 'readonly' : ''}}"
+        wx:for="{{checklist}}"
+        wx:key="itemId"
+        data-item="{{item.itemId}}"
+        bindtap="onToggle"
+      >
+        <view class="checkbox"></view>
+        <text>{{item.text}}</text>
+      </view>
+      <view wx:if="{{readOnly}}" class="hint">任务完成、取消、移出范围或已退出后，自查只读留存。</view>
+    </view>
+
+    <view class="card" wx:if="{{snapshot && !snapshot.frames && snapshot.matched}}">
+      <view class="hint">行政仅可查看指导匹配摘要，样片与成员自查需影像成员权限。</view>
+    </view>
+
+    <view class="card" wx:if="{{checkSummaries.length}}">
+      <view class="title">成员自查记录</view>
+      <view class="row" wx:for="{{checkSummaries}}" wx:key="memberId">
+        <text class="label">{{item.memberId}}</text>
+        <text class="value">{{item.checkedCount}}/{{item.total}}</text>
+      </view>
+    </view>
+  </block>
+</view>

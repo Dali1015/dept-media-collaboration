@@ -39,11 +39,17 @@ function bindCodeId(openid) {
   return shortId('bindcode:' + openid);
 }
 
+/** 个人自查记录（同一任务同一成员只有一条）。 */
+function checkStateId(taskId, memberId) {
+  return shortId('check:' + taskId + ':' + memberId);
+}
+
 module.exports = {
   participantId,
   bindingId,
   invitationId,
   exitRequestId,
   submissionId,
-  bindCodeId
+  bindCodeId,
+  checkStateId
 };

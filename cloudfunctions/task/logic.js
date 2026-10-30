@@ -24,6 +24,7 @@ const { writeAudit } = require('./shared/audit');
 const { writeNotify } = require('./shared/notify');
 const { OBJECTS, cropDoc } = require('./shared/permission');
 const { judgeAndClose, collectTaskIds, unionIds } = require('./shared/autoClose');
+const { buildForTask } = require('./shared/guidanceSnapshot');
 
 /** 任务操作仅允许「已承接、未关闭且未取消」的原活动（CL-002、CL-011）。 */
 function assertAcceptedOpen(a) {
@@ -187,9 +188,17 @@ const actions = {
           fail(CODES.TASK_BAD_STATE, 'task not draft: ' + id);
       }
       for (const id of taskIds) {
+        const task = await tx.get('tasks', id);
         await tx.update('tasks', id, {
           publishStatus: TASK_PUBLISH.PUBLISHED,
           firstPublishedAt: now
+        });
+        // CR001-FR-010/013：适用任务在同一发布事务内固定完整指导快照。
+        await buildForTask(tx, {
+          task,
+          activity: a,
+          actorId: ctx.memberId,
+          publishAction: 'publish_first_full_set'
         });
       }
       await tx.update('activities', activityId, {
@@ -257,6 +266,13 @@ const actions = {
         await tx.update('tasks', id, {
           publishStatus: TASK_PUBLISH.PUBLISHED,
           firstPublishedAt: t.firstPublishedAt || now
+        });
+        // CR001-FR-020：范围新增并发布的任务取得自己的新快照，不覆盖其他任务。
+        await buildForTask(tx, {
+          task: t,
+          activity: a,
+          actorId: ctx.memberId,
+          publishAction: 'change_scope'
         });
       }
       if (addIds.length) {

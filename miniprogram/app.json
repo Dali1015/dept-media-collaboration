@@ -4,6 +4,8 @@
     "pages/activities/activities",
     "pages/activities/activity-detail",
     "pages/tasks/tasks",
+    "pages/tasks/task-detail",
+    "pages/guidance/guidance",
     "pages/review/review",
     "pages/delivery/delivery",
     "pages/notifications/notifications",

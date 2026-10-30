@@ -4,10 +4,15 @@ const {
 } = require('../../cloudfunctions/_shared/initCollections');
 
 describe('云数据库安全规则（S1、NFR-001、宪章 IV）', () => {
-  test('覆盖 data-model.md 全部 14 个集合（含绑定码）', () => {
+  test('覆盖 data-model.md 全部 19 个集合（含指导与绑定码）', () => {
     const cols = listCollections();
     expect(cols).toEqual(
       expect.arrayContaining([
+        'guidanceTypes',
+        'guidanceTemplates',
+        'guidanceEnabled',
+        'taskGuidanceSnapshots',
+        'taskCheckStates',
         'members',
         'bindCodes',
         'invitations',
@@ -24,7 +29,7 @@ describe('云数据库安全规则（S1、NFR-001、宪章 IV）', () => {
         'configs'
       ])
     );
-    expect(cols).toHaveLength(14);
+    expect(cols).toHaveLength(19);
   });
 
   test('每个集合客户端读写均拒绝（仅云函数可读写）', () => {

@@ -20,6 +20,11 @@ const DEPARTMENTS = {
 const DEPARTMENTS_LIST = Object.values(DEPARTMENTS);
 
 const COLLECTIONS = [
+  'guidanceTypes',
+  'guidanceTemplates',
+  'guidanceEnabled',
+  'taskGuidanceSnapshots',
+  'taskCheckStates',
   'members',
   'bindCodes',
   'invitations',
@@ -137,6 +142,17 @@ const SUBMISSION_STATUS = {
 // 老师终审结论
 const TEACHER_CONCLUSION = { PASSED: 'passed', FAILED: 'failed' };
 
+// CR-001 指导类型 / 模板 / 匹配原因（002-shooting-guidance-mvp）
+const GUIDANCE_TYPE_STATUS = { ACTIVE: 'active', DISABLED: 'disabled' };
+
+const GUIDANCE_TEMPLATE_STATUS = { DRAFT: 'draft', ENABLED: 'enabled', DISABLED: 'disabled' };
+
+const GUIDANCE_MATCH_REASON = {
+  NO_TYPE: 'no_type',
+  NO_ENABLED_TEMPLATE: 'no_enabled_template',
+  TYPE_DISABLED: 'type_disabled'
+};
+
 module.exports = {
   ROLES,
   ROLES_LIST,
@@ -160,5 +176,8 @@ module.exports = {
   PARTICIPANT_STATE,
   EXIT_STATUS,
   SUBMISSION_STATUS,
-  TEACHER_CONCLUSION
+  TEACHER_CONCLUSION,
+  GUIDANCE_TYPE_STATUS,
+  GUIDANCE_TEMPLATE_STATUS,
+  GUIDANCE_MATCH_REASON
 };

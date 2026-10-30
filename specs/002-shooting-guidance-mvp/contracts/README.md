@@ -26,8 +26,9 @@
 
 ### 入参要点
 
-- `frames`: `[{ frameId?, order, title, description, samples: [{ sampleId?, fileId, sourceNote?, verifiedBy?, verifiedAt? }], checklistItems: [{ itemId?, text }] }]`
-  - 服务端补全缺失的 `frameId`/`sampleId`/`itemId`；校验 `order` 唯一、每个关键画面启用时至少一张 `fileId + verifiedBy + verifiedAt` 样片。
+- `frames`: `[{ frameId?, order, title, description, samples: [{ sampleId?, fileId, sourceNote?, verified? }], checklistItems: [{ itemId?, text }] }]`
+  - 服务端补全缺失的 `frameId`/`sampleId`/`itemId`；校验 `order` 唯一、每个关键画面启用时至少一张已核验样片。
+  - 样片核验身份由服务端记录：客户端只传 `verified: true`，服务端写入 `verifiedBy`（当前负责人）与 `verifiedAt`，不得伪造核验人。
 - `taskGuidance` 出参：
   - 负责人：`snapshot` 全量 + `checks`（该任务所有成员自查记录）。
   - 干事：`snapshot` 全量（仅授权任务）+ `myCheck`（本人记录）；终态返回 `readOnly: true`。

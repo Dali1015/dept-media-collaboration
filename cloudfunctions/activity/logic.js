@@ -33,7 +33,8 @@ const CONTENT_FIELDS = [
   'shootingFocus',
   'mediaUsage',
   'deliverDeadline',
-  'attachmentNote'
+  'attachmentNote',
+  'guidanceTypeId'
 ];
 
 // 已承接后发生改变须先复核的「重大」字段（CL-011：时间/地点/形式/影像范围/对外交付截止）。
@@ -49,6 +50,13 @@ async function getActivity(store, activityId) {
   const a = await store.get('activities', activityId);
   if (!a) fail(CODES.GEN_INVALID, 'activity not found');
   return a;
+}
+
+/** CR001-FR-006：指导类型必须存在；停用类型允许保留在活动上，发布时按未匹配处理。 */
+async function assertGuidanceType(store, typeId) {
+  if (!typeId) return;
+  const t = await store.get('guidanceTypes', typeId);
+  if (!t) fail(CODES.GUIDE_TYPE_INVALID, 'guidance type not found');
 }
 
 function assertOpen(a) {
@@ -79,6 +87,9 @@ const actions = {
     CONTENT_FIELDS.forEach((k) => {
       if (args[k] !== undefined) fields[k] = args[k];
     });
+    const guidanceTypeId = fields.guidanceTypeId || null;
+    await assertGuidanceType(store, guidanceTypeId);
+    fields.guidanceTypeId = guidanceTypeId;
     const activity = await store.insert(
       'activities',
       Object.assign({}, fields, {
@@ -115,6 +126,10 @@ const actions = {
       fail(CODES.GEN_INVALID, 'fields required');
     }
     assertFieldsSubset(fields);
+    if (fields.guidanceTypeId !== undefined) {
+      fields.guidanceTypeId = fields.guidanceTypeId || null;
+      await assertGuidanceType(store, fields.guidanceTypeId);
+    }
     const a = await getActivity(store, activityId);
     assertOpen(a);
     if (a.reviewStatus === ACTIVITY_REVIEW.PENDING_REVIEW) {

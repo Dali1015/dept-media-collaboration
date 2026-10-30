@@ -18,6 +18,9 @@
     <input class="input" placeholder="素材用途（选填）" value="{{mediaUsage}}" data-field="mediaUsage" bindinput="onInput" />
     <input class="input" placeholder="交付截止（选填）" value="{{deliverDeadline}}" data-field="deliverDeadline" bindinput="onInput" />
     <input class="input" placeholder="附件说明（选填）" value="{{attachmentNote}}" data-field="attachmentNote" bindinput="onInput" />
+    <picker mode="selector" range="{{guidanceTypes}}" range-key="name" bindchange="onPickGuidanceType">
+      <view class="picker">{{guidanceTypeLabel || '指导类型（选填，用于匹配拍摄模板）'}}</view>
+    </picker>
     <button class="btn" type="primary" loading="{{saving}}" bindtap="onSave">{{editingId ? '保存修改' : '创建活动'}}</button>
     <button class="btn btn-plain" wx:if="{{editingId}}" bindtap="onNew">取消编辑</button>
   </view>

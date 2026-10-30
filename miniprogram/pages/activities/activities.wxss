@@ -40,6 +40,15 @@
   margin-top: 20rpx;
 }
 
+.picker {
+  border: 1rpx solid #e5e5e5;
+  border-radius: 8rpx;
+  padding: 20rpx 24rpx;
+  font-size: 30rpx;
+  margin-top: 20rpx;
+  color: #333;
+}
+
 .btn {
   margin-top: 32rpx;
 }

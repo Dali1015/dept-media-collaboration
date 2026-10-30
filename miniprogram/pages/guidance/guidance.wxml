@@ -1,0 +1,52 @@
+<view class="page">
+  <view class="card">
+    <view class="title">指导类型</view>
+    <picker mode="selector" range="{{types}}" range-key="name" bindchange="onPickType">
+      <view class="picker">{{typeLabel || '请选择指导类型'}}</view>
+    </picker>
+    <button class="btn" bindtap="onCreateType">新建类型</button>
+  </view>
+
+  <view class="card">
+    <view class="title">模板列表</view>
+    <view wx:if="{{loading}}" class="checking">加载中…</view>
+    <view wx:elif="{{!templates.length}}" class="checking">该类型暂无模板</view>
+    <view wx:else>
+      <view class="row" wx:for="{{templates}}" wx:key="_id">
+        <view class="row-info">
+          <view class="row-name">{{item.name}}</view>
+          <view class="row-meta">{{item.statusLabel}} · v{{item.version}} · {{item.frameCount}} 个关键画面</view>
+        </view>
+        <view class="row-actions">
+          <button class="mini-btn" size="mini" data-id="{{item._id}}" bindtap="onEditTemplate">编辑</button>
+          <button wx:if="{{item.status !== 'enabled'}}" class="mini-btn mini-btn-primary" size="mini" data-id="{{item._id}}" bindtap="onEnable">启用</button>
+          <button wx:if="{{item.status === 'enabled'}}" class="mini-btn mini-btn-danger" size="mini" data-id="{{item._id}}" bindtap="onDisable">停用</button>
+        </view>
+      </view>
+    </view>
+    <button class="btn" type="primary" bindtap="onNewTemplate">新建模板</button>
+  </view>
+
+  <view class="card" wx:if="{{editing}}">
+    <view class="title">{{editingId ? '编辑模板' : '新建模板'}}</view>
+    <input class="input" placeholder="模板名称" value="{{name}}" bindinput="onNameInput" />
+    <view class="frame" wx:for="{{frames}}" wx:key="index">
+      <view class="frame-title">关键画面 {{index + 1}}</view>
+      <input class="input" placeholder="画面名称" value="{{item.title}}" data-index="{{index}}" data-field="title" bindinput="onFrameInput" />
+      <input class="input" placeholder="拍摄说明" value="{{item.description}}" data-index="{{index}}" data-field="description" bindinput="onFrameInput" />
+      <textarea class="input textarea" placeholder="自查条目（每行一条）" value="{{item.checklistText}}" data-index="{{index}}" data-field="checklistText" bindinput="onFrameInput" />
+      <view class="sample-row">
+        <image wx:if="{{item.sampleFileId}}" class="sample-thumb" src="{{item.sampleFileId}}" mode="aspectFill" />
+        <button class="mini-btn" size="mini" data-index="{{index}}" bindtap="onPickSample">{{item.sampleFileId ? '重新上传样片' : '选择真实样片'}}</button>
+      </view>
+      <input class="input" placeholder="样片来源说明（选填）" value="{{item.sampleNote}}" data-index="{{index}}" data-field="sampleNote" bindinput="onFrameInput" />
+      <checkbox-group data-index="{{index}}" bindchange="onToggleVerified">
+        <label class="verify-row"><checkbox value="1" checked="{{item.sampleVerified}}" />已确认该样片真实、可预览、可用于内部指导</label>
+      </checkbox-group>
+      <button class="mini-btn mini-btn-danger" size="mini" data-index="{{index}}" bindtap="onRemoveFrame">删除该画面</button>
+    </view>
+    <button class="btn" bindtap="onAddFrame">增加关键画面</button>
+    <button class="btn" type="primary" loading="{{saving}}" bindtap="onSave">保存模板</button>
+    <button class="btn btn-plain" bindtap="onCancelEdit">取消编辑</button>
+  </view>
+</view>

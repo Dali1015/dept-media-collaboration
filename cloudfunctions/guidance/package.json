@@ -1,0 +1,10 @@
+{
+  "name": "guidance",
+  "version": "1.0.0",
+  "description": "标准化拍摄指导：类型、模板、启用索引、任务快照与个人自查（CR-001）",
+  "main": "index.js",
+  "private": true,
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3"
+  }
+}

@@ -317,6 +317,16 @@ Page({
     wx.navigateTo({ url: '/pages/delivery/delivery' });
   },
 
+  goGuidance() {
+    wx.navigateTo({ url: '/pages/guidance/guidance' });
+  },
+
+  goTaskDetail(e) {
+    const id = e.currentTarget.dataset.id;
+    if (!id) return;
+    wx.navigateTo({ url: '/pages/tasks/task-detail?id=' + id });
+  },
+
   // 认领开放任务：先到先得，名额在云端事务内分配（CL-017、NFR-003）。
   onClaim(e) {
     const taskId = e.currentTarget.dataset.id;

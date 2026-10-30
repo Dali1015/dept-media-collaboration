@@ -19,6 +19,7 @@ const {
 } = require('./shared/constants');
 const { writeAudit } = require('./shared/audit');
 const { writeNotify } = require('./shared/notify');
+const { buildForTask } = require('./shared/guidanceSnapshot');
 
 function validCategory(c) {
   return Object.values(TASK_CATEGORY).indexOf(c) >= 0;
@@ -54,7 +55,7 @@ function parseTaskSpec(taskSpec) {
 const actions = {
   /** SUP-001/003：行政录入补充需求，独立关联已关闭原活动，不重开原活动。 */
   'supplement.create': async (store, ctx, args) => {
-    const { originActivityId, requirement } = args || {};
+    const { originActivityId, requirement, guidanceTypeId } = args || {};
     if (!originActivityId) fail(CODES.GEN_INVALID, 'originActivityId required');
     if (!requirement) fail(CODES.GEN_INVALID, 'requirement required');
 
@@ -64,11 +65,19 @@ const actions = {
       fail(CODES.ACT_NOT_CLOSED, 'origin activity must be closed');
     }
 
+    // CR001-FR-006/025：补充默认沿用原活动类型，也可在录入时调整；不改原活动。
+    const gType = guidanceTypeId || origin.guidanceTypeId || null;
+    if (gType) {
+      const type = await store.get('guidanceTypes', gType);
+      if (!type) fail(CODES.GUIDE_TYPE_INVALID, 'guidance type not found');
+    }
+
     const a = await store.insert('activities', {
       type: ACTIVITY_TYPE.SUPPLEMENT,
       originActivityId,
       name: origin.name || null,
       mediaRequirement: requirement,
+      guidanceTypeId: gType,
       reviewStatus: ACTIVITY_REVIEW.PENDING_REVIEW, // 待负责人承接（未承接不发布，US09-AC02）
       majorChangeStatus: MAJOR_CHANGE.NONE,
       closeStatus: ACTIVITY_CLOSE.OPEN,
@@ -133,6 +142,14 @@ const actions = {
       const taskIds = Array.isArray(a.requiredTaskIds) ? a.requiredTaskIds.slice() : [];
       taskIds.push(task._id);
       await tx.update('activities', supplementActivityId, { requiredTaskIds: taskIds });
+
+      // CR001-FR-025：补充摄影任务按自身类型匹配当前模板并固定快照。
+      await buildForTask(tx, {
+        task,
+        activity: a,
+        actorId: ctx.memberId,
+        publishAction: 'supplement_accept'
+      });
 
       await writeNotify(tx, {
         eventId: 'supplement-accept:' + supplementActivityId,
