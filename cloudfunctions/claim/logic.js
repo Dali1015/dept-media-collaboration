@@ -22,6 +22,7 @@ const {
 const { participantId, exitRequestId } = require('./shared/ids');
 const { writeAudit } = require('./shared/audit');
 const { writeNotify } = require('./shared/notify');
+const { OBJECTS, cropDoc } = require('./shared/permission');
 
 function isActiveStaff(member) {
   return !!member && member.status === MEMBER_STATUS.ACTIVE && (member.roles || []).indexOf(ROLES.IMAGE_STAFF) >= 0;
@@ -42,6 +43,26 @@ function without(list, value) {
 }
 
 const actions = {
+  /** R10：退出申请查询，供负责人从列表选择审批，不再要求手工输入内部 ID。 */
+  'claim.listExitRequests': async (store, ctx, args) => {
+    const filter = (args && args.filter) || {};
+    const items = await store.find('exitRequests', filter);
+    const tasks = await store.find('tasks', {});
+    const taskMap = {};
+    tasks.forEach((t) => {
+      taskMap[t._id] = t;
+    });
+    const out = items
+      .map((r) => cropDoc(ctx.roles, OBJECTS.EXIT_REQUEST, r))
+      .filter((r) => r != null)
+      .map((r) => ({
+        ...r,
+        taskName: taskMap[r.taskId] ? taskMap[r.taskId].name : null
+      }));
+    out.sort((a, b) => (a.status === 'pending' ? -1 : 1) - (b.status === 'pending' ? -1 : 1));
+    return { exitRequests: out };
+  },
+
   /** TASK-005/006、CL-017、NFR-003：先到先得，事务内受理，生效时重验资格/状态/名额。 */
   'claim.claimTask': async (store, ctx, args) => {
     const { taskId } = args || {};

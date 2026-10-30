@@ -21,6 +21,7 @@ const {
 const { participantId, submissionId } = require('./shared/ids');
 const { writeAudit } = require('./shared/audit');
 const { writeNotify } = require('./shared/notify');
+const { OBJECTS, cropDoc } = require('./shared/permission');
 const { judgeAndClose, collectTaskIds } = require('./shared/autoClose');
 
 /** 任务是否含剪辑成片：决定审核链是否需要老师终审（CL-014）。 */
@@ -62,6 +63,26 @@ function assertTaskInScope(t) {
 }
 
 const actions = {
+  /** R10：提交版本查询（含最终提交的贡献快照），供负责人从列表选择审核。 */
+  'delivery.listSubmissions': async (store, ctx, args) => {
+    const filter = (args && args.filter) || {};
+    const items = await store.find('submissions', filter);
+    const tasks = await store.find('tasks', {});
+    const taskMap = {};
+    tasks.forEach((t) => {
+      taskMap[t._id] = t;
+    });
+    const out = items
+      .map((s) => cropDoc(ctx.roles, OBJECTS.SUBMISSION, s))
+      .filter((s) => s != null)
+      .map((s) => ({
+        ...s,
+        taskName: taskMap[s.taskId] ? taskMap[s.taskId].name : null
+      }));
+    out.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    return { submissions: out };
+  },
+
   /** DEL-001、CL-005：成员反馈进度/异常；交付责任人维护任务级执行状态。 */
   'delivery.reportProgress': async (store, ctx, args) => {
     const { taskId, status, anomaly } = args || {};

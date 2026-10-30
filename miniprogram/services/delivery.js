@@ -10,6 +10,11 @@ function reportProgress(taskId, status, anomaly) {
   return callFunction('delivery', 'delivery.reportProgress', { taskId, status, anomaly });
 }
 
+/** R10：查询提交版本（含最终提交的贡献快照），供负责人从列表选择审核。 */
+function listSubmissions(filter) {
+  return callFunction('delivery', 'delivery.listSubmissions', { filter });
+}
+
 /** 提交个人贡献：content 为成果说明/位置对象。 */
 function submitContribution(taskId, content) {
   return callFunction('delivery', 'delivery.submitContribution', { taskId, content });
@@ -38,6 +43,7 @@ function registerTeacherReview(submissionId, teacherName, actualReviewAt, conclu
 
 module.exports = {
   reportProgress,
+  listSubmissions,
   submitContribution,
   finalSubmit,
   reviewDeliverable,

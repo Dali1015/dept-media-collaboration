@@ -134,6 +134,8 @@ const ACTION_ROLES = {
   'claim.claimTask': [ROLES.IMAGE_STAFF],
   'claim.requestExit': [ROLES.IMAGE_STAFF],
   'claim.reviewExit': [ROLES.IMAGE_DIRECTOR],
+  'claim.listExitRequests': [ROLES.IMAGE_DIRECTOR, ROLES.ADMIN_DEPARTMENT],
+  'delivery.listSubmissions': [ROLES.IMAGE_DIRECTOR, ROLES.ADMIN_DEPARTMENT],
   'delivery.reportProgress': [ROLES.IMAGE_STAFF],
   'delivery.submitContribution': [ROLES.IMAGE_STAFF],
   'delivery.finalSubmit': [ROLES.IMAGE_STAFF],
@@ -247,6 +249,10 @@ function cropDoc(roles, objectType, doc) {
     return out;
   }
   if (spec && Array.isArray(spec.minus)) {
+    // 素材位置类裁剪必须递归（贡献快照里的 content 可能嵌套在数组内）。
+    if (spec.minus.every((k) => MATERIAL_LOCATION_FIELDS.indexOf(k) >= 0)) {
+      return stripMaterialFields(doc);
+    }
     const out = clone(doc);
     spec.minus.forEach((k) => deleteByPath(out, k));
     return out;
@@ -256,6 +262,42 @@ function cropDoc(roles, objectType, doc) {
 
 function clone(x) {
   return JSON.parse(JSON.stringify(x));
+}
+
+const MATERIAL_KEYS = ['location', 'rawUrl', 'storageUrl'];
+
+function deepClone(x) {
+  if (x instanceof Date) return new Date(x.getTime());
+  if (Array.isArray(x)) return x.map(deepClone);
+  if (x && typeof x === 'object') {
+    const out = {};
+    for (const k of Object.keys(x)) out[k] = deepClone(x[k]);
+    return out;
+  }
+  return x;
+}
+
+function scrubMaterial(node, inContent) {
+  if (Array.isArray(node)) {
+    node.forEach((v) => scrubMaterial(v, inContent));
+    return;
+  }
+  if (!node || typeof node !== 'object') return;
+  Object.keys(node).forEach((k) => {
+    if (inContent && MATERIAL_KEYS.indexOf(k) >= 0) {
+      delete node[k];
+      return;
+    }
+    scrubMaterial(node[k], inContent || k === 'content');
+  });
+}
+
+/** 递归剥离任意层级的 content.location/rawUrl/storageUrl（含最终提交的贡献快照）。 */
+function stripMaterialFields(value) {
+  if (value == null || typeof value !== 'object') return value;
+  const out = deepClone(value);
+  scrubMaterial(out, false);
+  return out;
 }
 
 module.exports = {
@@ -269,5 +311,6 @@ module.exports = {
   isImageStaff,
   canAccessAction,
   getVisibleFields,
-  cropDoc
+  cropDoc,
+  stripMaterialFields
 };

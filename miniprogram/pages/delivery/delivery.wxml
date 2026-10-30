@@ -11,6 +11,7 @@
           <view class="row-status">{{item.statusLabel}}</view>
         </view>
         <view class="row-actions">
+          <button class="mini-btn" size="mini" bindtap="onProgress" data-id="{{item._id}}">进度</button>
           <button class="mini-btn" size="mini" bindtap="onContribute" data-id="{{item._id}}">提交贡献</button>
           <button class="mini-btn mini-btn-primary" size="mini" bindtap="onFinalSubmit" data-id="{{item._id}}">最终提交</button>
         </view>
@@ -20,13 +21,13 @@
 
   <view class="card">
     <view class="title">负责人审核</view>
-    <view class="hint">普通素材负责人确认后完成；成片初审通过后转待老师终审。</view>
+    <view class="hint">待审 {{pendingReviews.length}} 条。普通素材确认后完成；成片初审通过后转待老师终审。</view>
     <button class="btn" type="primary" bindtap="onReview">审核交付物</button>
   </view>
 
   <view class="card">
     <view class="title">老师终审登记</view>
-    <view class="hint">线下终审后登记老师、时间、结论与依据，无需老师登录。</view>
+    <view class="hint">待终审 {{teacherPending.length}} 条。线下终审后登记老师、时间、结论与依据。</view>
     <button class="btn" type="primary" bindtap="onTeacherReview">登记终审</button>
   </view>
 </view>

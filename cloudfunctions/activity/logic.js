@@ -19,7 +19,7 @@ const { participantId } = require('./shared/ids');
 const { writeAudit } = require('./shared/audit');
 const { writeNotify } = require('./shared/notify');
 const { OBJECTS, cropDoc } = require('./shared/permission');
-const { unionIds } = require('./shared/autoClose');
+const { unionIds, judgeAndClose, collectTaskIds } = require('./shared/autoClose');
 
 // 活动业务内容字段（可录入/编辑）。状态类字段由状态机控制，不开放直接写入。
 const CONTENT_FIELDS = [
@@ -240,47 +240,78 @@ const actions = {
     return {};
   },
 
-  /** ACT-005、CL-011：负责人复核重大变更；通过则整体生效，拒绝则保留原要求。 */
+  /** ACT-005、CL-011、R11：负责人复核重大变更；通过整体生效，拒绝保留原要求，并重算自动关闭。 */
   'activity.reviewMajorChange': async (store, ctx, args) => {
     const { activityId, decision, reason } = args || {};
     if (!activityId) fail(CODES.GEN_INVALID, 'activityId required');
     const values = Object.values(MAJOR_CHANGE_DECISION);
     if (values.indexOf(decision) < 0) fail(CODES.GEN_INVALID, 'invalid decision');
-    const a = await getActivity(store, activityId);
-    if (a.majorChangeStatus !== MAJOR_CHANGE.PENDING) fail(CODES.ACT_BAD_STATE, 'no pending major change');
-    const req = a.majorChangeRequest;
-    if (!req) fail(CODES.ACT_BAD_STATE, 'missing major change request');
-    if (decision === MAJOR_CHANGE_DECISION.REJECTED && !reason) fail(CODES.GEN_INVALID, 'reason required');
+    const taskIds = await collectTaskIds(store, activityId);
 
-    const nextStatus =
-      decision === MAJOR_CHANGE_DECISION.APPROVED ? MAJOR_CHANGE.APPROVED : MAJOR_CHANGE.REJECTED;
-    const patch = { majorChangeStatus: nextStatus, majorChangeRequest: null };
-    if (decision === MAJOR_CHANGE_DECISION.APPROVED) {
-      Object.assign(patch, req.after); // 通过：整体应用待复核的新内容
-    }
-    await store.update('activities', activityId, patch);
-    await store.insert('activityDecisions', {
-      activityId,
-      kind: 'major_change',
-      decision,
-      reason: reason || null,
-      before: req.before,
-      after: req.after,
-      decidedBy: ctx.memberId,
-      decidedAt: new Date()
+    return store.runTransaction(async (tx) => {
+      const a = await tx.get('activities', activityId);
+      if (!a) fail(CODES.GEN_INVALID, 'activity not found');
+      if (a.majorChangeStatus !== MAJOR_CHANGE.PENDING) fail(CODES.ACT_BAD_STATE, 'no pending major change');
+      const req = a.majorChangeRequest;
+      if (!req) fail(CODES.ACT_BAD_STATE, 'missing major change request');
+      if (decision === MAJOR_CHANGE_DECISION.REJECTED && !reason) fail(CODES.GEN_INVALID, 'reason required');
+
+      const nextStatus =
+        decision === MAJOR_CHANGE_DECISION.APPROVED ? MAJOR_CHANGE.APPROVED : MAJOR_CHANGE.REJECTED;
+      const patch = { majorChangeStatus: nextStatus, majorChangeRequest: null };
+      let affectedTasks = 0;
+
+      if (decision === MAJOR_CHANGE_DECISION.APPROVED) {
+        Object.assign(patch, req.after); // 通过：整体应用待复核的新内容
+        // 影像范围/对外交付截止变化会使既有完成结果不再满足新要求，须退回重审后再关闭。
+        const affectsDelivery = Object.keys(req.after || {}).some(
+          (k) => k === 'mediaRequirement' || k === 'deliverDeadline'
+        );
+        if (affectsDelivery) {
+          for (const id of unionIds(a.requiredTaskIds, taskIds)) {
+            const t = await tx.get('tasks', id);
+            if (!t || t.required === false) continue;
+            if (t.status !== TASK_EXEC.DONE) continue;
+            if (t.currentFinalSubmissionId) {
+              const s = await tx.get('submissions', t.currentFinalSubmissionId);
+              if (s && s.status === 'done') {
+                await tx.update('submissions', s._id, { status: 'returned' });
+              }
+            }
+            await tx.update('tasks', id, { status: TASK_EXEC.RETURNED, currentFinalSubmissionId: null });
+            affectedTasks += 1;
+          }
+        }
+      }
+
+      await tx.update('activities', activityId, patch);
+      await tx.insert('activityDecisions', {
+        activityId,
+        kind: 'major_change',
+        decision,
+        reason: reason || null,
+        before: req.before,
+        after: req.after,
+        decidedBy: ctx.memberId,
+        decidedAt: new Date()
+      });
+
+      // R11：变更决定解除阻塞后，若其余关闭条件满足应立即自动关闭（含拒绝保留原要求）。
+      await judgeAndClose(tx, activityId, taskIds);
+
+      await writeAudit(tx, {
+        actorId: ctx.memberId,
+        roleAtOp: ctx.roles,
+        type: 'activity_major_change_review',
+        objectType: 'activity',
+        objectId: activityId,
+        result: 'success',
+        before: req.before,
+        after: Object.assign({}, req.after, { affectedTasks }),
+        reason: reason || null
+      });
+      return {};
     });
-    await writeAudit(store, {
-      actorId: ctx.memberId,
-      roleAtOp: ctx.roles,
-      type: 'activity_major_change_review',
-      objectType: 'activity',
-      objectId: activityId,
-      result: 'success',
-      before: req.before,
-      after: req.after,
-      reason: reason || null
-    });
-    return {};
   },
 
   /** ACT-006/007、CL-006、NFR-004/006：行政直接取消未关闭活动，停止未完成任务、终态待退出申请、保留历史。 */

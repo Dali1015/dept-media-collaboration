@@ -20,4 +20,9 @@ function reviewExit(exitRequestId, decision, reason) {
   return callFunction('claim', 'claim.reviewExit', { exitRequestId, decision, reason });
 }
 
-module.exports = { claimTask, requestExit, reviewExit };
+/** R10：查询退出申请（默认传 status 过滤），供负责人从列表选择审批。 */
+function listExitRequests(filter) {
+  return callFunction('claim', 'claim.listExitRequests', { filter });
+}
+
+module.exports = { claimTask, requestExit, reviewExit, listExitRequests };

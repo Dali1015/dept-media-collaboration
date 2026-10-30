@@ -27,11 +27,23 @@ function friendly(code) {
   return map[code] || '操作失败，请重试';
 }
 
+/** R10：展示与当前提交版本绑定的贡献快照，供审核人核对具体成果。 */
+function contentText(sub) {
+  const list = sub && sub.content && Array.isArray(sub.content.contributions) ? sub.content.contributions : [];
+  if (!list.length) return '该版本没有可展示的贡献内容';
+  return list
+    .map((c) => c.contributorId + '：' + JSON.stringify(c.content || {}))
+    .join('\n')
+    .slice(0, 800);
+}
+
 Page({
   data: {
     loading: false,
     saving: false,
-    tasks: []
+    tasks: [],
+    pendingReviews: [],
+    teacherPending: []
   },
 
   onShow() {
@@ -45,12 +57,67 @@ Page({
       const tasks = (res.tasks || [])
         .filter((t) => t.publishStatus === 'published')
         .map((t) => ({ ...t, statusLabel: STATUS_LABELS[t.status] || t.status }));
-      this.setData({ tasks });
+
+      // R10：审核列表对所有角色可裁剪读取；干事无权限时忽略，不影响任务加载。
+      let subs = { submissions: [] };
+      try {
+        subs = await deliverySvc.listSubmissions({});
+      } catch (e) {
+        if (e.code !== 'AUTH_DENIED') throw e;
+      }
+      const all = subs.submissions || [];
+      const pendingReviews = all.filter(
+        (s) => s.submittedById && (s.status === 'pending_review' || s.status === 'director_review')
+      );
+      const teacherPending = all.filter((s) => s.status === 'teacher_review_pending');
+
+      this.setData({ tasks, pendingReviews, teacherPending });
     } catch (e) {
       wx.showToast({ title: friendly(e.code), icon: 'none' });
     } finally {
       this.setData({ loading: false });
     }
+  },
+
+  // 进度反馈（DEL-001）：交付责任人可更新执行状态或登记异常。
+  onProgress(e) {
+    const taskId = e.currentTarget.dataset.id;
+    const that = this;
+    wx.showActionSheet({
+      itemList: ['开始执行', '登记异常'],
+      success: (r) => {
+        if (r.tapIndex === 0) {
+          deliverySvc
+            .reportProgress(taskId, 'executing', null)
+            .then(() => {
+              wx.showToast({ title: '已更新进度', icon: 'success' });
+              that.load();
+            })
+            .catch((err) => wx.showToast({ title: friendly(err.code), icon: 'none' }));
+          return;
+        }
+        wx.showModal({
+          title: '登记异常',
+          editable: true,
+          placeholderText: '请描述异常或冲突',
+          success: async (m) => {
+            if (!m.confirm) return;
+            const anomaly = (m.content || '').trim();
+            if (!anomaly) {
+              wx.showToast({ title: '请填写异常说明', icon: 'none' });
+              return;
+            }
+            try {
+              await deliverySvc.reportProgress(taskId, null, anomaly);
+              wx.showToast({ title: '已登记异常', icon: 'success' });
+              that.load();
+            } catch (err) {
+              wx.showToast({ title: friendly(err.code), icon: 'none' });
+            }
+          }
+        });
+      }
+    });
   },
 
   // 提交个人贡献（DEL-002）。
@@ -101,61 +168,68 @@ Page({
     });
   },
 
-  // 负责人审核：输入提交版本 ID 后批准或退回（DEL-003/004）。
+  // R10：从待审列表选择提交版本，先查看贡献快照，再批准/退回（DEL-003/004）。
   onReview() {
+    const list = this.data.pendingReviews;
+    if (!list.length) {
+      wx.showToast({ title: '暂无待审核提交', icon: 'none' });
+      return;
+    }
     const that = this;
-    wx.showModal({
-      title: '审核交付物',
-      content: '输入最终提交版本 ID',
-      editable: true,
-      placeholderText: '提交版本 ID',
-      success: (r1) => {
-        if (!r1.confirm) return;
-        const submissionId = (r1.content || '').trim();
-        if (!submissionId) {
-          wx.showToast({ title: '请输入版本 ID', icon: 'none' });
+    wx.showActionSheet({
+      itemList: list.map((s) => (s.taskName || s.taskId) + ' · v' + s.version),
+      success: (r) => {
+        const sub = list[r.tapIndex];
+        if (!sub) return;
+        wx.showModal({
+          title: '提交内容（v' + sub.version + '）',
+          content: contentText(sub),
+          showCancel: false,
+          success: () => that.chooseReviewResult(sub._id)
+        });
+      }
+    });
+  },
+
+  chooseReviewResult(submissionId) {
+    const that = this;
+    wx.showActionSheet({
+      itemList: ['批准', '退回'],
+      success: (r) => {
+        if (r.tapIndex === 0) {
+          wx.showModal({
+            title: '确认批准',
+            content: '普通素材将完成；成片将进入老师终审',
+            success: async (m) => {
+              if (!m.confirm) return;
+              try {
+                await deliverySvc.reviewDeliverable(submissionId, 'approve');
+                wx.showToast({ title: '已批准', icon: 'success' });
+                that.load();
+              } catch (err) {
+                wx.showToast({ title: friendly(err.code), icon: 'none' });
+              }
+            }
+          });
           return;
         }
-        wx.showActionSheet({
-          itemList: ['批准', '退回'],
-          success: (r2) => {
-            const approve = r2.tapIndex === 0;
-            if (approve) {
-              wx.showModal({
-                title: '确认批准',
-                content: '普通素材将完成；成片将进入老师终审',
-                success: async (r3) => {
-                  if (!r3.confirm) return;
-                  try {
-                    await deliverySvc.reviewDeliverable(submissionId, 'approve');
-                    wx.showToast({ title: '已批准', icon: 'success' });
-                    that.load();
-                  } catch (err) {
-                    wx.showToast({ title: friendly(err.code), icon: 'none' });
-                  }
-                }
-              });
-            } else {
-              wx.showModal({
-                title: '退回原因',
-                editable: true,
-                placeholderText: '请填写退回原因',
-                success: async (r3) => {
-                  if (!r3.confirm) return;
-                  const reason = (r3.content || '').trim();
-                  if (!reason) {
-                    wx.showToast({ title: '请填写原因', icon: 'none' });
-                    return;
-                  }
-                  try {
-                    await deliverySvc.reviewDeliverable(submissionId, 'reject', reason);
-                    wx.showToast({ title: '已退回', icon: 'success' });
-                    that.load();
-                  } catch (err) {
-                    wx.showToast({ title: friendly(err.code), icon: 'none' });
-                  }
-                }
-              });
+        wx.showModal({
+          title: '退回原因',
+          editable: true,
+          placeholderText: '请填写退回原因',
+          success: async (m) => {
+            if (!m.confirm) return;
+            const reason = (m.content || '').trim();
+            if (!reason) {
+              wx.showToast({ title: '请填写原因', icon: 'none' });
+              return;
+            }
+            try {
+              await deliverySvc.reviewDeliverable(submissionId, 'reject', reason);
+              wx.showToast({ title: '已退回', icon: 'success' });
+              that.load();
+            } catch (err) {
+              wx.showToast({ title: friendly(err.code), icon: 'none' });
             }
           }
         });
@@ -163,67 +237,81 @@ Page({
     });
   },
 
-  // 老师终审登记（DEL-004/005）。
+  // R10：从待终审列表选择提交版本，再登记老师终审（DEL-004/005）。
   onTeacherReview() {
+    const list = this.data.teacherPending;
+    if (!list.length) {
+      wx.showToast({ title: '暂无待老师终审提交', icon: 'none' });
+      return;
+    }
     const that = this;
-    wx.showModal({
-      title: '老师终审登记',
-      content: '输入待终审的提交版本 ID',
-      editable: true,
-      placeholderText: '提交版本 ID',
-      success: (r1) => {
-        if (!r1.confirm) return;
-        const submissionId = (r1.content || '').trim();
-        if (!submissionId) {
-          wx.showToast({ title: '请输入版本 ID', icon: 'none' });
-          return;
-        }
-        wx.showActionSheet({
-          itemList: ['通过', '不通过'],
-          success: (r2) => {
-            const conclusion = r2.tapIndex === 0 ? 'passed' : 'failed';
+    wx.showActionSheet({
+      itemList: list.map((s) => (s.taskName || s.taskId) + ' · v' + s.version),
+      success: (r) => {
+        const sub = list[r.tapIndex];
+        if (!sub) return;
+        wx.showModal({
+          title: '提交内容（v' + sub.version + '）',
+          content: contentText(sub),
+          showCancel: false,
+          success: () => that.registerTeacherReview(sub._id)
+        });
+      }
+    });
+  },
+
+  registerTeacherReview(submissionId) {
+    const that = this;
+    wx.showActionSheet({
+      itemList: ['通过', '不通过'],
+      success: (r2) => {
+        const conclusion = r2.tapIndex === 0 ? 'passed' : 'failed';
+        wx.showModal({
+          title: '老师姓名',
+          editable: true,
+          placeholderText: '可辨认的老师姓名',
+          success: (r3) => {
+            if (!r3.confirm) return;
+            const teacherName = (r3.content || '').trim();
+            if (!teacherName) {
+              wx.showToast({ title: '请填写老师姓名', icon: 'none' });
+              return;
+            }
             wx.showModal({
-              title: '老师姓名',
+              title: '实际审核时间',
               editable: true,
-              placeholderText: '可辨认的老师姓名',
-              success: (r3) => {
-                if (!r3.confirm) return;
-                const teacherName = (r3.content || '').trim();
-                if (!teacherName) {
-                  wx.showToast({ title: '请填写老师姓名', icon: 'none' });
+              placeholderText: '如 2026-11-02',
+              success: (r4) => {
+                if (!r4.confirm) return;
+                const actualReviewAt = (r4.content || '').trim();
+                if (!actualReviewAt) {
+                  wx.showToast({ title: '请填写时间', icon: 'none' });
                   return;
                 }
                 wx.showModal({
-                  title: '实际审核时间',
+                  title: '依据说明',
                   editable: true,
-                  placeholderText: '如 2026-11-02',
-                  success: (r4) => {
-                    if (!r4.confirm) return;
-                    const actualReviewAt = (r4.content || '').trim();
-                    if (!actualReviewAt) {
-                      wx.showToast({ title: '请填写时间', icon: 'none' });
+                  placeholderText: '结论依据',
+                  success: async (r5) => {
+                    if (!r5.confirm) return;
+                    const basis = (r5.content || '').trim();
+                    if (!basis) {
+                      wx.showToast({ title: '请填写依据', icon: 'none' });
                       return;
                     }
-                    wx.showModal({
-                      title: '依据说明',
-                      editable: true,
-                      placeholderText: '结论依据',
-                      success: async (r5) => {
-                        if (!r5.confirm) return;
-                        const basis = (r5.content || '').trim();
-                        if (!basis) {
-                          wx.showToast({ title: '请填写依据', icon: 'none' });
-                          return;
-                        }
-                        try {
-                          await deliverySvc.registerTeacherReview(submissionId, teacherName, actualReviewAt, conclusion, basis);
-                          wx.showToast({ title: '已登记终审', icon: 'success' });
-                          that.load();
-                        } catch (err) {
-                          wx.showToast({ title: friendly(err.code), icon: 'none' });
-                        }
-                      }
-                    });
+                    try {
+                      await deliverySvc.registerTeacherReview(
+                        submissionId,
+                        teacherName,
+                        actualReviewAt,
+                        conclusion,
+                        basis
+                      );
+                      wx.showToast({ title: '已登记终审', icon: 'success' });
+                      that.load();
+                    } catch (err) {
+                      wx.showToast({ title: friendly(err.code), icon: 'none' });
+                    }
                   }
                 });
               }

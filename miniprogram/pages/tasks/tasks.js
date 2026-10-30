@@ -348,64 +348,71 @@ Page({
     });
   },
 
-  // 负责人审批退出：批准仅释放一次名额（TASK-008、CL-003/006）。
+  // R10：负责人从待批列表选择退出申请审批，批准仅释放一次名额（TASK-008、CL-003/006）。
   onReviewExit() {
     const that = this;
-    wx.showModal({
-      title: '审批退出',
-      content: '输入要审批的退出申请 ID',
-      editable: true,
-      placeholderText: '退出申请 ID',
-      success: (r1) => {
-        if (!r1.confirm) return;
-        const exitRequestId = (r1.content || '').trim();
-        if (!exitRequestId) {
-          wx.showToast({ title: '请输入申请 ID', icon: 'none' });
+    claimSvc
+      .listExitRequests({ status: 'pending' })
+      .then((res) => {
+        const list = res.exitRequests || [];
+        if (!list.length) {
+          wx.showToast({ title: '暂无待审批退出申请', icon: 'none' });
           return;
         }
         wx.showActionSheet({
-          itemList: ['批准退出', '拒绝退出'],
-          success: (r2) => {
-            const approve = r2.tapIndex === 0;
-            if (approve) {
-              wx.showModal({
-                title: '确认批准',
-                content: '批准后名额将释放一次，可补员',
-                success: async (r3) => {
-                  if (!r3.confirm) return;
-                  try {
-                    await claimSvc.reviewExit(exitRequestId, 'approved', '');
-                    wx.showToast({ title: '已批准退出', icon: 'success' });
-                    that.load();
-                  } catch (err) {
-                    wx.showToast({ title: friendly(err.code), icon: 'none' });
-                  }
-                }
-              });
-            } else {
-              wx.showModal({
-                title: '拒绝原因',
-                editable: true,
-                placeholderText: '请填写拒绝原因',
-                success: async (r3) => {
-                  if (!r3.confirm) return;
-                  const reason = (r3.content || '').trim();
-                  if (!reason) {
-                    wx.showToast({ title: '请填写原因', icon: 'none' });
-                    return;
-                  }
-                  try {
-                    await claimSvc.reviewExit(exitRequestId, 'rejected', reason);
-                    wx.showToast({ title: '已拒绝退出', icon: 'success' });
-                    that.load();
-                  } catch (err) {
-                    wx.showToast({ title: friendly(err.code), icon: 'none' });
-                  }
-                }
-              });
-            }
+          itemList: list.map((r) => (r.taskName || r.taskId) + ' · ' + r.memberId),
+          success: (pick) => {
+            const req = list[pick.tapIndex];
+            if (req) that.decideExit(req._id);
           }
         });
+      })
+      .catch((err) => wx.showToast({ title: friendly(err.code), icon: 'none' }));
+  },
+
+  decideExit(exitRequestId) {
+    const that = this;
+    wx.showActionSheet({
+      itemList: ['批准退出', '拒绝退出'],
+      success: (r2) => {
+        const approve = r2.tapIndex === 0;
+        if (approve) {
+          wx.showModal({
+            title: '确认批准',
+            content: '批准后名额将释放一次，可补员',
+            success: async (r3) => {
+              if (!r3.confirm) return;
+              try {
+                await claimSvc.reviewExit(exitRequestId, 'approved', '');
+                wx.showToast({ title: '已批准退出', icon: 'success' });
+                that.load();
+              } catch (err) {
+                wx.showToast({ title: friendly(err.code), icon: 'none' });
+              }
+            }
+          });
+        } else {
+          wx.showModal({
+            title: '拒绝原因',
+            editable: true,
+            placeholderText: '请填写拒绝原因',
+            success: async (r3) => {
+              if (!r3.confirm) return;
+              const reason = (r3.content || '').trim();
+              if (!reason) {
+                wx.showToast({ title: '请填写原因', icon: 'none' });
+                return;
+              }
+              try {
+                await claimSvc.reviewExit(exitRequestId, 'rejected', reason);
+                wx.showToast({ title: '已拒绝退出', icon: 'success' });
+                that.load();
+              } catch (err) {
+                wx.showToast({ title: friendly(err.code), icon: 'none' });
+              }
+            }
+          });
+        }
       }
     });
   }
