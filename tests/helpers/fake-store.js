@@ -96,6 +96,9 @@ function createStoreOver(data, seq, opts) {
       m.set(id, d);
       return deepClone(d);
     },
+    async createCollection() {
+      return null; // FakeStore 集合按需创建
+    },
     async updateWhere(name, query, patch) {
       assertNotTransactional('where update');
       const m = coll(name);
@@ -151,6 +154,9 @@ class FakeStore {
   }
   updateWhere(name, q, p) {
     return this.store.updateWhere(name, q, p);
+  }
+  createCollection(name) {
+    return this.store.createCollection(name);
   }
 
   async runTransaction(fn) {

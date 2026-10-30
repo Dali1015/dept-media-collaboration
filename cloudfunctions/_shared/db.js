@@ -114,11 +114,19 @@ function makeStore(driver, opts) {
     return r && r.stats ? r.stats.updated : 0;
   }
 
+  /** 云函数服务端专用：创建集合（集合已存在时报错，由调用方忽略）。 */
+  async function createCollection(name) {
+    if (typeof driver.createCollection === 'function') {
+      return driver.createCollection(name);
+    }
+    return null;
+  }
+
   async function runTransaction(fn) {
     return driver.runTransaction(async (t) => fn(makeStore(t, { transactional: true })));
   }
 
-  return { get, find, findOne, insert, update, setDoc, updateWhere, runTransaction };
+  return { get, find, findOne, insert, update, setDoc, updateWhere, createCollection, runTransaction };
 }
 
 module.exports = { getSdk, initCloud, getDatabase, getCallerOpenid, makeStore };

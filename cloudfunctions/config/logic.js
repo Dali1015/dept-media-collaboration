@@ -9,7 +9,8 @@ const {
   DEPARTMENTS,
   DEPARTMENTS_LIST,
   MEMBER_STATUS,
-  BINDING_STATUS
+  BINDING_STATUS,
+  COLLECTIONS
 } = require('./shared/constants');
 const { bindingId } = require('./shared/ids');
 const { writeAudit } = require('./shared/audit');
@@ -20,6 +21,19 @@ const FIRST_ADMIN_KEY = 'firstAdminInitialized';
 // CL-016 允许维护的基础配置键（部门名录 / 固定角色分配 / 凭证发放参数）。
 // 不开放：任意角色创建、权限矩阵、审核链、自动关闭条件、统计公式。
 const ALLOWED_CONFIG_KEYS = ['departments', 'fixedRoles', 'invitationDefaults'];
+
+/** 首次初始化时创建缺失集合；集合已存在视为成功（CFG-001 部署引导）。 */
+async function ensureCollections(store) {
+  if (typeof store.createCollection !== 'function') return;
+  for (const name of COLLECTIONS) {
+    try {
+      await store.createCollection(name);
+    } catch (e) {
+      const message = String((e && e.message) || e);
+      if (!/exist|already|已存在/i.test(message)) throw e;
+    }
+  }
+}
 
 const actions = {
   /**
@@ -50,6 +64,9 @@ const actions = {
       fail(CODES.AUTH_DENIED, 'bootstrap authorization required');
     }
     if (!ctx.openid) fail(CODES.AUTH_NOT_BOUND, 'no openid');
+
+    // 集合不存在时，先创建全部 19 个集合；已存在则忽略。
+    await ensureCollections(store);
 
     return store.runTransaction(async (t) => {
       // 事务只支持 doc 操作：一次性守卫使用确定性文档 ID。
