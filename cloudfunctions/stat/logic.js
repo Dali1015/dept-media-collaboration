@@ -11,12 +11,22 @@ function pad(n) {
   return n < 10 ? '0' + n : String(n);
 }
 
-/** 北京时间自然月 key（YYYY-MM）。仅用于筛选与分组，不模拟历史快照。 */
+/** 北京时间自然月 key（YYYY-MM）；显式 +8 小时，不依赖运行主机时区（CL-009、R15）。 */
 function monthOf(value) {
   if (!value) return null;
   const d = value instanceof Date ? value : new Date(value);
   if (isNaN(d.getTime())) return null;
-  return d.getFullYear() + '-' + pad(d.getMonth() + 1);
+  const beijing = new Date(d.getTime() + 8 * 60 * 60 * 1000);
+  return beijing.getUTCFullYear() + '-' + pad(beijing.getUTCMonth() + 1);
+}
+
+/** 某月内计入统计的执行任务（发布口径与完整汇总一致）。 */
+function execTasksOfMonth(tasks, month) {
+  return tasks.filter((t) => {
+    if (t.required === false) return false;
+    if (monthOf(t.firstPublishedAt) !== month) return false;
+    return t.publishStatus === TASK_PUBLISH.PUBLISHED || t.publishStatus === TASK_PUBLISH.REMOVED;
+  });
 }
 
 function isStaffOnly(roles) {
@@ -35,11 +45,16 @@ const actions = {
 
     const participants = await store.find('taskParticipants', {});
 
-    // 干事：无法按月份/发布时间访问业务对象，仅返回本人参与的成员—任务组合（US10-AC03、VIEW-001）。
+    // 干事：仅返回本人当月的成员—任务组合；不返回业务汇总（US10-AC03、VIEW-001、R15）。
     if (isStaffOnly(roles)) {
+      const tasks = await store.find('tasks', {});
+      const execTaskIds = {};
+      execTasksOfMonth(tasks, month).forEach((t) => {
+        execTaskIds[t._id] = true;
+      });
       const ownTaskIds = {};
       participants.forEach((p) => {
-        if (p.memberId === ctx.memberId) ownTaskIds[p.taskId] = true;
+        if (p.memberId === ctx.memberId && execTaskIds[p.taskId]) ownTaskIds[p.taskId] = true;
       });
       const pairs = Object.keys(ownTaskIds).length;
       return {
@@ -67,11 +82,7 @@ const actions = {
     const activityOpen = monthActivities.filter((a) => a.closeStatus === ACTIVITY_CLOSE.OPEN).length;
 
     // 任务：按首次发布月，仅已发布（含移出历史）且为执行任务（非纯汇总容器 required!==false）。
-    const execTasks = tasks.filter((t) => {
-      if (t.required === false) return false; // 纯汇总容器不计执行任务
-      if (monthOf(t.firstPublishedAt) !== month) return false;
-      return t.publishStatus === TASK_PUBLISH.PUBLISHED || t.publishStatus === TASK_PUBLISH.REMOVED;
-    });
+    const execTasks = execTasksOfMonth(tasks, month);
 
     const supplementCount = execTasks.filter(
       (t) => actById[t.activityId] && actById[t.activityId].type === ACTIVITY_TYPE.SUPPLEMENT
