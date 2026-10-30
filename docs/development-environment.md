@@ -85,6 +85,24 @@ C:\Program Files (x86)\Tencent\微信web开发者工具
 
 版本来自安装目录中的 `code/package.nw/package.json`。本次核验了安装文件和版本；微信登录、小程序 AppID、项目导入、模拟器及真机调试留到对应开发阶段验证。
 
+### 小程序工程配置与本地 AppID
+
+`project.config.json` 由仓库跟踪，`appid` 字段保留 `touristappid` 占位。开发者工具导入项目后会把该文件改写为真实 AppID 并补全默认编译设置；这类本机改动通过 Git 索引标记隐藏，不进入提交：
+
+```powershell
+git update-index --skip-worktree project.config.json
+```
+
+- 该标记只作用于本机，不会提交；`git ls-files -v project.config.json` 显示开头为 `S` 表示已生效。
+- 直接写入 `.gitignore` 无效，因为被跟踪文件的忽略规则不生效。
+- 需要修改仓库中的 `project.config.json` 时，先解除标记，改完提交后可按需重新加上：
+
+```powershell
+git update-index --no-skip-worktree project.config.json
+```
+
+- 开发者工具生成的本地设置文件 `project.private.config.json` 已在 `.gitignore` 中忽略，无需额外处理。
+
 ## 项目初始化方式
 
 在本项目根目录运行官方初始化命令，保留已准备好的本地说明和编辑器配置：
