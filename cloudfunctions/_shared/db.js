@@ -57,10 +57,23 @@ function makeStore(driver, opts) {
     }
   }
 
+  // R14：云数据库 get 默认只返回首批 100 条；统一分页拉全，避免统计/关闭判断漏数据。
+  const PAGE_SIZE = 100;
+  const MAX_PAGES = 50;
+
   async function find(name, query) {
     assertNotTransactional('where query');
-    const r = await col(name).where(query || {}).get();
-    return r && r.data ? r.data : [];
+    const out = [];
+    for (let page = 0; page < MAX_PAGES; page++) {
+      let q = col(name).where(query || {});
+      if (typeof q.skip === 'function') q = q.skip(page * PAGE_SIZE);
+      if (typeof q.limit === 'function') q = q.limit(PAGE_SIZE);
+      const r = await q.get();
+      const batch = r && r.data ? r.data : [];
+      for (const d of batch) out.push(d);
+      if (batch.length < PAGE_SIZE) return out;
+    }
+    return out;
   }
 
   async function findOne(name, query) {

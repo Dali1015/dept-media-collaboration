@@ -6,7 +6,6 @@
 
 const { CODES, fail } = require('./shared/errors');
 const { judgeAndClose, collectTaskIds } = require('./shared/autoClose');
-const { writeAudit } = require('./shared/audit');
 
 const actions = {
   /** CLOSE-001/003、NFR-004：事务内判定并落库；不满足返回 { closed: false }，不抛业务异常。 */
@@ -18,18 +17,11 @@ const actions = {
     const taskIds = await collectTaskIds(store, activityId);
     let result = { closed: false };
     await store.runTransaction(async (tx) => {
-      result = await judgeAndClose(tx, activityId, taskIds);
-      if (result.closed) {
-        await writeAudit(tx, {
-          actorId: ctx.memberId,
-          roleAtOp: ctx.roles,
-          type: 'activity_auto_close',
-          objectType: 'activity',
-          objectId: activityId,
-          result: 'success',
-          after: { closeStatus: 'closed' }
-        });
-      }
+      result = await judgeAndClose(tx, activityId, taskIds, {
+        actorId: ctx.memberId,
+        roleAtOp: ctx.roles,
+        source: 'close.judgeAutoClose'
+      });
     });
     return result;
   }

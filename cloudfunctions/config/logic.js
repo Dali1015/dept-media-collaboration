@@ -33,6 +33,20 @@ const actions = {
 
     const expected = process.env.BOOTSTRAP_TOKEN;
     if (!expected || !bootstrapToken || bootstrapToken !== expected) {
+      // R13：受控初始化被拒绝也留痕。
+      try {
+        await writeAudit(store, {
+          actorId: null,
+          roleAtOp: [],
+          type: 'config_firstAdmin_denied',
+          objectType: 'config',
+          objectId: FIRST_ADMIN_KEY,
+          result: 'denied',
+          reason: CODES.AUTH_DENIED
+        });
+      } catch (auditErr) {
+        // 审计失败不改变拒绝结果。
+      }
       fail(CODES.AUTH_DENIED, 'bootstrap authorization required');
     }
     if (!ctx.openid) fail(CODES.AUTH_NOT_BOUND, 'no openid');

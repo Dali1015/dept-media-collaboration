@@ -15,6 +15,7 @@ const {
   TASK_PUBLISH,
   TASK_EXEC
 } = require('./constants');
+const { writeAudit } = require('./audit');
 
 function unionIds(a, b) {
   const out = [];
@@ -40,7 +41,7 @@ async function collectTaskIds(store, activityId) {
   return tasks.map((t) => t._id);
 }
 
-async function judgeAndClose(store, activityId, taskIds) {
+async function judgeAndClose(store, activityId, taskIds, auditCtx) {
   const a = await store.get('activities', activityId);
   if (!a) return { closed: false };
   if (a.closeStatus === ACTIVITY_CLOSE.CLOSED || a.closeStatus === ACTIVITY_CLOSE.CANCELLED) {
@@ -68,6 +69,18 @@ async function judgeAndClose(store, activityId, taskIds) {
     closeStatus: ACTIVITY_CLOSE.CLOSED,
     closedAt: new Date()
   });
+  // R13：任何触发点的自动关闭都写独立审计，关键关闭可追溯（LOG-001/002、CL-015）。
+  if (auditCtx) {
+    await writeAudit(store, {
+      actorId: auditCtx.actorId || null,
+      roleAtOp: auditCtx.roleAtOp || [],
+      type: 'activity_auto_close',
+      objectType: 'activity',
+      objectId: activityId,
+      result: 'success',
+      after: { closeStatus: ACTIVITY_CLOSE.CLOSED, source: auditCtx.source || null }
+    });
+  }
   return { closed: true };
 }
 

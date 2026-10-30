@@ -109,7 +109,8 @@ const actions = {
       : [];
     const openidBindings = await store.find('wechatBindings', { openid, status: BINDING_STATUS.ACTIVE });
 
-    return store.runTransaction(async (t) => {
+    try {
+      return await store.runTransaction(async (t) => {
       const inv = await t.get('invitations', invDocId);
       if (!inv) fail(CODES.INV_UNVERIFIED, 'invalid invitation');
       const now = new Date();
@@ -163,7 +164,24 @@ const actions = {
         after: { invitationId: invDocId }
       });
       return { memberId };
-    });
+      });
+    } catch (e) {
+      // R13：无效/已用/过期凭证的拒绝也留痕（不记录 token 明文）。
+      try {
+        await writeAudit(store, {
+          actorId: null,
+          roleAtOp: [],
+          type: 'invitation_bind_denied',
+          objectType: 'invitation',
+          objectId: invDocId,
+          result: 'denied',
+          reason: (e && e.code) || 'GEN_INTERNAL'
+        });
+      } catch (auditErr) {
+        // 审计失败不改变原始拒绝结果。
+      }
+      throw e;
+    }
   },
 
   /** CL-004：撤销未使用凭证。 */

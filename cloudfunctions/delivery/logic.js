@@ -83,6 +83,67 @@ const actions = {
     return { submissions: out };
   },
 
+  /**
+   * R12、CL-006/ACT-007：活动取消或关闭后，受控登记实际贡献人与部分成果事实。
+   * 只追加历史记录，不恢复任务执行、不改变完成状态或活动终态。
+   */
+  'delivery.appendHistoricalContribution': async (store, ctx, args) => {
+    const { taskId, contributorId, content, note } = args || {};
+    if (!taskId) fail(CODES.GEN_INVALID, 'taskId required');
+    if (!contributorId) fail(CODES.GEN_INVALID, 'contributorId required');
+    if (content == null) fail(CODES.GEN_INVALID, 'content required');
+
+    const task = await store.get('tasks', taskId);
+    if (!task) fail(CODES.GEN_INVALID, 'task not found');
+    const activity = await store.get('activities', task.activityId);
+    if (!activity) fail(CODES.GEN_INVALID, 'activity not found');
+    if (activity.closeStatus !== ACTIVITY_CLOSE.CANCELLED && activity.closeStatus !== ACTIVITY_CLOSE.CLOSED) {
+      fail(CODES.DEL_BAD_STATE, 'activity not terminal');
+    }
+    const member = await store.get('members', contributorId);
+    if (!member) fail(CODES.GEN_INVALID, 'contributor not found');
+
+    const subsPreview = await store.find('submissions', { taskId });
+    let out = null;
+    await store.runTransaction(async (tx) => {
+      const t = await tx.get('tasks', taskId);
+      if (!t) fail(CODES.GEN_INVALID, 'task not found');
+      const a = await tx.get('activities', t.activityId);
+      if (!a || a.closeStatus !== ACTIVITY_CLOSE.CANCELLED) {
+        if (!a || a.closeStatus !== ACTIVITY_CLOSE.CLOSED) fail(CODES.DEL_BAD_STATE, 'activity not terminal');
+      }
+      const seq = (typeof t.submissionSeq === 'number' ? t.submissionSeq : subsPreview.length) + 1;
+      const sid = submissionId(taskId, seq);
+      await tx.setDoc('submissions', sid, {
+        taskId,
+        version: seq,
+        contributorId,
+        submittedById: null,
+        content,
+        status: SUBMISSION_STATUS.HISTORICAL,
+        kind: 'historical',
+        note: note || null,
+        recordedBy: ctx.memberId,
+        recordedAt: new Date()
+      });
+      await tx.update('tasks', taskId, {
+        submissionSeq: seq,
+        contributionSubmissionIds: union(t.contributionSubmissionIds, sid)
+      });
+      await writeAudit(tx, {
+        actorId: ctx.memberId,
+        roleAtOp: ctx.roles,
+        type: 'historical_contribution_record',
+        objectType: 'submission',
+        objectId: sid,
+        result: 'success',
+        after: { taskId, contributorId, note: note || null }
+      });
+      out = { submissionId: sid, version: seq };
+    });
+    return out;
+  },
+
   /** DEL-001、CL-005：成员反馈进度/异常；交付责任人维护任务级执行状态。 */
   'delivery.reportProgress': async (store, ctx, args) => {
     const { taskId, status, anomaly } = args || {};
@@ -367,7 +428,11 @@ const actions = {
           reviewReason: reason || null
         });
         await tx.update('tasks', t._id, { status: TASK_EXEC.DONE });
-        await judgeAndClose(tx, t.activityId, taskIds);
+        await judgeAndClose(tx, t.activityId, taskIds, {
+          actorId: memberId,
+          roleAtOp: ctx.roles,
+          source: 'deliverable_review'
+        });
       } else {
         // 成片初审：转待老师终审，不计完成（DEL-004）。
         await tx.update('submissions', subId, {
@@ -456,7 +521,11 @@ const actions = {
       });
       await tx.update('tasks', t._id, { status: passed ? TASK_EXEC.DONE : TASK_EXEC.RETURNED });
       if (passed) {
-        await judgeAndClose(tx, t.activityId, taskIds);
+        await judgeAndClose(tx, t.activityId, taskIds, {
+          actorId: memberId,
+          roleAtOp: ctx.roles,
+          source: 'teacher_review'
+        });
       }
 
       await writeNotify(tx, {

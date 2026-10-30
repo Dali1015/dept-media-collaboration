@@ -15,6 +15,16 @@ function listSubmissions(filter) {
   return callFunction('delivery', 'delivery.listSubmissions', { filter });
 }
 
+/** R12：活动取消/关闭后登记历史贡献事实（不恢复执行）。 */
+function appendHistoricalContribution(taskId, contributorId, content, note) {
+  return callFunction('delivery', 'delivery.appendHistoricalContribution', {
+    taskId,
+    contributorId,
+    content,
+    note
+  });
+}
+
 /** 提交个人贡献：content 为成果说明/位置对象。 */
 function submitContribution(taskId, content) {
   return callFunction('delivery', 'delivery.submitContribution', { taskId, content });
@@ -44,6 +54,7 @@ function registerTeacherReview(submissionId, teacherName, actualReviewAt, conclu
 module.exports = {
   reportProgress,
   listSubmissions,
+  appendHistoricalContribution,
   submitContribution,
   finalSubmit,
   reviewDeliverable,

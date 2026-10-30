@@ -248,7 +248,11 @@ const actions = {
           requiredTaskIds: unionIds(a.requiredTaskIds, addIds)
         });
       }
-      await judgeAndClose(tx, activityId, taskIds);
+      await judgeAndClose(tx, activityId, taskIds, {
+        actorId: ctx.memberId,
+        roleAtOp: ctx.roles,
+        source: 'change_scope'
+      });
       await writeAudit(tx, {
         actorId: ctx.memberId,
         roleAtOp: ctx.roles,

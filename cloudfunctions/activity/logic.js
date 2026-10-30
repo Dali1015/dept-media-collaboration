@@ -297,7 +297,11 @@ const actions = {
       });
 
       // R11：变更决定解除阻塞后，若其余关闭条件满足应立即自动关闭（含拒绝保留原要求）。
-      await judgeAndClose(tx, activityId, taskIds);
+      await judgeAndClose(tx, activityId, taskIds, {
+        actorId: ctx.memberId,
+        roleAtOp: ctx.roles,
+        source: 'major_change_review'
+      });
 
       await writeAudit(tx, {
         actorId: ctx.memberId,

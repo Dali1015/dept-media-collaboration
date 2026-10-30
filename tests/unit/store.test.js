@@ -6,7 +6,7 @@
 
 const { makeStore } = require('../../cloudfunctions/_shared/db');
 
-function makeDriver() {
+function makeDriver(totalRows = 0) {
   const docs = new Map();
   const ops = [];
   function collection(name) {
@@ -39,16 +39,30 @@ function makeDriver() {
         return { _id: id };
       },
       where() {
-        return {
+        let skipN = 0;
+        let limitN = null;
+        const rows = [];
+        for (let i = 0; i < totalRows; i++) rows.push({ _id: 'row' + i });
+        const builder = {
+          skip(n) {
+            skipN = n;
+            return builder;
+          },
+          limit(n) {
+            limitN = n;
+            return builder;
+          },
           async get() {
-            ops.push(['where-get', name]);
-            return { data: [] };
+            ops.push(['where-get', name, skipN, limitN]);
+            const end = limitN == null ? rows.length : skipN + limitN;
+            return { data: rows.slice(skipN, end) };
           },
           async update() {
             ops.push(['where-update', name]);
             return { stats: { updated: 0 } };
           }
         };
+        return builder;
       }
     };
   }
@@ -91,6 +105,18 @@ test('setDoc 通过 doc().set 创建确定性文档并补 createdAt', async () =
   expect(driver.ops.some((o) => o[0] === 'set' && o[2] === 'firstAdminInitialized')).toBe(true);
   const saved = driver.docs.get('configs').get('firstAdminInitialized');
   expect(saved.key).toBe('firstAdminInitialized');
+});
+
+test('R14：find 自动分页拉全，跨默认 100 条批次边界', async () => {
+  const driver = makeDriver(250);
+  const store = makeStore(driver);
+  const rows = await store.find('items', {});
+  expect(rows.length).toBe(250);
+  const pages = driver.ops.filter((o) => o[0] === 'where-get');
+  expect(pages.length).toBe(3);
+  expect(pages[0][2]).toBe(0);
+  expect(pages[1][2]).toBe(100);
+  expect(pages[2][2]).toBe(200);
 });
 
 test('setDoc 更新已有确定性文档时保留原 createdAt', async () => {

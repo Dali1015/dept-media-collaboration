@@ -120,6 +120,47 @@ Page({
     });
   },
 
+  // R12：活动取消/关闭后，行政/负责人登记实际贡献人与部分成果（不恢复执行）。
+  onAppendHistorical(e) {
+    const taskId = e.currentTarget.dataset.id;
+    const that = this;
+    wx.showModal({
+      title: '历史贡献人',
+      content: '请输入实际贡献人成员 ID',
+      editable: true,
+      placeholderText: '成员 ID',
+      success: (r1) => {
+        if (!r1.confirm) return;
+        const contributorId = (r1.content || '').trim();
+        if (!contributorId) {
+          wx.showToast({ title: '请输入成员 ID', icon: 'none' });
+          return;
+        }
+        wx.showModal({
+          title: '成果说明',
+          content: '请描述已发生的部分成果或素材位置',
+          editable: true,
+          placeholderText: '成果说明',
+          success: async (r2) => {
+            if (!r2.confirm) return;
+            const note = (r2.content || '').trim();
+            if (!note) {
+              wx.showToast({ title: '请填写成果说明', icon: 'none' });
+              return;
+            }
+            try {
+              await deliverySvc.appendHistoricalContribution(taskId, contributorId, { note });
+              wx.showToast({ title: '已登记历史贡献', icon: 'success' });
+              that.load();
+            } catch (err) {
+              wx.showToast({ title: friendly(err.code), icon: 'none' });
+            }
+          }
+        });
+      }
+    });
+  },
+
   // 提交个人贡献（DEL-002）。
   onContribute(e) {
     const taskId = e.currentTarget.dataset.id;

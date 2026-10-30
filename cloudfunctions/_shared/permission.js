@@ -136,6 +136,7 @@ const ACTION_ROLES = {
   'claim.reviewExit': [ROLES.IMAGE_DIRECTOR],
   'claim.listExitRequests': [ROLES.IMAGE_DIRECTOR, ROLES.ADMIN_DEPARTMENT],
   'delivery.listSubmissions': [ROLES.IMAGE_DIRECTOR, ROLES.ADMIN_DEPARTMENT],
+  'delivery.appendHistoricalContribution': [ROLES.ADMIN_DEPARTMENT, ROLES.IMAGE_DIRECTOR],
   'delivery.reportProgress': [ROLES.IMAGE_STAFF],
   'delivery.submitContribution': [ROLES.IMAGE_STAFF],
   'delivery.finalSubmit': [ROLES.IMAGE_STAFF],

@@ -125,7 +125,8 @@ const SUBMISSION_STATUS = {
   TEACHER_REVIEW_PENDING: 'teacher_review_pending',
   DONE: 'done',
   RETURNED: 'returned',
-  SUPERSEDED: 'superseded' // 被更新的最终提交取代（R07：旧版本不可再审核或完成）
+  SUPERSEDED: 'superseded', // 被更新的最终提交取代（R07：旧版本不可再审核或完成）
+  HISTORICAL: 'historical' // 取消/关闭后登记的历史贡献事实（R12：只追加、不恢复执行）
 };
 
 // 老师终审结论
