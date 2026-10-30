@@ -7,6 +7,18 @@
 const { ROLES } = require('./shared/constants');
 const { OBJECTS, cropDoc } = require('./shared/permission');
 
+const OBJECT_VALUES = Object.values(OBJECTS);
+
+/** 审计载荷按业务对象字段权限递归裁剪（R09：审计副本不得绕过 CL-010/NFR-007）。 */
+function cropAuditPayload(roles, entry) {
+  if (!entry.objectType || OBJECT_VALUES.indexOf(entry.objectType) < 0) return entry;
+  const out = Object.assign({}, entry);
+  ['before', 'after'].forEach((k) => {
+    if (out[k] != null) out[k] = cropDoc(roles, out.objectType, out[k]);
+  });
+  return out;
+}
+
 // 安全配置类审计：仅管理员（身份/凭证/绑定/基础配置）可见（CL-010）。
 const SECURITY_PREFIXES = ['member_', 'invitation_', 'wechat_', 'config_'];
 
@@ -40,7 +52,12 @@ const actions = {
     // 按角色裁剪条目：安全类仅管理员，业务类仅行政/负责人（US08-AC05、CL-010）。
     items = items.filter((l) => (isSecurityType(l.type) ? isAdmin : isBiz));
     items.sort((a, b) => new Date(b.occurredAt) - new Date(a.occurredAt));
-    return { items: items.map((l) => cropDoc(roles, OBJECTS.AUDIT_LOG, l)).filter((x) => x != null) };
+    return {
+      items: items
+        .map((l) => cropDoc(roles, OBJECTS.AUDIT_LOG, l))
+        .filter((x) => x != null)
+        .map((l) => cropAuditPayload(roles, l))
+    };
   }
 };
 
