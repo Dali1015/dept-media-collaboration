@@ -1,0 +1,18 @@
+<view class="page">
+  <view wx:if="{{loading}}" class="hint">加载中…</view>
+  <view wx:elif="{{!activity}}" class="hint">活动不存在或无权查看</view>
+  <view wx:else class="card">
+    <view class="title">{{activity.name}}</view>
+    <view class="row"><text class="label">状态</text><text class="value">{{reviewLabel}} · {{closeLabel}}</text></view>
+    <view class="row" wx:if="{{activity.time}}"><text class="label">时间</text><text class="value">{{activity.time}}</text></view>
+    <view class="row" wx:if="{{activity.place}}"><text class="label">地点</text><text class="value">{{activity.place}}</text></view>
+    <view class="row" wx:if="{{activity.form}}"><text class="label">形式</text><text class="value">{{activity.form}}</text></view>
+    <view class="row" wx:if="{{activity.host}}"><text class="label">主办部门</text><text class="value">{{activity.host}}</text></view>
+    <view class="row" wx:if="{{activity.externalContact}}"><text class="label">外部对接</text><text class="value">{{activity.externalContact}}</text></view>
+    <view class="row" wx:if="{{activity.mediaRequirement}}"><text class="label">影像需求</text><text class="value">{{activity.mediaRequirement}}</text></view>
+    <view class="row" wx:if="{{activity.mediaUsage}}"><text class="label">素材用途</text><text class="value">{{activity.mediaUsage}}</text></view>
+    <view class="row" wx:if="{{activity.shootingFocus}}"><text class="label">拍摄重点</text><text class="value">{{activity.shootingFocus}}</text></view>
+    <view class="row" wx:if="{{activity.deliverDeadline}}"><text class="label">交付截止</text><text class="value">{{activity.deliverDeadline}}</text></view>
+    <view class="row" wx:if="{{activity.attachmentNote}}"><text class="label">附件说明</text><text class="value">{{activity.attachmentNote}}</text></view>
+  </view>
+</view>

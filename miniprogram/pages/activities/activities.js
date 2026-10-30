@@ -190,6 +190,12 @@ Page({
     wx.navigateTo({ url: '/pages/review/review' });
   },
 
+  goDetail(e) {
+    const id = e.currentTarget.dataset.id;
+    if (!id) return;
+    wx.navigateTo({ url: '/pages/activities/activity-detail?id=' + id });
+  },
+
   onSupplement(e) {
     const id = e.currentTarget.dataset.id;
     const a = this.data.activities.find((x) => x._id === id);

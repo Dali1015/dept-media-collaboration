@@ -25,7 +25,7 @@
     <view wx:elif="{{!activities.length}}" class="checking">暂无活动，请先创建</view>
     <view wx:else>
       <view class="row" wx:for="{{activities}}" wx:key="_id">
-        <view class="row-info">
+        <view class="row-info" bindtap="goDetail" data-id="{{item._id}}">
           <view class="row-name">{{item.name}}</view>
           <view class="row-meta">{{item.time}} · {{item.place}}</view>
           <view class="row-status">{{item.reviewLabel}} · {{item.closeLabel}}</view>
