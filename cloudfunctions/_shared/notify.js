@@ -1,16 +1,23 @@
 /**
- * 系统内通知写入 helper（T010、CL-008、NOTIFY-001）。
+ * 系统内通知写入 helper（T010、CL-008、NOTIFY-001、R02）。
  * 去重键：eventId + recipientId；同一事件同一接收人只保留一条，不因重试重复生成。
- * 调用时传入事务 store 可与业务写入原子；非事务场景 find→insert 也保证同一流程内不重复。
+ * 云开发事务只支持 doc 操作，因此用确定性文档 ID 去重（get → setDoc），不再使用 where 查询。
  */
+
+const { hashToken } = require('./token');
+
+function notifyId(eventId, recipientId) {
+  return hashToken('notify:' + eventId + ':' + recipientId).slice(0, 32);
+}
 
 async function writeNotify(store, { eventId, recipients, type, summary }) {
   const created = [];
   for (const recipientId of recipients || []) {
     if (!recipientId) continue;
-    const existing = await store.find('notifications', { eventId, recipientId });
-    if (existing.length) continue;
-    const doc = await store.insert('notifications', {
+    const id = notifyId(eventId, recipientId);
+    const existing = await store.get('notifications', id);
+    if (existing) continue;
+    const doc = await store.setDoc('notifications', id, {
       eventId,
       recipientId,
       type,
@@ -22,4 +29,4 @@ async function writeNotify(store, { eventId, recipients, type, summary }) {
   return created;
 }
 
-module.exports = { writeNotify };
+module.exports = { writeNotify, notifyId };

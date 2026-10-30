@@ -1,7 +1,10 @@
 /**
  * delivery 云函数业务逻辑：进度反馈、个人贡献、交付责任人最终提交与分级审核。
- * 关联：DEL-001~007、CL-005/013/014、NFR-004。
- * 纯逻辑（无 wx-server-sdk 直接依赖），由契约测试注入 fake store 直接调用。
+ * 关联：DEL-001~007、CL-005/013/014、NFR-004、R02/R07/R08/R10。
+ *
+ * R02：事务只做 doc 级操作；查询在事务外完成，事务内按 ID 重读并重验。
+ * R07：任务文档维护 submissionSeq/currentFinalSubmissionId/finalSubmissionIds，旧版本置 superseded。
+ * R08：审核与执行入口在同一事务内重验活动终态、任务范围与当前版本。
  */
 
 const { CODES, fail } = require('./shared/errors');
@@ -12,11 +15,13 @@ const {
   DELIVERABLES,
   SUBMISSION_STATUS,
   TEACHER_CONCLUSION,
+  ACTIVITY_REVIEW,
   ACTIVITY_CLOSE
 } = require('./shared/constants');
+const { participantId, submissionId } = require('./shared/ids');
 const { writeAudit } = require('./shared/audit');
 const { writeNotify } = require('./shared/notify');
-const { judgeAndClose } = require('./shared/autoClose');
+const { judgeAndClose, collectTaskIds } = require('./shared/autoClose');
 
 /** 任务是否含剪辑成片：决定审核链是否需要老师终审（CL-014）。 */
 function hasEditedVideo(task) {
@@ -28,6 +33,34 @@ function isFinalSubmission(sub) {
   return !!sub && !!sub.submittedById;
 }
 
+function isReviewPending(status) {
+  return (
+    status === SUBMISSION_STATUS.PENDING_REVIEW ||
+    status === SUBMISSION_STATUS.DIRECTOR_REVIEW ||
+    status === SUBMISSION_STATUS.TEACHER_REVIEW_PENDING
+  );
+}
+
+function union(list, value) {
+  const out = (list || []).slice();
+  if (out.indexOf(value) < 0) out.push(value);
+  return out;
+}
+
+/** 活动必须为「已承接、未关闭未取消」（CL-005、CL-006、CL-017）。 */
+function assertActivityActive(a) {
+  if (!a) fail(CODES.GEN_INVALID, 'activity not found');
+  if (a.closeStatus === ACTIVITY_CLOSE.CLOSED || a.closeStatus === ACTIVITY_CLOSE.CANCELLED) {
+    fail(CODES.DEL_BAD_STATE, 'activity closed');
+  }
+  if (a.reviewStatus !== ACTIVITY_REVIEW.ACCEPTED) fail(CODES.DEL_BAD_STATE, 'activity not accepted');
+}
+
+/** 任务必须仍在有效必要范围内（R08：移出/取消后旧提交不可审核）。 */
+function assertTaskInScope(t) {
+  if (t.publishStatus !== TASK_PUBLISH.PUBLISHED) fail(CODES.DEL_BAD_STATE, 'task not in scope');
+}
+
 const actions = {
   /** DEL-001、CL-005：成员反馈进度/异常；交付责任人维护任务级执行状态。 */
   'delivery.reportProgress': async (store, ctx, args) => {
@@ -36,14 +69,27 @@ const actions = {
     if (!status && !anomaly) fail(CODES.GEN_INVALID, 'status or anomaly required');
     const memberId = ctx.memberId;
 
-    await store.runTransaction(async (tx) => {
-      const t = await tx.get('tasks', taskId);
-      if (!t) fail(CODES.GEN_INVALID, 'task not found');
-      const p = await tx.findOne('taskParticipants', {
+    // 事务外定位参与记录；事务内按 ID 重读。
+    const participantPreview =
+      (await store.get('taskParticipants', participantId(taskId, memberId))) ||
+      (await store.findOne('taskParticipants', {
         taskId,
         memberId,
         state: PARTICIPANT_STATE.ACTIVE
-      });
+      }));
+
+    await store.runTransaction(async (tx) => {
+      const t = await tx.get('tasks', taskId);
+      if (!t) fail(CODES.GEN_INVALID, 'task not found');
+      assertTaskInScope(t);
+      assertActivityActive(await tx.get('activities', t.activityId));
+      if (t.status === TASK_EXEC.DONE) fail(CODES.DEL_BAD_STATE, 'task already done');
+
+      let p = null;
+      if (participantPreview) {
+        const fresh = await tx.get('taskParticipants', participantPreview._id);
+        if (fresh && fresh.state === PARTICIPANT_STATE.ACTIVE && fresh.memberId === memberId) p = fresh;
+      }
       if (!p) fail(CODES.TASK_BAD_STATE, 'not active participant');
 
       if (status) {
@@ -81,29 +127,47 @@ const actions = {
     if (content == null) fail(CODES.GEN_INVALID, 'content required');
     const memberId = ctx.memberId;
 
+    const participantPreview =
+      (await store.get('taskParticipants', participantId(taskId, memberId))) ||
+      (await store.findOne('taskParticipants', {
+        taskId,
+        memberId,
+        state: PARTICIPANT_STATE.ACTIVE
+      }));
+    const subsPreview = await store.find('submissions', { taskId });
+
     let out = null;
     await store.runTransaction(async (tx) => {
       const t = await tx.get('tasks', taskId);
       if (!t) fail(CODES.GEN_INVALID, 'task not found');
-      const p = await tx.findOne('taskParticipants', {
-        taskId,
-        memberId,
-        state: PARTICIPANT_STATE.ACTIVE
-      });
+      assertTaskInScope(t);
+      assertActivityActive(await tx.get('activities', t.activityId));
+      if (t.status === TASK_EXEC.DONE) fail(CODES.DEL_BAD_STATE, 'task already done');
+
+      let p = null;
+      if (participantPreview) {
+        const fresh = await tx.get('taskParticipants', participantPreview._id);
+        if (fresh && fresh.state === PARTICIPANT_STATE.ACTIVE && fresh.memberId === memberId) p = fresh;
+      }
       if (!p) fail(CODES.DEL_BAD_STATE, 'not active participant');
 
-      const subs = await tx.find('submissions', { taskId });
-      const version = subs.length + 1;
-      const s = await tx.insert('submissions', {
+      const seq = (typeof t.submissionSeq === 'number' ? t.submissionSeq : subsPreview.length) + 1;
+      const sid = submissionId(taskId, seq);
+      await tx.setDoc('submissions', sid, {
         taskId,
-        version,
+        version: seq,
         contributorId: memberId,
         submittedById: null,
         content,
         status: SUBMISSION_STATUS.PENDING_REVIEW,
         parentVersionId: null
       });
-      out = { submissionId: s._id, version };
+      out = { submissionId: sid, version: seq };
+
+      await tx.update('tasks', taskId, {
+        submissionSeq: seq,
+        contributionSubmissionIds: union(t.contributionSubmissionIds, sid)
+      });
 
       await writeAudit(tx, {
         actorId: memberId,
@@ -112,7 +176,7 @@ const actions = {
         objectType: 'task',
         objectId: taskId,
         result: 'success',
-        after: { version, content }
+        after: { version: seq, content }
       });
     });
     return out;
@@ -124,48 +188,83 @@ const actions = {
     if (!taskId) fail(CODES.GEN_INVALID, 'taskId required');
     const memberId = ctx.memberId;
 
+    const ownerPreview =
+      (await store.get('taskParticipants', participantId(taskId, memberId))) ||
+      (await store.findOne('taskParticipants', {
+        taskId,
+        memberId,
+        state: PARTICIPANT_STATE.ACTIVE
+      }));
+    const subsPreview = await store.find('submissions', { taskId });
+
     let out = null;
     await store.runTransaction(async (tx) => {
       const t = await tx.get('tasks', taskId);
       if (!t) fail(CODES.GEN_INVALID, 'task not found');
-      if (t.publishStatus !== TASK_PUBLISH.PUBLISHED) fail(CODES.TASK_BAD_STATE, 'task not published');
-      // 取消/关闭后正式提交不再生效（US07-AC04、CL-006）。
-      const act = await tx.get('activities', t.activityId);
-      if (!act) fail(CODES.GEN_INVALID, 'activity not found');
-      if (act.closeStatus === ACTIVITY_CLOSE.CLOSED || act.closeStatus === ACTIVITY_CLOSE.CANCELLED) {
-        fail(CODES.DEL_BAD_STATE, 'activity closed');
-      }
+      assertTaskInScope(t);
+      assertActivityActive(await tx.get('activities', t.activityId));
+      if (t.status === TASK_EXEC.DONE) fail(CODES.DEL_BAD_STATE, 'task already done');
       if (!t.deliverOwnerId) fail(CODES.DEL_NO_OWNER, 'no deliver owner');
       if (t.deliverOwnerId !== memberId) fail(CODES.DEL_NO_OWNER, 'not deliver owner');
 
-      const owner = await tx.findOne('taskParticipants', {
-        taskId,
-        memberId,
-        state: PARTICIPANT_STATE.ACTIVE
-      });
+      let owner = null;
+      if (ownerPreview) {
+        const fresh = await tx.get('taskParticipants', ownerPreview._id);
+        if (fresh && fresh.state === PARTICIPANT_STATE.ACTIVE && fresh.memberId === memberId) owner = fresh;
+      }
       if (!owner) fail(CODES.DEL_NO_OWNER, 'owner not active participant');
 
-      const subs = await tx.find('submissions', { taskId });
-      const version = subs.length + 1;
-      const finals = subs.filter(isFinalSubmission);
-      const parentVersionId = finals.length ? finals[finals.length - 1]._id : null;
+      // R07：旧待审最终版本全部置 superseded，只有最新版本可审核。
+      const finalIds = Array.isArray(t.finalSubmissionIds)
+        ? t.finalSubmissionIds.slice()
+        : subsPreview.filter(isFinalSubmission).map((s) => s._id);
+      for (const id of finalIds) {
+        const fresh = await tx.get('submissions', id);
+        if (fresh && isReviewPending(fresh.status)) {
+          await tx.update('submissions', id, { status: SUBMISSION_STATUS.SUPERSEDED });
+        }
+      }
 
+      // 固定本次所审贡献集合（R10）：按提交时的贡献记录快照，不随后续修改漂移。
+      const contributions = [];
+      const contributionIds = Array.isArray(t.contributionSubmissionIds)
+        ? t.contributionSubmissionIds
+        : subsPreview.filter((s) => !s.submittedById && s.contributorId).map((s) => s._id);
+      for (const id of contributionIds) {
+        const fresh = await tx.get('submissions', id);
+        if (fresh && !fresh.submittedById && fresh.contributorId) {
+          contributions.push({
+            submissionId: fresh._id,
+            contributorId: fresh.contributorId,
+            content: fresh.content
+          });
+        }
+      }
+
+      const seq = (typeof t.submissionSeq === 'number' ? t.submissionSeq : subsPreview.length) + 1;
+      const sid = submissionId(taskId, seq);
+      const parentVersionId = t.currentFinalSubmissionId || null;
       const subStatus = hasEditedVideo(t)
         ? SUBMISSION_STATUS.DIRECTOR_REVIEW
         : SUBMISSION_STATUS.PENDING_REVIEW;
       const taskStatus = hasEditedVideo(t) ? TASK_EXEC.DIRECTOR_REVIEW : TASK_EXEC.PENDING_REVIEW;
 
-      const s = await tx.insert('submissions', {
+      await tx.setDoc('submissions', sid, {
         taskId,
-        version,
+        version: seq,
         contributorId: null,
         submittedById: memberId,
-        content: null,
+        content: { contributions },
         status: subStatus,
         parentVersionId
       });
-      await tx.update('tasks', taskId, { status: taskStatus });
-      out = { submissionId: s._id, version };
+      await tx.update('tasks', taskId, {
+        status: taskStatus,
+        submissionSeq: seq,
+        currentFinalSubmissionId: sid,
+        finalSubmissionIds: union(finalIds, sid)
+      });
+      out = { submissionId: sid, version: seq };
 
       await writeAudit(tx, {
         actorId: memberId,
@@ -174,7 +273,7 @@ const actions = {
         objectType: 'task',
         objectId: taskId,
         result: 'success',
-        after: { version, parentVersionId }
+        after: { version: seq, parentVersionId, contributions: contributions.length }
       });
     });
     return out;
@@ -182,14 +281,28 @@ const actions = {
 
   /** DEL-003/004/006、CL-013/014：普通素材负责人确认完成；成片负责人初审转待老师终审；禁自审。 */
   'delivery.reviewDeliverable': async (store, ctx, args) => {
-    const { submissionId, result, reason } = args || {};
-    if (!submissionId) fail(CODES.GEN_INVALID, 'submissionId required');
+    const { submissionId: subId, result, reason } = args || {};
+    if (!subId) fail(CODES.GEN_INVALID, 'submissionId required');
     if (result !== 'approve' && result !== 'reject') fail(CODES.GEN_INVALID, 'invalid result');
     if (result === 'reject' && !reason) fail(CODES.GEN_INVALID, 'reason required for reject');
     const memberId = ctx.memberId;
 
+    // 事务外定位任务/活动/参与记录与任务集合；事务内按 ID 重读。
+    const subPreview = await store.get('submissions', subId);
+    if (!subPreview) fail(CODES.GEN_INVALID, 'submission not found');
+    if (!isFinalSubmission(subPreview)) fail(CODES.DEL_BAD_STATE, 'not a final submission');
+    const taskPreview = await store.get('tasks', subPreview.taskId);
+    if (!taskPreview) fail(CODES.GEN_INVALID, 'task not found');
+    const participantsPreview = await store.find('taskParticipants', { taskId: taskPreview._id });
+    const subsPreview = await store.find('submissions', { taskId: taskPreview._id });
+    const taskIds = await collectTaskIds(store, taskPreview.activityId);
+    const currentFinalPreview =
+      taskPreview.currentFinalSubmissionId ||
+      (subsPreview.filter(isFinalSubmission).slice(-1)[0] || {})._id ||
+      null;
+
     await store.runTransaction(async (tx) => {
-      const s = await tx.get('submissions', submissionId);
+      const s = await tx.get('submissions', subId);
       if (!s) fail(CODES.GEN_INVALID, 'submission not found');
       if (!isFinalSubmission(s)) fail(CODES.DEL_BAD_STATE, 'not a final submission');
       if (s.status !== SUBMISSION_STATUS.PENDING_REVIEW && s.status !== SUBMISSION_STATUS.DIRECTOR_REVIEW) {
@@ -197,14 +310,25 @@ const actions = {
       }
       const t = await tx.get('tasks', s.taskId);
       if (!t) fail(CODES.GEN_INVALID, 'task not found');
+      assertTaskInScope(t);
+      assertActivityActive(await tx.get('activities', t.activityId));
+      if (t.status === TASK_EXEC.DONE) fail(CODES.DEL_BAD_STATE, 'task already done');
+
+      // R07：只允许审核任务当前有效的最终版本。
+      const currentFinalId = t.currentFinalSubmissionId || currentFinalPreview;
+      if (currentFinalId && currentFinalId !== subId) {
+        fail(CODES.DEL_BAD_STATE, 'not current final submission');
+      }
 
       // 曾参与任务者不得审核该任务成果（CL-013）。
-      const participants = await tx.find('taskParticipants', { taskId: t._id });
-      if (participants.some((p) => p.memberId === memberId)) fail(CODES.DEL_SELF_REVIEW, 'self review forbidden');
+      for (const p of participantsPreview) {
+        const fresh = await tx.get('taskParticipants', p._id);
+        if (fresh && fresh.memberId === memberId) fail(CODES.DEL_SELF_REVIEW, 'self review forbidden');
+      }
 
       const now = new Date();
       if (result === 'reject') {
-        await tx.update('submissions', submissionId, {
+        await tx.update('submissions', subId, {
           status: SUBMISSION_STATUS.RETURNED,
           reviewBy: memberId,
           reviewAt: now,
@@ -214,7 +338,7 @@ const actions = {
         await tx.update('tasks', t._id, { status: TASK_EXEC.RETURNED });
       } else if (s.status === SUBMISSION_STATUS.PENDING_REVIEW) {
         // 普通素材：负责人确认即完成整项任务（DEL-003）。
-        await tx.update('submissions', submissionId, {
+        await tx.update('submissions', subId, {
           status: SUBMISSION_STATUS.DONE,
           reviewBy: memberId,
           reviewAt: now,
@@ -222,10 +346,10 @@ const actions = {
           reviewReason: reason || null
         });
         await tx.update('tasks', t._id, { status: TASK_EXEC.DONE });
-        await judgeAndClose(tx, t.activityId);
+        await judgeAndClose(tx, t.activityId, taskIds);
       } else {
         // 成片初审：转待老师终审，不计完成（DEL-004）。
-        await tx.update('submissions', submissionId, {
+        await tx.update('submissions', subId, {
           status: SUBMISSION_STATUS.TEACHER_REVIEW_PENDING,
           reviewBy: memberId,
           reviewAt: now,
@@ -236,7 +360,7 @@ const actions = {
       }
 
       await writeNotify(tx, {
-        eventId: 'deliverable-review:' + submissionId,
+        eventId: 'deliverable-review:' + subId,
         recipients: [s.submittedById],
         type: 'deliverable_reviewed',
         summary: { taskId: t._id, result }
@@ -246,7 +370,7 @@ const actions = {
         roleAtOp: ctx.roles,
         type: result === 'reject' ? 'deliverable_returned' : 'deliverable_review',
         objectType: 'submission',
-        objectId: submissionId,
+        objectId: subId,
         result: 'success',
         after: { result },
         reason: reason || null
@@ -257,8 +381,8 @@ const actions = {
 
   /** DEL-004/005、CL-014：老师线下终审登记，缺必填不完成；通过完成、不通过退回重审。 */
   'delivery.registerTeacherReview': async (store, ctx, args) => {
-    const { submissionId, teacherName, actualReviewAt, conclusion, basis } = args || {};
-    if (!submissionId) fail(CODES.GEN_INVALID, 'submissionId required');
+    const { submissionId: subId, teacherName, actualReviewAt, conclusion, basis } = args || {};
+    if (!subId) fail(CODES.GEN_INVALID, 'submissionId required');
     if (!teacherName || !actualReviewAt || !conclusion || !basis) {
       fail(CODES.DEL_MISSING_FIELD, 'missing teacher review field');
     }
@@ -267,18 +391,36 @@ const actions = {
     }
     const memberId = ctx.memberId;
 
+    const subPreview = await store.get('submissions', subId);
+    if (!subPreview) fail(CODES.GEN_INVALID, 'submission not found');
+    const taskPreview = await store.get('tasks', subPreview.taskId);
+    if (!taskPreview) fail(CODES.GEN_INVALID, 'task not found');
+    const subsPreview = await store.find('submissions', { taskId: taskPreview._id });
+    const taskIds = await collectTaskIds(store, taskPreview.activityId);
+    const currentFinalPreview =
+      taskPreview.currentFinalSubmissionId ||
+      (subsPreview.filter(isFinalSubmission).slice(-1)[0] || {})._id ||
+      null;
+
     await store.runTransaction(async (tx) => {
-      const s = await tx.get('submissions', submissionId);
+      const s = await tx.get('submissions', subId);
       if (!s) fail(CODES.GEN_INVALID, 'submission not found');
       if (s.status !== SUBMISSION_STATUS.TEACHER_REVIEW_PENDING) {
         fail(CODES.DEL_BAD_STATE, 'not pending teacher review');
       }
       const t = await tx.get('tasks', s.taskId);
       if (!t) fail(CODES.GEN_INVALID, 'task not found');
+      assertTaskInScope(t);
+      assertActivityActive(await tx.get('activities', t.activityId));
+
+      const currentFinalId = t.currentFinalSubmissionId || currentFinalPreview;
+      if (currentFinalId && currentFinalId !== subId) {
+        fail(CODES.DEL_BAD_STATE, 'not current final submission');
+      }
 
       const now = new Date();
       await tx.insert('teacherReviews', {
-        submissionId,
+        submissionId: subId,
         teacherName,
         actualReviewAt: new Date(actualReviewAt),
         conclusion,
@@ -288,16 +430,16 @@ const actions = {
       });
 
       const passed = conclusion === TEACHER_CONCLUSION.PASSED;
-      await tx.update('submissions', submissionId, {
+      await tx.update('submissions', subId, {
         status: passed ? SUBMISSION_STATUS.DONE : SUBMISSION_STATUS.RETURNED
       });
       await tx.update('tasks', t._id, { status: passed ? TASK_EXEC.DONE : TASK_EXEC.RETURNED });
       if (passed) {
-        await judgeAndClose(tx, t.activityId);
+        await judgeAndClose(tx, t.activityId, taskIds);
       }
 
       await writeNotify(tx, {
-        eventId: 'teacher-review:' + submissionId,
+        eventId: 'teacher-review:' + subId,
         recipients: [s.submittedById],
         type: 'teacher_reviewed',
         summary: { taskId: t._id, conclusion }
@@ -307,7 +449,7 @@ const actions = {
         roleAtOp: ctx.roles,
         type: 'teacher_review_register',
         objectType: 'submission',
-        objectId: submissionId,
+        objectId: subId,
         result: 'success',
         after: { teacherName, conclusion }
       });

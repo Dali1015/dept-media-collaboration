@@ -123,7 +123,8 @@ const SUBMISSION_STATUS = {
   DIRECTOR_REVIEW: 'director_review',
   TEACHER_REVIEW_PENDING: 'teacher_review_pending',
   DONE: 'done',
-  RETURNED: 'returned'
+  RETURNED: 'returned',
+  SUPERSEDED: 'superseded' // 被更新的最终提交取代（R07：旧版本不可再审核或完成）
 };
 
 // 老师终审结论

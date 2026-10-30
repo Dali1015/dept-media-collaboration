@@ -15,9 +15,11 @@ const {
   PARTICIPANT_STATE,
   EXIT_STATUS
 } = require('./shared/constants');
+const { participantId } = require('./shared/ids');
 const { writeAudit } = require('./shared/audit');
 const { writeNotify } = require('./shared/notify');
 const { OBJECTS, cropDoc } = require('./shared/permission');
+const { unionIds } = require('./shared/autoClose');
 
 // 活动业务内容字段（可录入/编辑）。状态类字段由状态机控制，不开放直接写入。
 const CONTENT_FIELDS = [
@@ -286,6 +288,11 @@ const actions = {
     const { activityId, reason } = args || {};
     if (!activityId) fail(CODES.GEN_INVALID, 'activityId required');
 
+    // 事务只支持 doc 操作：事务外查询任务与关联记录，事务内按 ID 重读并重验（R02）。
+    const tasksPreview = await store.find('tasks', { activityId });
+    const participantsPreview = await store.find('taskParticipants', {});
+    const pendingExitPreview = await store.find('exitRequests', { status: EXIT_STATUS.PENDING });
+
     await store.runTransaction(async (tx) => {
       const a = await tx.get('activities', activityId);
       if (!a) fail(CODES.GEN_INVALID, 'activity not found');
@@ -298,31 +305,86 @@ const actions = {
         cancelledAt: now
       });
 
-      const tasks = await tx.find('tasks', { activityId });
+      const taskIds = unionIds(
+        Array.isArray(a.requiredTaskIds) ? a.requiredTaskIds : [],
+        tasksPreview.map((t) => t._id)
+      );
       const recipients = {};
-      for (const t of tasks) {
-        const actives = await tx.find('taskParticipants', {
-          taskId: t._id,
-          state: PARTICIPANT_STATE.ACTIVE
-        });
-        for (const p of actives) {
-          await tx.update('taskParticipants', p._id, {
-            state: PARTICIPANT_STATE.ENDED_BY_CANCEL,
-            isDeliverOwner: false,
-            leftAt: now
-          });
-          recipients[p.memberId] = true;
+      for (const id of taskIds) {
+        const t = await tx.get('tasks', id);
+        if (!t || t.activityId !== activityId) continue;
+
+        let activeIds;
+        if (Array.isArray(t.activeParticipantMemberIds)) {
+          activeIds = t.activeParticipantMemberIds.slice();
+        } else {
+          activeIds = [];
+          for (const p of participantsPreview) {
+            if (p.taskId !== id || p.state !== PARTICIPANT_STATE.ACTIVE) continue;
+            const fresh = await tx.get('taskParticipants', p._id);
+            if (fresh && fresh.state === PARTICIPANT_STATE.ACTIVE) activeIds.push(fresh.memberId);
+          }
         }
+
+        const endedDocIds = {};
+        for (const mid of activeIds) {
+          const pid = participantId(id, mid);
+          let p = await tx.get('taskParticipants', pid);
+          if (!p || p.state !== PARTICIPANT_STATE.ACTIVE) {
+            const seeded = participantsPreview.find(
+              (x) => x.taskId === id && x.memberId === mid && x.state === PARTICIPANT_STATE.ACTIVE
+            );
+            if (seeded) p = await tx.get('taskParticipants', seeded._id);
+          }
+          if (p && p.state === PARTICIPANT_STATE.ACTIVE) {
+            await tx.update('taskParticipants', p._id, {
+              state: PARTICIPANT_STATE.ENDED_BY_CANCEL,
+              isDeliverOwner: false,
+              leftAt: now
+            });
+            endedDocIds[p._id] = true;
+            recipients[p.memberId] = true;
+          }
+        }
+        // 兼容历史随机 ID 参与记录：不在聚合字段中的 active 记录同样结束。
+        for (const p of participantsPreview) {
+          if (p.taskId !== id || p.state !== PARTICIPANT_STATE.ACTIVE || endedDocIds[p._id]) continue;
+          const fresh = await tx.get('taskParticipants', p._id);
+          if (fresh && fresh.state === PARTICIPANT_STATE.ACTIVE) {
+            await tx.update('taskParticipants', p._id, {
+              state: PARTICIPANT_STATE.ENDED_BY_CANCEL,
+              isDeliverOwner: false,
+              leftAt: now
+            });
+            recipients[fresh.memberId] = true;
+          }
+        }
+
         // 停止未完成任务：清空交付责任人；已完成任务保留完成事实（含完成时的责任人）。
-        if (t.status !== TASK_EXEC.DONE && t.deliverOwnerId && actives.some((p) => p.memberId === t.deliverOwnerId)) {
-          await tx.update('tasks', t._id, { deliverOwnerId: null });
+        const patch = {
+          activeParticipantMemberIds: [],
+          pendingExitRequestIds: []
+        };
+        if (t.status !== TASK_EXEC.DONE && t.deliverOwnerId && activeIds.indexOf(t.deliverOwnerId) >= 0) {
+          patch.deliverOwnerId = null;
         }
+        await tx.update('tasks', id, patch);
+
         // 待退出申请因取消结束，不再释放名额（CL-006）。
-        await tx.updateWhere(
-          'exitRequests',
-          { taskId: t._id, status: EXIT_STATUS.PENDING },
-          { status: EXIT_STATUS.ENDED_BY_CANCEL, decidedBy: ctx.memberId, decidedAt: now }
+        const candidates = unionIds(
+          Array.isArray(t.pendingExitRequestIds) ? t.pendingExitRequestIds : [],
+          pendingExitPreview.filter((r) => r.taskId === id).map((r) => r._id)
         );
+        for (const rid of candidates) {
+          const fresh = await tx.get('exitRequests', rid);
+          if (fresh && fresh.status === EXIT_STATUS.PENDING) {
+            await tx.update('exitRequests', rid, {
+              status: EXIT_STATUS.ENDED_BY_CANCEL,
+              decidedBy: ctx.memberId,
+              decidedAt: now
+            });
+          }
+        }
       }
 
       await writeNotify(tx, {

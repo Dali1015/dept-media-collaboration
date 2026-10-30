@@ -5,9 +5,15 @@
  * 便于在测试中用内存实现替换（宪章 VII）。
  */
 
-const cloud = require('wx-server-sdk');
+// 延迟加载 wx-server-sdk：生产入口需要，单元测试可直接验证存储适配层（R02）。
+let sdk = null;
+function getSdk() {
+  if (!sdk) sdk = require('wx-server-sdk');
+  return sdk;
+}
 
 function initCloud(env) {
+  const cloud = getSdk();
   if (!cloud.__inited) {
     cloud.init({ env: env || cloud.DYNAMIC_CURRENT_ENV });
     cloud.__inited = true;
@@ -17,13 +23,13 @@ function initCloud(env) {
 
 function getDatabase(env) {
   initCloud(env);
-  return cloud.database();
+  return getSdk().database();
 }
 
 /** callFunction 范式下由微信平台注入的调用方 openid（可信来源）。 */
 function getCallerOpenid(env) {
   initCloud(env);
-  const ctx = cloud.getWXContext();
+  const ctx = getSdk().getWXContext();
   return ctx ? ctx.OPENID : null;
 }
 
@@ -31,9 +37,15 @@ function getCallerOpenid(env) {
  * 由数据库驱动（db 或事务对象 t）构造统一 store。
  * 驱动需提供 collection(name) 与（可选）runTransaction。
  */
-function makeStore(driver) {
+function makeStore(driver, opts) {
+  const transactional = !!(opts && opts.transactional);
   const col = (n) => driver.collection(n);
   const now = () => new Date();
+  const assertNotTransactional = (op) => {
+    if (transactional) {
+      throw new Error('transaction supports doc operations only, not ' + op);
+    }
+  };
 
   async function get(name, id) {
     if (!id) return null;
@@ -46,11 +58,13 @@ function makeStore(driver) {
   }
 
   async function find(name, query) {
+    assertNotTransactional('where query');
     const r = await col(name).where(query || {}).get();
     return r && r.data ? r.data : [];
   }
 
   async function findOne(name, query) {
+    assertNotTransactional('where query');
     const list = await find(name, query);
     return list.length ? list[0] : null;
   }
@@ -66,17 +80,28 @@ function makeStore(driver) {
     await col(name).doc(id).update({ data: Object.assign({}, patch, { updatedAt: now() }) });
   }
 
-  /** 条件原子更新（并发关键路径：认领名额、凭证消耗）。返回受影响文档数。 */
+  /** 以指定 ID 写入完整文档（不存在则创建）。事务内唯一允许的“插入”方式。 */
+  async function setDoc(name, id, doc) {
+    const t = now();
+    const data = Object.assign({}, doc);
+    if (!data.createdAt) data.createdAt = t;
+    data.updatedAt = t;
+    await col(name).doc(id).set({ data });
+    return Object.assign({ _id: id }, data);
+  }
+
+  /** 条件更新仅供事务外的批量修正使用；事务内禁止 where。返回受影响文档数。 */
   async function updateWhere(name, query, patch) {
+    assertNotTransactional('where update');
     const r = await col(name).where(query).update({ data: Object.assign({}, patch, { updatedAt: now() }) });
     return r && r.stats ? r.stats.updated : 0;
   }
 
   async function runTransaction(fn) {
-    return driver.runTransaction(async (t) => fn(makeStore(t)));
+    return driver.runTransaction(async (t) => fn(makeStore(t, { transactional: true })));
   }
 
-  return { get, find, findOne, insert, update, updateWhere, runTransaction };
+  return { get, find, findOne, insert, update, setDoc, updateWhere, runTransaction };
 }
 
-module.exports = { cloud, initCloud, getDatabase, getCallerOpenid, makeStore };
+module.exports = { getSdk, initCloud, getDatabase, getCallerOpenid, makeStore };

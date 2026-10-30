@@ -127,6 +127,11 @@ const actions = {
         createdBy: ctx.memberId
       });
 
+      // 活动文档维护必要任务集合，自动关闭在事务内只需 doc 读取（R02）。
+      const taskIds = Array.isArray(a.requiredTaskIds) ? a.requiredTaskIds.slice() : [];
+      taskIds.push(task._id);
+      await tx.update('activities', supplementActivityId, { requiredTaskIds: taskIds });
+
       await writeNotify(tx, {
         eventId: 'supplement-accept:' + supplementActivityId,
         recipients: [a.createdBy],

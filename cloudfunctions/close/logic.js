@@ -5,7 +5,7 @@
  */
 
 const { CODES, fail } = require('./shared/errors');
-const { judgeAndClose } = require('./shared/autoClose');
+const { judgeAndClose, collectTaskIds } = require('./shared/autoClose');
 const { writeAudit } = require('./shared/audit');
 
 const actions = {
@@ -14,9 +14,11 @@ const actions = {
     const { activityId } = args || {};
     if (!activityId) fail(CODES.GEN_INVALID, 'activityId required');
 
+    // 事务只支持 doc 操作：任务 ID 在事务外查询，事务内按 ID 读取并重验。
+    const taskIds = await collectTaskIds(store, activityId);
     let result = { closed: false };
     await store.runTransaction(async (tx) => {
-      result = await judgeAndClose(tx, activityId);
+      result = await judgeAndClose(tx, activityId, taskIds);
       if (result.closed) {
         await writeAudit(tx, {
           actorId: ctx.memberId,

@@ -22,7 +22,8 @@ const actions = {
     if (!basis) fail(CODES.GEN_INVALID, 'basis required');
 
     return store.runTransaction(async (t) => {
-      const existing = await t.findOne('configs', { key: FIRST_ADMIN_KEY });
+      // 事务只支持 doc 操作：一次性守卫使用确定性文档 ID。
+      const existing = await t.get('configs', FIRST_ADMIN_KEY);
       if (existing) fail(CODES.CONF_ALREADY_INIT, 'already initialized');
 
       const member = await t.get('members', memberId);
@@ -31,7 +32,7 @@ const actions = {
       const roles = Array.isArray(member.roles) ? member.roles.slice() : [];
       if (roles.indexOf(ROLES.ADMIN) < 0) roles.push(ROLES.ADMIN);
       await t.update('members', memberId, { roles });
-      await t.insert('configs', {
+      await t.setDoc('configs', FIRST_ADMIN_KEY, {
         key: FIRST_ADMIN_KEY,
         value: { memberId, basis, initializedAt: new Date() }
       });

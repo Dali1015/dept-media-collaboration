@@ -38,7 +38,13 @@ function match(doc, query) {
   return true;
 }
 
-function createStoreOver(data, seq) {
+function createStoreOver(data, seq, opts) {
+  const transactional = !!(opts && opts.transactional);
+  const assertNotTransactional = (op) => {
+    if (transactional) {
+      throw new Error('transaction supports doc operations only, not ' + op);
+    }
+  };
   function coll(name) {
     if (!data[name]) data[name] = new Map();
     return data[name];
@@ -51,12 +57,14 @@ function createStoreOver(data, seq) {
       return d ? deepClone(d) : null;
     },
     async find(name, query) {
+      assertNotTransactional('where query');
       const m = coll(name);
       const out = [];
       for (const d of m.values()) if (match(d, query)) out.push(deepClone(d));
       return out;
     },
     async findOne(name, query) {
+      assertNotTransactional('where query');
       const list = await this.find(name, query);
       return list.length ? list[0] : null;
     },
@@ -75,7 +83,17 @@ function createStoreOver(data, seq) {
       Object.assign(d, deepClone(patch), { updatedAt: now() });
       return 1;
     },
+    async setDoc(name, id, doc) {
+      const m = coll(name);
+      const prev = m.get(id);
+      const t = now();
+      const createdAt = doc.createdAt || (prev && prev.createdAt) || t;
+      const d = Object.assign({}, deepClone(doc), { _id: id, createdAt, updatedAt: t });
+      m.set(id, d);
+      return deepClone(d);
+    },
     async updateWhere(name, query, patch) {
+      assertNotTransactional('where update');
       const m = coll(name);
       let n = 0;
       for (const d of m.values()) {
@@ -121,6 +139,9 @@ class FakeStore {
   update(name, id, p) {
     return this.store.update(name, id, p);
   }
+  setDoc(name, id, d) {
+    return this.store.setDoc(name, id, d);
+  }
   updateWhere(name, q, p) {
     return this.store.updateWhere(name, q, p);
   }
@@ -130,7 +151,7 @@ class FakeStore {
     const next = prev.then(async () => {
       const snapshot = cloneData(this.data);
       const seq = { n: this.seq.n };
-      const txnStore = createStoreOver(snapshot, seq);
+      const txnStore = createStoreOver(snapshot, seq, { transactional: true });
       const result = await fn(txnStore);
       this.data = snapshot;
       this.seq.n = seq.n;

@@ -19,16 +19,11 @@ const {
   PARTICIPANT_STATE,
   EXIT_STATUS
 } = require('./shared/constants');
+const { participantId } = require('./shared/ids');
 const { writeAudit } = require('./shared/audit');
 const { writeNotify } = require('./shared/notify');
 const { OBJECTS, cropDoc } = require('./shared/permission');
-const { judgeAndClose } = require('./shared/autoClose');
-
-async function getActivity(store, activityId) {
-  const a = await store.get('activities', activityId);
-  if (!a) fail(CODES.GEN_INVALID, 'activity not found');
-  return a;
-}
+const { judgeAndClose, collectTaskIds, unionIds } = require('./shared/autoClose');
 
 /** 任务操作仅允许「已承接、未关闭且未取消」的原活动（CL-002、CL-011）。 */
 function assertAcceptedOpen(a) {
@@ -61,6 +56,23 @@ function validMode(m) {
 }
 function validQuota(q) {
   return typeof q === 'number' && q >= 1;
+}
+
+function without(list, value) {
+  return (list || []).filter((x) => x !== value);
+}
+
+/** 事务内解析当前有效成员：聚合字段优先，历史数据回退到事务外查询并逐个重读。 */
+async function resolveActiveMembers(tx, t, activePreview) {
+  if (Array.isArray(t.activeParticipantMemberIds)) {
+    return t.activeParticipantMemberIds.slice();
+  }
+  const ids = [];
+  for (const p of activePreview) {
+    const fresh = await tx.get('taskParticipants', p._id);
+    if (fresh && fresh.state === PARTICIPANT_STATE.ACTIVE) ids.push(fresh.memberId);
+  }
+  return ids;
 }
 
 const actions = {
@@ -104,32 +116,44 @@ const actions = {
     const q = quota === undefined ? 1 : quota;
     if (!validQuota(q)) fail(CODES.GEN_INVALID, 'invalid quota');
 
-    const a = await getActivity(store, activityId);
-    assertAcceptedOpen(a);
+    let taskId = null;
+    await store.runTransaction(async (tx) => {
+      const a = await tx.get('activities', activityId);
+      if (!a) fail(CODES.GEN_INVALID, 'activity not found');
+      assertAcceptedOpen(a);
+      assertNoPendingMajorChange(a);
 
-    const task = await store.insert('tasks', {
-      activityId,
-      name,
-      category,
-      deliverables,
-      mode: m,
-      required: true,
-      quota: q,
-      status: TASK_EXEC.PENDING_ARRANGE,
-      publishStatus: TASK_PUBLISH.DRAFT,
-      deliverOwnerId: null,
-      createdBy: ctx.memberId
+      const task = await tx.insert('tasks', {
+        activityId,
+        name,
+        category,
+        deliverables,
+        mode: m,
+        required: true,
+        quota: q,
+        status: TASK_EXEC.PENDING_ARRANGE,
+        publishStatus: TASK_PUBLISH.DRAFT,
+        deliverOwnerId: null,
+        createdBy: ctx.memberId
+      });
+      taskId = task._id;
+
+      // 活动文档维护必要任务集合，自动关闭在事务内只需 doc 读取（R02）。
+      const ids = Array.isArray(a.requiredTaskIds) ? a.requiredTaskIds.slice() : [];
+      if (ids.indexOf(taskId) < 0) ids.push(taskId);
+      await tx.update('activities', activityId, { requiredTaskIds: ids });
+
+      await writeAudit(tx, {
+        actorId: ctx.memberId,
+        roleAtOp: ctx.roles,
+        type: 'task_create',
+        objectType: 'task',
+        objectId: taskId,
+        result: 'success',
+        after: { activityId, name, category, deliverables, mode: m, quota: q }
+      });
     });
-    await writeAudit(store, {
-      actorId: ctx.memberId,
-      roleAtOp: ctx.roles,
-      type: 'task_create',
-      objectType: 'task',
-      objectId: task._id,
-      result: 'success',
-      after: { activityId, name, category, deliverables, mode: m, quota: q }
-    });
-    return { taskId: task._id };
+    return { taskId };
   },
 
   /** TASK-010、CLOSE-001/004、CL-001：事务内一次性发布完整必要集合，记录 firstPublishedAt。 */
@@ -156,7 +180,10 @@ const actions = {
       for (const id of taskIds) {
         await tx.update('tasks', id, { publishStatus: TASK_PUBLISH.PUBLISHED, firstPublishedAt: now });
       }
-      await tx.update('activities', activityId, { firstPublishedAt: now });
+      await tx.update('activities', activityId, {
+        firstPublishedAt: now,
+        requiredTaskIds: unionIds(a.requiredTaskIds, taskIds)
+      });
       await writeAudit(tx, {
         actorId: ctx.memberId,
         roleAtOp: ctx.roles,
@@ -186,6 +213,9 @@ const actions = {
     }
     if (addIds.length === 0 && removeIds.length === 0) fail(CODES.GEN_INVALID, 'no changes');
 
+    // 事务外预取任务 ID，兼容历史活动文档未维护 requiredTaskIds 的数据。
+    const taskIds = await collectTaskIds(store, activityId);
+
     await store.runTransaction(async (tx) => {
       const a = await tx.get('activities', activityId);
       if (!a) fail(CODES.GEN_INVALID, 'activity not found');
@@ -213,7 +243,12 @@ const actions = {
           firstPublishedAt: t.firstPublishedAt || now
         });
       }
-      await judgeAndClose(tx, activityId);
+      if (addIds.length) {
+        await tx.update('activities', activityId, {
+          requiredTaskIds: unionIds(a.requiredTaskIds, addIds)
+        });
+      }
+      await judgeAndClose(tx, activityId, taskIds);
       await writeAudit(tx, {
         actorId: ctx.memberId,
         roleAtOp: ctx.roles,
@@ -237,6 +272,7 @@ const actions = {
 
     const member = await store.get('members', memberId);
     if (!isActiveStaff(member)) fail(CODES.GEN_INVALID, 'member not active staff');
+    const activePreview = await store.find('taskParticipants', { taskId, state: PARTICIPANT_STATE.ACTIVE });
 
     await store.runTransaction(async (tx) => {
       const t = await tx.get('tasks', taskId);
@@ -245,23 +281,55 @@ const actions = {
       const a = await tx.get('activities', t.activityId);
       assertAcceptedOpen(a);
 
-      const active = await tx.find('taskParticipants', { taskId, state: PARTICIPANT_STATE.ACTIVE });
-      if (active.some((p) => p.memberId === memberId)) fail(CODES.TASK_BAD_STATE, 'already participant');
-      if (active.length >= t.quota) fail(CODES.TASK_BAD_STATE, 'quota full');
+      const activeIds = await resolveActiveMembers(tx, t, activePreview);
+      if (activeIds.indexOf(memberId) >= 0) fail(CODES.TASK_BAD_STATE, 'already participant');
+      if (activeIds.length >= t.quota) fail(CODES.TASK_BAD_STATE, 'quota full');
 
-      const p = await tx.insert('taskParticipants', {
+      const pid = participantId(taskId, memberId);
+      const prev = await tx.get('taskParticipants', pid);
+      const history = prev && Array.isArray(prev.history) ? prev.history.slice() : [];
+      if (prev) {
+        history.push({ state: prev.state, joinedAt: prev.joinedAt || null, leftAt: prev.leftAt || null });
+      }
+      await tx.setDoc('taskParticipants', pid, {
         taskId,
         memberId,
         roleAtJoin: { department: member.department, roles: member.roles },
         state: PARTICIPANT_STATE.ACTIVE,
         isDeliverOwner: false,
-        joinedAt: new Date()
+        joinedAt: new Date(),
+        leftAt: null,
+        history
       });
 
-      const t2 = await tx.get('tasks', taskId);
-      if (asDeliverOwner || !t2.deliverOwnerId) {
-        await tx.update('taskParticipants', p._id, { isDeliverOwner: true });
-        await tx.update('tasks', taskId, { deliverOwnerId: memberId });
+      const isOwner = !!(asDeliverOwner || !t.deliverOwnerId);
+      const allTime = (Array.isArray(t.allTimeParticipantMemberIds)
+        ? t.allTimeParticipantMemberIds.slice()
+        : activeIds.slice()
+      ).slice();
+      if (allTime.indexOf(memberId) < 0) allTime.push(memberId);
+      await tx.update('tasks', taskId, {
+        activeParticipantMemberIds: activeIds.concat(memberId),
+        allTimeParticipantMemberIds: allTime,
+        deliverOwnerId: isOwner ? memberId : t.deliverOwnerId
+      });
+      if (isOwner) {
+        // R17：更换责任人时清除旧参与记录的责任人标记，任务只应指向一个责任人。
+        const cleared = {};
+        for (const mid of activeIds) {
+          const oldId = participantId(taskId, mid);
+          const old = await tx.get('taskParticipants', oldId);
+          if (old && old.isDeliverOwner) await tx.update('taskParticipants', oldId, { isDeliverOwner: false });
+          cleared[oldId] = true;
+        }
+        for (const p of activePreview) {
+          if (p.memberId === memberId || cleared[p._id]) continue;
+          const fresh = await tx.get('taskParticipants', p._id);
+          if (fresh && fresh.isDeliverOwner) {
+            await tx.update('taskParticipants', p._id, { isDeliverOwner: false });
+          }
+        }
+        await tx.update('taskParticipants', pid, { isDeliverOwner: true });
       }
 
       await writeNotify(tx, {
@@ -277,7 +345,7 @@ const actions = {
         objectType: 'task',
         objectId: taskId,
         result: 'success',
-        after: { memberId, asDeliverOwner: !!(asDeliverOwner || !t2.deliverOwnerId) }
+        after: { memberId, asDeliverOwner: isOwner }
       });
     });
     return {};
@@ -290,37 +358,60 @@ const actions = {
     if (!reason) fail(CODES.GEN_INVALID, 'reason required');
     if (!removeMemberId && !addMemberId) fail(CODES.GEN_INVALID, 'no adjustment');
 
+    // 事务外查询：当前参与者、拟移出者参与记录、待批退出申请。
+    const activePreview = await store.find('taskParticipants', { taskId, state: PARTICIPANT_STATE.ACTIVE });
+    const removePreview = removeMemberId
+      ? (await store.get('taskParticipants', participantId(taskId, removeMemberId))) ||
+        (await store.findOne('taskParticipants', {
+          taskId,
+          memberId: removeMemberId,
+          state: PARTICIPANT_STATE.ACTIVE
+        }))
+      : null;
+    const pendingExitPreview = removeMemberId
+      ? await store.find('exitRequests', {
+          taskId,
+          memberId: removeMemberId,
+          status: EXIT_STATUS.PENDING
+        })
+      : [];
+
     await store.runTransaction(async (tx) => {
       const t = await tx.get('tasks', taskId);
       if (!t) fail(CODES.GEN_INVALID, 'task not found');
       if (t.publishStatus !== TASK_PUBLISH.PUBLISHED) fail(CODES.TASK_BAD_STATE, 'task not published');
+      // R17：已完成任务的人员名单属完成历史，不能再调整。
+      if (t.status === TASK_EXEC.DONE) fail(CODES.TASK_BAD_STATE, 'task already done');
       const a = await tx.get('activities', t.activityId);
       assertAcceptedOpen(a);
 
+      let activeIds = await resolveActiveMembers(tx, t, activePreview);
+      let pendingIds = Array.isArray(t.pendingExitRequestIds) ? t.pendingExitRequestIds.slice() : [];
+      const now = new Date();
+
       if (removeMemberId) {
-        const actives = await tx.find('taskParticipants', { taskId, state: PARTICIPANT_STATE.ACTIVE });
-        const p = actives.find((x) => x.memberId === removeMemberId);
+        let p = null;
+        if (removePreview) {
+          const fresh = await tx.get('taskParticipants', removePreview._id);
+          if (fresh && fresh.state === PARTICIPANT_STATE.ACTIVE && fresh.memberId === removeMemberId) p = fresh;
+        }
         if (!p) fail(CODES.TASK_BAD_STATE, 'not active participant');
         await tx.update('taskParticipants', p._id, {
           state: PARTICIPANT_STATE.REMOVED,
           isDeliverOwner: false,
-          leftAt: new Date()
+          leftAt: now
         });
+        activeIds = without(activeIds, removeMemberId);
         // 其待退出申请以「人员调整」结束，不能再审批释放名额（CL-003）。
-        await tx.updateWhere(
-          'exitRequests',
-          { taskId, memberId: removeMemberId, status: EXIT_STATUS.PENDING },
-          { status: EXIT_STATUS.ENDED_BY_ADJUST, decidedBy: ctx.memberId, decidedAt: new Date() }
-        );
-        const cur = await tx.get('tasks', taskId);
-        if (cur.deliverOwnerId === removeMemberId) {
-          if (newDeliverOwnerId) {
-            const np = actives.find((x) => x.memberId === newDeliverOwnerId);
-            if (!np) fail(CODES.TASK_BAD_STATE, 'newDeliverOwner not active');
-            await tx.update('taskParticipants', np._id, { isDeliverOwner: true });
-            await tx.update('tasks', taskId, { deliverOwnerId: newDeliverOwnerId });
-          } else {
-            await tx.update('tasks', taskId, { deliverOwnerId: null });
+        for (const r of pendingExitPreview) {
+          const fresh = await tx.get('exitRequests', r._id);
+          if (fresh && fresh.status === EXIT_STATUS.PENDING && fresh.memberId === removeMemberId) {
+            await tx.update('exitRequests', r._id, {
+              status: EXIT_STATUS.ENDED_BY_ADJUST,
+              decidedBy: ctx.memberId,
+              decidedAt: now
+            });
+            pendingIds = without(pendingIds, r._id);
           }
         }
       }
@@ -328,23 +419,55 @@ const actions = {
       if (addMemberId) {
         const member = await tx.get('members', addMemberId);
         if (!isActiveStaff(member)) fail(CODES.GEN_INVALID, 'member not active staff');
-        const actives = await tx.find('taskParticipants', { taskId, state: PARTICIPANT_STATE.ACTIVE });
-        if (actives.some((x) => x.memberId === addMemberId)) fail(CODES.TASK_BAD_STATE, 'already participant');
-        if (actives.length >= t.quota) fail(CODES.TASK_BAD_STATE, 'quota full');
-        const p = await tx.insert('taskParticipants', {
+        if (activeIds.indexOf(addMemberId) >= 0) fail(CODES.TASK_BAD_STATE, 'already participant');
+        if (activeIds.length >= t.quota) fail(CODES.TASK_BAD_STATE, 'quota full');
+        const pid = participantId(taskId, addMemberId);
+        const prev = await tx.get('taskParticipants', pid);
+        const history = prev && Array.isArray(prev.history) ? prev.history.slice() : [];
+        if (prev) {
+          history.push({ state: prev.state, joinedAt: prev.joinedAt || null, leftAt: prev.leftAt || null });
+        }
+        await tx.setDoc('taskParticipants', pid, {
           taskId,
           memberId: addMemberId,
           roleAtJoin: { department: member.department, roles: member.roles },
           state: PARTICIPANT_STATE.ACTIVE,
           isDeliverOwner: false,
-          joinedAt: new Date()
+          joinedAt: now,
+          leftAt: null,
+          history
         });
-        const cur = await tx.get('tasks', taskId);
-        if (!cur.deliverOwnerId) {
-          await tx.update('taskParticipants', p._id, { isDeliverOwner: true });
-          await tx.update('tasks', taskId, { deliverOwnerId: addMemberId });
+        activeIds = activeIds.concat(addMemberId);
+      }
+
+      const curOwner = t.deliverOwnerId;
+      const ownerRemoved = removeMemberId && curOwner === removeMemberId;
+      let nextOwner = ownerRemoved ? null : curOwner;
+      if (ownerRemoved && newDeliverOwnerId) {
+        if (activeIds.indexOf(newDeliverOwnerId) < 0) fail(CODES.TASK_BAD_STATE, 'newDeliverOwner not active');
+        nextOwner = newDeliverOwnerId;
+        const npid = participantId(taskId, newDeliverOwnerId);
+        const np = await tx.get('taskParticipants', npid);
+        if (np) await tx.update('taskParticipants', npid, { isDeliverOwner: true });
+      } else if (!nextOwner && activeIds.length) {
+        // 责任人空缺时由新加入者顺位承担（仅 add 场景）。
+        if (addMemberId && activeIds.indexOf(addMemberId) >= 0) {
+          nextOwner = addMemberId;
+          await tx.update('taskParticipants', participantId(taskId, addMemberId), { isDeliverOwner: true });
         }
       }
+
+      const allTime = Array.isArray(t.allTimeParticipantMemberIds)
+        ? t.allTimeParticipantMemberIds.slice()
+        : activePreview.map((p) => p.memberId);
+      if (addMemberId && allTime.indexOf(addMemberId) < 0) allTime.push(addMemberId);
+
+      await tx.update('tasks', taskId, {
+        activeParticipantMemberIds: activeIds,
+        allTimeParticipantMemberIds: allTime,
+        pendingExitRequestIds: pendingIds,
+        deliverOwnerId: nextOwner
+      });
 
       await writeAudit(tx, {
         actorId: ctx.memberId,
