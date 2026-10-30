@@ -143,30 +143,58 @@ Page({
   onIssue(e) {
     const memberId = e.currentTarget.dataset.id;
     wx.showModal({
-      title: '发放邀请凭证',
-      content: '请填写线下已核验该成员身份的核验人姓名。凭证生成后仅显示一次，请及时复制线下交付。',
+      title: '申请人绑定码',
+      content: '请让申请人打开小程序登录页，提供“我的绑定码”。凭证只能由该微信身份使用。',
       editable: true,
-      placeholderText: '核验人姓名',
-      success: async (res) => {
-        if (!res.confirm) return;
-        const verifiedBy = (res.content || '').trim();
-        if (!verifiedBy) {
-          wx.showToast({ title: '请输入核验人', icon: 'none' });
+      placeholderText: '申请人绑定码',
+      success: (r1) => {
+        if (!r1.confirm) return;
+        const applicantCode = (r1.content || '').trim();
+        if (!applicantCode) {
+          wx.showToast({ title: '请输入申请人绑定码', icon: 'none' });
           return;
         }
-        try {
-          // 默认 7 天后过期；凭证明文只返回这一次。
-          const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-          const r = await authSvc.issueInvitation({
-            targetMemberId: memberId,
-            expiresAt,
-            verifiedAssertion: { verifiedBy }
-          });
-          this.setData({ issuedToken: r.token });
-          wx.showToast({ title: '已生成凭证', icon: 'success' });
-        } catch (err) {
-          wx.showToast({ title: friendly(err.code), icon: 'none' });
-        }
+        wx.showModal({
+          title: '线下核验人',
+          content: '请填写线下已核验该成员身份的核验人姓名。凭证生成后仅显示一次。',
+          editable: true,
+          placeholderText: '核验人姓名',
+          success: (r2) => {
+            if (!r2.confirm) return;
+            const verifiedBy = (r2.content || '').trim();
+            if (!verifiedBy) {
+              wx.showToast({ title: '请输入核验人', icon: 'none' });
+              return;
+            }
+            wx.showModal({
+              title: '凭证有效期（天）',
+              content: '请确认本次凭证的有效天数（1-365），不使用默认值。',
+              editable: true,
+              placeholderText: '如 7',
+              success: async (r3) => {
+                if (!r3.confirm) return;
+                const days = parseInt((r3.content || '').trim(), 10);
+                if (!days || days < 1 || days > 365) {
+                  wx.showToast({ title: '有效期须为 1-365 天', icon: 'none' });
+                  return;
+                }
+                const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
+                try {
+                  const r = await authSvc.issueInvitation({
+                    targetMemberId: memberId,
+                    expiresAt,
+                    verifiedAssertion: { verifiedBy },
+                    applicantCode
+                  });
+                  this.setData({ issuedToken: r.token });
+                  wx.showToast({ title: '已生成凭证', icon: 'success' });
+                } catch (err) {
+                  wx.showToast({ title: friendly(err.code), icon: 'none' });
+                }
+              }
+            });
+          }
+        });
       }
     });
   },

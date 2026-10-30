@@ -1,10 +1,17 @@
 /**
- * config 云函数业务逻辑：首位管理员受控初始化 + 基础配置维护（CL-016、CFG-001）。
+ * config 云函数业务逻辑：首位管理员受控初始化 + 基础配置维护（CL-016、CFG-001、R03）。
  * 纯逻辑（无 wx-server-sdk 直接依赖），由契约测试注入 fake store 直接调用。
  */
 
 const { CODES, fail } = require('./shared/errors');
-const { ROLES } = require('./shared/constants');
+const {
+  ROLES,
+  DEPARTMENTS,
+  DEPARTMENTS_LIST,
+  MEMBER_STATUS,
+  BINDING_STATUS
+} = require('./shared/constants');
+const { bindingId } = require('./shared/ids');
 const { writeAudit } = require('./shared/audit');
 
 // 首位管理员初始化守卫键：初始化一次后不再允许（CONF_ALREADY_INIT）。
@@ -15,37 +22,75 @@ const FIRST_ADMIN_KEY = 'firstAdminInitialized';
 const ALLOWED_CONFIG_KEYS = ['departments', 'fixedRoles', 'invitationDefaults'];
 
 const actions = {
-  /** CFG-001、CL-016：首位管理员受控初始化（事务内一次性，防止并发重复初始化）。 */
+  /**
+   * CFG-001、CL-016、R03：首位管理员受控初始化。
+   * 仅接受部署时注入的 BOOTSTRAP_TOKEN（未配置则拒绝，fail-closed）；
+   * 可指定已建档成员，也可直接创建首位管理员档案并绑定当前微信身份，避免“先有管理员才能建档”的死锁。
+   */
   'config.initFirstAdmin': async (store, ctx, args) => {
-    const { memberId, basis } = args || {};
-    if (!memberId) fail(CODES.GEN_INVALID, 'memberId required');
+    const { bootstrapToken, basis, memberId, name, department } = args || {};
     if (!basis) fail(CODES.GEN_INVALID, 'basis required');
+
+    const expected = process.env.BOOTSTRAP_TOKEN;
+    if (!expected || !bootstrapToken || bootstrapToken !== expected) {
+      fail(CODES.AUTH_DENIED, 'bootstrap authorization required');
+    }
+    if (!ctx.openid) fail(CODES.AUTH_NOT_BOUND, 'no openid');
 
     return store.runTransaction(async (t) => {
       // 事务只支持 doc 操作：一次性守卫使用确定性文档 ID。
       const existing = await t.get('configs', FIRST_ADMIN_KEY);
       if (existing) fail(CODES.CONF_ALREADY_INIT, 'already initialized');
 
-      const member = await t.get('members', memberId);
-      if (!member) fail(CODES.GEN_INVALID, 'member not found');
+      const dept = department || DEPARTMENTS.OFFICE;
+      if (DEPARTMENTS_LIST.indexOf(dept) < 0) fail(CODES.GEN_INVALID, 'invalid department');
+
+      const now = new Date();
+      let mid = memberId || null;
+      let member;
+      if (mid) {
+        member = await t.get('members', mid);
+        if (!member) fail(CODES.GEN_INVALID, 'member not found');
+      } else {
+        member = await t.insert('members', {
+          name: name || '首位管理员',
+          department: dept,
+          roles: [ROLES.ADMIN],
+          status: MEMBER_STATUS.ACTIVE
+        });
+        mid = member._id;
+      }
 
       const roles = Array.isArray(member.roles) ? member.roles.slice() : [];
       if (roles.indexOf(ROLES.ADMIN) < 0) roles.push(ROLES.ADMIN);
-      await t.update('members', memberId, { roles });
+      await t.update('members', mid, { roles, bindingOpenid: ctx.openid });
+      await t.setDoc('wechatBindings', bindingId(ctx.openid), {
+        memberId: mid,
+        openid: ctx.openid,
+        status: BINDING_STATUS.ACTIVE,
+        issuedInvitationId: null,
+        boundAt: now
+      });
       await t.setDoc('configs', FIRST_ADMIN_KEY, {
         key: FIRST_ADMIN_KEY,
-        value: { memberId, basis, initializedAt: new Date() }
+        value: {
+          memberId: mid,
+          basis,
+          initializedBy: 'bootstrap-token',
+          initializedOpenid: ctx.openid,
+          initializedAt: now
+        }
       });
       await writeAudit(t, {
-        actorId: memberId,
+        actorId: mid,
         roleAtOp: roles,
         type: 'config_firstAdmin',
         objectType: 'config',
         objectId: FIRST_ADMIN_KEY,
         result: 'success',
-        after: { memberId }
+        after: { memberId: mid, basis }
       });
-      return {};
+      return { memberId: mid };
     });
   },
 

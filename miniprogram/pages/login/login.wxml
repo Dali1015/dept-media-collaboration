@@ -3,8 +3,16 @@
 
   <view class="card" wx:else>
     <view class="title">内部成员登录</view>
-    <view class="desc">请输入管理员发放的一次性邀请凭证，完成微信身份绑定。</view>
-    <input class="input" placeholder="粘贴邀请凭证" value="{{token}}" bindinput="onTokenInput" />
-    <button class="btn" type="primary" loading="{{loading}}" bindtap="onBind">绑定并登录</button>
+    <view wx:if="{{disabled}}" class="desc">该成员已停用，请联系管理员。</view>
+    <block wx:else>
+      <view class="desc">请输入管理员发放的一次性邀请凭证，完成微信身份绑定。</view>
+      <view wx:if="{{bindCode}}" class="bindcode">
+        <view class="bindcode-label">我的绑定码（请告诉管理员，用于核验本人身份）</view>
+        <view class="bindcode-value">{{bindCode}}</view>
+        <view class="bindcode-tip">15 分钟内有效；过期请重新进入本页刷新</view>
+      </view>
+      <input class="input" placeholder="粘贴邀请凭证" value="{{token}}" bindinput="onTokenInput" />
+      <button class="btn" type="primary" loading="{{loading}}" bindtap="onBind">绑定并登录</button>
+    </block>
   </view>
 </view>

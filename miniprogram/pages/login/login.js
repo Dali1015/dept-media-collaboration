@@ -16,7 +16,9 @@ Page({
   data: {
     token: '',
     loading: false,
-    checking: true
+    checking: true,
+    bindCode: '',
+    disabled: false
   },
 
   async onShow() {
@@ -26,6 +28,8 @@ Page({
         wx.switchTab({ url: '/pages/activities/activities' });
         return;
       }
+      // R04：未绑定微信身份展示短期绑定码，供管理员线下核验实际申请人。
+      this.setData({ bindCode: res.bindCode || '', disabled: !!res.disabled });
     } finally {
       this.setData({ checking: false });
     }

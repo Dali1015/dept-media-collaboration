@@ -29,6 +29,33 @@
   line-height: 1.6;
 }
 
+.bindcode {
+  background: #f5f8ff;
+  border: 1rpx solid #dbe6ff;
+  border-radius: 8rpx;
+  padding: 24rpx;
+  margin-bottom: 28rpx;
+  text-align: center;
+}
+
+.bindcode-label {
+  font-size: 24rpx;
+  color: #666;
+}
+
+.bindcode-value {
+  font-size: 44rpx;
+  font-weight: 700;
+  letter-spacing: 6rpx;
+  color: #2f6fed;
+  margin: 12rpx 0;
+}
+
+.bindcode-tip {
+  font-size: 22rpx;
+  color: #999;
+}
+
 .input {
   border: 1rpx solid #e5e5e5;
   border-radius: 8rpx;

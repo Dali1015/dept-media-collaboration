@@ -18,6 +18,7 @@ function buildStore(targetId, token, invOverrides = {}, extra = {}) {
       {
         _id: 'inv1',
         targetMemberId: targetId,
+        targetOpenid: 'openid-1',
         tokenHash: hashToken(token),
         expiresAt: new Date(Date.now() + 3600 * 1000),
         verifiedAssertion: { verifiedBy: 'a1', method: '线下', verifiedAt: new Date() },
@@ -76,7 +77,8 @@ test('已过期凭证不可绑定（INV_EXPIRED）', async () => {
 
 test('并发绑定：同一 token 两人争抢，恰好一人成功', async () => {
   const token = newToken();
-  const store = buildStore('m1', token);
+  // 只有被核验的申请人 openid 可绑定，另一身份即使并发也失败（R04）。
+  const store = buildStore('m1', token, { targetOpenid: 'openid-a' });
 
   const results = await Promise.allSettled([
     runAction(actions, store, 'openid-a', 'auth.bindInvitation', { token }),
@@ -101,6 +103,7 @@ test('同一 openid 已绑定后再绑他人被拒（INV_ALREADY_BOUND）', asyn
       {
         _id: 'inv2',
         targetMemberId: 'm2',
+        targetOpenid: 'openid-1',
         tokenHash: hashToken(token2),
         expiresAt: new Date(Date.now() + 3600 * 1000),
         verifiedAssertion: { verifiedBy: 'a1' },

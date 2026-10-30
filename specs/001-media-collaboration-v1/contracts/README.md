@@ -22,8 +22,9 @@
 
 | action | 前置权限 | 入参 | 出参（成功 data） | 主要错误 | 关联 |
 | --- | --- | --- | --- | --- | --- |
-| `login` | 无 | `{ code }`（wx.login 临时凭证） | `{ bound: boolean, memberId? }` | `AUTH_NOT_BOUND`（未绑定） | AUTH-003 |
-| `bindInvitation` | 无（凭证+核验） | `{ token, code }` | `{ memberId }` | `INV_USED/EXPIRED/REVOKED/UNVERIFIED/ALREADY_BOUND` | AUTH-003、CL-004、NFR-002 |
+| `login` | 无 | `{}`（openid 由平台注入） | `{ bound: boolean, memberId?, bindCode?, bindCodeExpiresAt? }` | `AUTH_NOT_BOUND`（未绑定） | AUTH-003、R04 |
+| `issueInvitation` | 管理员 | `{ targetMemberId, expiresAt, verifiedAssertion, applicantCode }` | `{ invitationId, token }`（token 仅返回一次） | `INV_UNVERIFIED`（绑定码缺失/过期/无效） | AUTH-002、CL-004、R04 |
+| `bindInvitation` | 无（凭证+核验） | `{ token, code }` | `{ memberId }` | `INV_USED/EXPIRED/REVOKED/UNVERIFIED/ALREADY_BOUND` | AUTH-003、CL-004、NFR-002、R04 |
 | `revokeInvitation` | 管理员 | `{ invitationId, reason }` | `{}` | `AUTH_DENIED`、`INV_USED` | AUTH-002、CL-004 |
 | `rebind` | 管理员 | `{ memberId, code, reason }` | `{}` | `AUTH_DENIED` | CL-004、AUTH-007 |
 
@@ -86,7 +87,7 @@
 | `supplement.create` | 行政部 | `{ originActivityId, requirement }` | `{ supplementActivityId }` | `ACT_NOT_CLOSED`（原活动须已关闭） | SUP-001/003 |
 | `supplement.accept` | 负责人 | `{ supplementActivityId, taskSpec }` | `{ taskId }` | `AUTH_DENIED` | SUP-003 |
 | `stat.query` | 行政/负责人（权限裁剪） | `{ month? }` | `{ activities, tasks, completionRate, participation }` | `AUTH_DENIED` | STAT-001、CL-009、VIEW-001 |
-| `config.initFirstAdmin` | 项目所有者受控引导 | `{ memberId, basis }` | `{}` | `CONF_ALREADY_INIT` | CL-016、CFG-001 |
+| `config.initFirstAdmin` | 项目所有者受控引导（`BOOTSTRAP_TOKEN`） | `{ bootstrapToken, basis, memberId?, name?, department? }` | `{ memberId }` | `AUTH_DENIED`、`CONF_ALREADY_INIT` | CL-016、CFG-001、R03 |
 | `config.update` | 管理员 | `{ key, value, reason }` | `{}` | `AUTH_DENIED`、`CONF_BAD_KEY` | CFG-001、CL-016 |
 | `notify.list` | 登录成员 | `{ cursor? }` | `{ items: [...] }` | `AUTH_DENIED` | NOTIFY-001、CL-008 |
 | `audit.query` | 按权限裁剪 | `{ time?, actor?, type?, object? }` | `{ items: [...] }` | `AUTH_DENIED` | LOG-001—003、CL-015 |

@@ -5,7 +5,7 @@
 
 const { CODES, fail } = require('./shared/errors');
 const { hashToken, newToken } = require('./shared/token');
-const { bindingId, invitationId } = require('./shared/ids');
+const { bindingId, invitationId, bindCodeId } = require('./shared/ids');
 const {
   INVITATION_STATUS,
   BINDING_STATUS,
@@ -13,21 +13,41 @@ const {
 } = require('./shared/constants');
 const { writeAudit } = require('./shared/audit');
 
+// 绑定码有效期：管理员须在此时间内完成线下核验与凭证发放（R04）。
+const BIND_CODE_TTL_MS = 15 * 60 * 1000;
+
+/** 未绑定身份返回短期绑定码；管理员凭码为「实际申请人」发放凭证，防止凭证转发冒领。 */
+async function ensureBindCode(store, openid) {
+  const id = bindCodeId(openid);
+  const existing = await store.get('bindCodes', id);
+  const now = Date.now();
+  if (existing && existing.expiresAt && new Date(existing.expiresAt).getTime() > now) {
+    return { bindCode: existing.code, bindCodeExpiresAt: existing.expiresAt };
+  }
+  const code = newToken().slice(0, 8).toUpperCase();
+  const expiresAt = new Date(now + BIND_CODE_TTL_MS);
+  await store.setDoc('bindCodes', id, { openid, code, expiresAt, createdAt: new Date() });
+  return { bindCode: code, bindCodeExpiresAt: expiresAt };
+}
+
 const actions = {
-  /** AUTH-003：返回当前微信身份的绑定状态（callFunction 已提供可信 openid）。 */
+  /** AUTH-003：返回当前微信身份的绑定状态；未绑定时下发短期绑定码（R04）。 */
   'auth.login': async (store, ctx) => {
     const openid = ctx.openid;
     if (!openid) return { bound: false };
     const bindings = await store.find('wechatBindings', { openid, status: BINDING_STATUS.ACTIVE });
-    if (!bindings.length) return { bound: false };
+    if (!bindings.length) {
+      const code = await ensureBindCode(store, openid);
+      return { bound: false, bindCode: code.bindCode, bindCodeExpiresAt: code.bindCodeExpiresAt };
+    }
     const member = await store.get('members', bindings[0].memberId);
-    if (!member || member.status !== MEMBER_STATUS.ACTIVE) return { bound: false };
+    if (!member || member.status !== MEMBER_STATUS.ACTIVE) return { bound: false, disabled: true };
     return { bound: true, memberId: member._id };
   },
 
   /** AUTH-002：管理员发放一次性邀请凭证；token 仅返回给管理员一次（线下交付）。 */
   'auth.issueInvitation': async (store, ctx, args) => {
-    const { targetMemberId, expiresAt, verifiedAssertion } = args || {};
+    const { targetMemberId, expiresAt, verifiedAssertion, applicantCode } = args || {};
     if (!targetMemberId) fail(CODES.GEN_INVALID, 'targetMemberId required');
     const expires = new Date(expiresAt);
     const member = await store.get('members', targetMemberId);
@@ -38,12 +58,20 @@ const actions = {
     if (!verifiedAssertion || !verifiedAssertion.verifiedBy) {
       fail(CODES.INV_UNVERIFIED, 'verifiedAssertion required');
     }
+    // R04：以申请人本人登录后获得的短期绑定码对应的 openid 为唯一合法绑定主体。
+    if (!applicantCode) fail(CODES.INV_UNVERIFIED, 'applicantCode required');
+    const bc = await store.findOne('bindCodes', { code: String(applicantCode).trim().toUpperCase() });
+    if (!bc) fail(CODES.INV_UNVERIFIED, 'invalid applicant code');
+    if (!bc.expiresAt || new Date(bc.expiresAt).getTime() <= Date.now()) {
+      fail(CODES.INV_UNVERIFIED, 'applicant code expired');
+    }
     const token = newToken();
     const tokenHash = hashToken(token);
     // 确定性文档 ID：绑定事务内可直接按 ID 读取，无需 where 查询（R02）。
     const invId = invitationId(tokenHash);
     await store.setDoc('invitations', invId, {
       targetMemberId,
+      targetOpenid: bc.openid,
       tokenHash,
       expiresAt: expires,
       verifiedAssertion,
@@ -93,6 +121,9 @@ const actions = {
       if (!inv.verifiedAssertion || !inv.verifiedAssertion.verifiedBy) {
         fail(CODES.INV_UNVERIFIED, 'not verified');
       }
+      // R04：凭证只允许「发放时线下核验过的申请人微信身份」使用，转发给他人无效。
+      if (!inv.targetOpenid) fail(CODES.INV_UNVERIFIED, 'applicant identity missing');
+      if (inv.targetOpenid !== openid) fail(CODES.INV_UNVERIFIED, 'applicant identity mismatch');
       const memberId = inv.targetMemberId;
       const member = await t.get('members', memberId);
       if (!member) fail(CODES.GEN_INVALID, 'member missing');

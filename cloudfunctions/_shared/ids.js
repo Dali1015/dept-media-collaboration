@@ -34,4 +34,9 @@ function submissionId(taskId, seq) {
   return shortId('submission:' + taskId + ':' + seq);
 }
 
-module.exports = { participantId, bindingId, invitationId, exitRequestId, submissionId };
+/** 未绑定微信身份的短期绑定码（同一 openid 只有一条）。 */
+function bindCodeId(openid) {
+  return shortId('bindcode:' + openid);
+}
+
+module.exports = { participantId, bindingId, invitationId, exitRequestId, submissionId, bindCodeId };

@@ -12,6 +12,7 @@
 | 集合 | 业务概念（spec Key Entities） | 关联需求 |
 | --- | --- | --- |
 | `members` | 内部成员档案 | AUTH-001、AUTH-006、AUTH-007、CL-016 |
+| `bindCodes` | 未绑定身份的短期绑定码（R04） | AUTH-003、CL-004 |
 | `invitations` | 邀请凭证 | AUTH-002、AUTH-003、AUTH-008、CL-004、NFR-002 |
 | `wechatBindings` | 微信身份绑定 | AUTH-003、CL-004 |
 | `activities` | 活动对接单 / 独立补充工作 | ACT-001—007、SUP-001—005 |
@@ -36,14 +37,26 @@
 | roles | string[] | 固定角色子集：`admin`/`admin_department` 对应「行政部成员」/`image_director` 对应「影像部负责人」/`image_staff` 对应「影像部干事」；允许多个（兼任，CL-013） |
 | status | enum | `active` \| `disabled` |
 | disabledAt / disabledReason | date / string | 停用事实与原因（AUTH-007） |
+| bindingOpenid | string | 当前有效微信身份（绑定/换绑事务内维护，R02/R04） |
 
 > 角色命名仅为方案内约定，最终以实现任务确认的常量表为准；「固定角色」范围见 CL-016，V1 不允许运行时创建角色。
+
+### bindCodes（短期绑定码，R04）
+
+| 字段 | 类型 | 说明/约束 |
+| --- | --- | --- |
+| openid | string | 未绑定微信身份（服务端注入） |
+| code | string | 8 位短期码，管理员发放凭证时录入 |
+| expiresAt | date | 15 分钟有效；过期后登录刷新 |
+
+> 文档 `_id` 由 openid 派生（确定性 ID）；绑定码只证明「实际申请人微信身份」，不替代线下核验。
 
 ### invitations（邀请凭证）
 
 | 字段 | 类型 | 说明/约束 |
 | --- | --- | --- |
 | targetMemberId | ref(members) | 目标成员档案（AUTH-002） |
+| targetOpenid | string | 发放时申请人绑定码对应的 openid；绑定只允许该身份（R04） |
 | tokenHash | string | 凭证token摘要；**不得存明文**（CL-004） |
 | expiresAt | date | 明确未来到期时间，发放时由管理员确认（AUTH-008） |
 | verifiedAssertion | object | 本人核验记录（核验人、方式、时间） |
@@ -78,6 +91,7 @@
 | firstPublishedAt | date | 首次完整必要集合发布成功时间（CLOSE-001/004） |
 | closeStatus | enum | `open` \| `closed` \| `cancelled`（CLOSE-*、ACT-006） |
 | closedAt / cancelledAt | date | 终态时间 |
+| requiredTaskIds | string[] | 已创建的必要任务 ID 集合；自动关闭在事务内按 ID 读取（R02） |
 | createdBy | ref(members) | 录入行政成员 |
 
 ### activityDecisions（活动审核决定与重大变更复核）
@@ -107,6 +121,14 @@
 | publishStatus | enum | `draft` \| `published` \| `removed_from_scope`（TASK-010、CL-002） |
 | deliverOwnerId | ref(members) | 交付责任人（CL-005，须为当前任务成员） |
 | firstPublishedAt | date | 首次发布月份归属（CL-009） |
+| activeParticipantMemberIds | string[] | 当前有效占位成员（名额与并发认领的互斥依据，R02） |
+| allTimeParticipantMemberIds | string[] | 曾参与成员（自审拒绝 CL-013 判定） |
+| pendingExitRequestIds | string[] | 当前待批退出申请 ID（取消/调整时按 ID 处理） |
+| exitRequestSeq | number | 退出申请序号（确定性文档 ID） |
+| submissionSeq | number | 提交版本序号（确定性文档 ID，R07） |
+| currentFinalSubmissionId | string | 当前有效最终提交版本（R07） |
+| finalSubmissionIds | string[] | 历史最终提交版本（旧版本置 superseded） |
+| contributionSubmissionIds | string[] | 个人贡献记录 ID 集合（最终提交快照来源，R10） |
 | createdBy | ref(members) | 创建负责人 |
 
 ### taskParticipants（分派与参与记录）
@@ -119,6 +141,9 @@
 | state | enum | `active` \| `exited_approved` \| `removed` \| `ended_by_cancel`（区分当前成员与历史参与） |
 | isDeliverOwner | boolean | 是否当前交付责任人标记（冗余便于查询） |
 | joinedAt / leftAt | date | 参与事实 |
+| history | object[] | 同一成员再次加入前的历史参与快照（CL-009） |
+
+> 文档 `_id` 由「taskId + memberId」派生（确定性 ID），保证同一任务同一成员并发加入只有一条当前记录（R02）。
 
 > 历史参与去重口径：「成员—任务组合」至多计一次历史参与，退出后再加入不重复计次（CL-009）。
 
@@ -128,6 +153,7 @@
 | --- | --- | --- |
 | taskId | ref(tasks) | 任务 |
 | memberId | ref(members) | 申请人 |
+| participantId | ref(taskParticipants) | 对应参与记录（确定性 ID；审批时按 ID 更新，R02） |
 | status | enum | `pending` \| `approved` \| `rejected` \| `ended_by_adjust` \| `ended_by_cancel`（CL-003、CL-006） |
 | reason | string | 申请/拒绝原因（CL-015） |
 | decidedBy | ref(members) | 审批负责人 |
@@ -143,8 +169,8 @@
 | version | number | 递增版本号；不覆盖旧版本（CL-005、DEL-006） |
 | contributorId | ref(members) | 实际贡献成员（个人贡献留痕） |
 | submittedById | ref(members) | 最终提交人（交付责任人，DEL-002） |
-| content | object | 素材位置、交付说明、引用等（好友结构化） |
-| status | enum | 审核状态（见状态机） |
+| content | object | 个人贡献：素材位置、交付说明、引用等；最终提交：`{ contributions: [...] }` 快照（R10） |
+| status | enum | 审核状态（见状态机）；`superseded` 表示被更新的最终版本取代（R07） |
 | reviewBy / reviewAt / reviewResult / reviewReason | ... | 负责人审核（普通素材）或初审（成片） |
 | parentVersionId | ref(submissions) | 修改自的上一版本 |
 

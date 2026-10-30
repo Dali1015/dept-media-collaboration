@@ -21,6 +21,7 @@ const DEPARTMENTS_LIST = Object.values(DEPARTMENTS);
 
 const COLLECTIONS = [
   'members',
+  'bindCodes',
   'invitations',
   'wechatBindings',
   'activities',

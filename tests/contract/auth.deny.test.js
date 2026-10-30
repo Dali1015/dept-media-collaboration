@@ -84,7 +84,10 @@ test('未绑定 openid 登录仅返回未绑定，不自动创建管理员', asy
   });
 
   const result = await runAction(authActions, store, 'ghost-openid', 'auth.login', {});
-  expect(result).toEqual({ bound: false });
+  expect(result.bound).toBe(false);
+  // R04：未绑定身份获得短期绑定码，用于管理员线下核验实际申请人。
+  expect(result.bindCode).toBeTruthy();
+  expect(result.bindCodeExpiresAt).toBeInstanceOf(Date);
 
   const members = await store.find('members', {});
   expect(members.length).toBe(0);
