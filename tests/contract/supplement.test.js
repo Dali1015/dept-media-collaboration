@@ -11,9 +11,27 @@ const { ROLES } = require('../../cloudfunctions/_shared/constants');
 
 function seed(over = {}) {
   const members = [
-    { _id: 'admin', name: '行政', department: 'office', roles: [ROLES.ADMIN_DEPARTMENT], status: 'active' },
-    { _id: 'director', name: '负责人', department: 'image', roles: [ROLES.IMAGE_DIRECTOR], status: 'active' },
-    { _id: 'staff', name: '干事', department: 'image', roles: [ROLES.IMAGE_STAFF], status: 'active' }
+    {
+      _id: 'admin',
+      name: '行政',
+      department: 'office',
+      roles: [ROLES.ADMIN_DEPARTMENT],
+      status: 'active'
+    },
+    {
+      _id: 'director',
+      name: '负责人',
+      department: 'image',
+      roles: [ROLES.IMAGE_DIRECTOR],
+      status: 'active'
+    },
+    {
+      _id: 'staff',
+      name: '干事',
+      department: 'image',
+      roles: [ROLES.IMAGE_STAFF],
+      status: 'active'
+    }
   ];
   const wechatBindings = [
     { _id: 'b-admin', memberId: 'admin', openid: 'admin-openid', status: 'active' },
@@ -21,11 +39,23 @@ function seed(over = {}) {
     { _id: 'b-staff', memberId: 'staff', openid: 'staff-openid', status: 'active' }
   ];
   return new FakeStore(
-    Object.assign({}, {
-      members, wechatBindings,
-      activities: [], activityDecisions: [], tasks: [], taskParticipants: [],
-      exitRequests: [], submissions: [], teacherReviews: [], notifications: [], auditLogs: []
-    }, over || {})
+    Object.assign(
+      {},
+      {
+        members,
+        wechatBindings,
+        activities: [],
+        activityDecisions: [],
+        tasks: [],
+        taskParticipants: [],
+        exitRequests: [],
+        submissions: [],
+        teacherReviews: [],
+        notifications: [],
+        auditLogs: []
+      },
+      over || {}
+    )
   );
 }
 
@@ -33,13 +63,24 @@ const CLOSED_AT = new Date('2026-10-01T10:00:00Z');
 
 function closedActivity(id, extra = {}) {
   return Object.assign(
-    { _id: id, type: 'original', name: '原活动', reviewStatus: 'accepted', majorChangeStatus: 'none', closeStatus: 'closed', closedAt: CLOSED_AT },
+    {
+      _id: id,
+      type: 'original',
+      name: '原活动',
+      reviewStatus: 'accepted',
+      majorChangeStatus: 'none',
+      closeStatus: 'closed',
+      closedAt: CLOSED_AT
+    },
     extra || {}
   );
 }
 
 function taskSpec(over = {}) {
-  return Object.assign({ name: '补充摄影', category: 'photo', deliverables: ['photo'], mode: 'assigned', quota: 1 }, over || {});
+  return Object.assign(
+    { name: '补充摄影', category: 'photo', deliverables: ['photo'], mode: 'assigned', quota: 1 },
+    over || {}
+  );
 }
 
 test('已关闭原活动可录入补充需求：独立关联且不重开原活动（SUP-001/002）', async () => {
@@ -64,7 +105,9 @@ test('已关闭原活动可录入补充需求：独立关联且不重开原活�
 });
 
 test('未关闭原活动不可录入补充需求（ACT_NOT_CLOSED）', async () => {
-  const store = seed({ activities: [closedActivity('act1', { closeStatus: 'open', closedAt: null })] });
+  const store = seed({
+    activities: [closedActivity('act1', { closeStatus: 'open', closedAt: null })]
+  });
   await expect(
     runAction(supplementActions, store, 'admin-openid', 'supplement.create', {
       originActivityId: 'act1',
@@ -110,7 +153,9 @@ test('负责人承接并发布补充任务，原活动完成时间不变（SUP-0
   expect(origin.closedAt).toEqual(CLOSED_AT);
 
   // 承接决定通知录入行政成员（spec 通知规则）。
-  const notifs = await store.find('notifications', { eventId: 'supplement-accept:' + r.supplementActivityId });
+  const notifs = await store.find('notifications', {
+    eventId: 'supplement-accept:' + r.supplementActivityId
+  });
   expect(notifs.map((n) => n.recipientId)).toEqual(['admin']);
 });
 
@@ -122,7 +167,9 @@ test('未承接不发布执行任务（US09-AC02）', async () => {
   });
   const tasks = await store.find('tasks', { activityId: r.supplementActivityId });
   expect(tasks.length).toBe(0);
-  expect((await store.get('activities', r.supplementActivityId)).reviewStatus).toBe('pending_review');
+  expect((await store.get('activities', r.supplementActivityId)).reviewStatus).toBe(
+    'pending_review'
+  );
 });
 
 test('行政与干事不能承接补充需求（AUTH_DENIED）', async () => {
@@ -144,7 +191,9 @@ test('行政与干事不能承接补充需求（AUTH_DENIED）', async () => {
     })
   ).rejects.toMatchObject({ code: 'AUTH_DENIED' });
   // 未被越权改动。
-  expect((await store.get('activities', r.supplementActivityId)).reviewStatus).toBe('pending_review');
+  expect((await store.get('activities', r.supplementActivityId)).reviewStatus).toBe(
+    'pending_review'
+  );
 });
 
 test('非待承接状态不可重复承接（ACT_BAD_STATE）', async () => {

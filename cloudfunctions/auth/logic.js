@@ -6,11 +6,7 @@
 const { CODES, fail } = require('./shared/errors');
 const { hashToken, newToken } = require('./shared/token');
 const { bindingId, invitationId, bindCodeId } = require('./shared/ids');
-const {
-  INVITATION_STATUS,
-  BINDING_STATUS,
-  MEMBER_STATUS
-} = require('./shared/constants');
+const { INVITATION_STATUS, BINDING_STATUS, MEMBER_STATUS } = require('./shared/constants');
 const { writeAudit } = require('./shared/audit');
 
 // 绑定码有效期：管理员须在此时间内完成线下核验与凭证发放（R04）。
@@ -60,7 +56,9 @@ const actions = {
     }
     // R04：以申请人本人登录后获得的短期绑定码对应的 openid 为唯一合法绑定主体。
     if (!applicantCode) fail(CODES.INV_UNVERIFIED, 'applicantCode required');
-    const bc = await store.findOne('bindCodes', { code: String(applicantCode).trim().toUpperCase() });
+    const bc = await store.findOne('bindCodes', {
+      code: String(applicantCode).trim().toUpperCase()
+    });
     if (!bc) fail(CODES.INV_UNVERIFIED, 'invalid applicant code');
     if (!bc.expiresAt || new Date(bc.expiresAt).getTime() <= Date.now()) {
       fail(CODES.INV_UNVERIFIED, 'applicant code expired');
@@ -105,65 +103,76 @@ const actions = {
     const invDocId = preview ? preview._id : invitationId(tokenHash);
     const memberIdPreview = preview ? preview.targetMemberId : null;
     const memberBindings = memberIdPreview
-      ? await store.find('wechatBindings', { memberId: memberIdPreview, status: BINDING_STATUS.ACTIVE })
+      ? await store.find('wechatBindings', {
+          memberId: memberIdPreview,
+          status: BINDING_STATUS.ACTIVE
+        })
       : [];
-    const openidBindings = await store.find('wechatBindings', { openid, status: BINDING_STATUS.ACTIVE });
+    const openidBindings = await store.find('wechatBindings', {
+      openid,
+      status: BINDING_STATUS.ACTIVE
+    });
 
     try {
       return await store.runTransaction(async (t) => {
-      const inv = await t.get('invitations', invDocId);
-      if (!inv) fail(CODES.INV_UNVERIFIED, 'invalid invitation');
-      const now = new Date();
-      if (inv.status === INVITATION_STATUS.USED) fail(CODES.INV_USED, 'already used');
-      if (inv.status === INVITATION_STATUS.REVOKED) fail(CODES.INV_REVOKED, 'revoked');
-      if (inv.status === INVITATION_STATUS.EXPIRED || (inv.expiresAt && new Date(inv.expiresAt).getTime() <= now.getTime())) {
-        fail(CODES.INV_EXPIRED, 'expired');
-      }
-      if (!inv.verifiedAssertion || !inv.verifiedAssertion.verifiedBy) {
-        fail(CODES.INV_UNVERIFIED, 'not verified');
-      }
-      // R04：凭证只允许「发放时线下核验过的申请人微信身份」使用，转发给他人无效。
-      if (!inv.targetOpenid) fail(CODES.INV_UNVERIFIED, 'applicant identity missing');
-      if (inv.targetOpenid !== openid) fail(CODES.INV_UNVERIFIED, 'applicant identity mismatch');
-      const memberId = inv.targetMemberId;
-      const member = await t.get('members', memberId);
-      if (!member) fail(CODES.GEN_INVALID, 'member missing');
-      if (member.status !== MEMBER_STATUS.ACTIVE) fail(CODES.AUTH_DISABLED, 'member disabled');
+        const inv = await t.get('invitations', invDocId);
+        if (!inv) fail(CODES.INV_UNVERIFIED, 'invalid invitation');
+        const now = new Date();
+        if (inv.status === INVITATION_STATUS.USED) fail(CODES.INV_USED, 'already used');
+        if (inv.status === INVITATION_STATUS.REVOKED) fail(CODES.INV_REVOKED, 'revoked');
+        if (
+          inv.status === INVITATION_STATUS.EXPIRED ||
+          (inv.expiresAt && new Date(inv.expiresAt).getTime() <= now.getTime())
+        ) {
+          fail(CODES.INV_EXPIRED, 'expired');
+        }
+        if (!inv.verifiedAssertion || !inv.verifiedAssertion.verifiedBy) {
+          fail(CODES.INV_UNVERIFIED, 'not verified');
+        }
+        // R04：凭证只允许「发放时线下核验过的申请人微信身份」使用，转发给他人无效。
+        if (!inv.targetOpenid) fail(CODES.INV_UNVERIFIED, 'applicant identity missing');
+        if (inv.targetOpenid !== openid) fail(CODES.INV_UNVERIFIED, 'applicant identity mismatch');
+        const memberId = inv.targetMemberId;
+        const member = await t.get('members', memberId);
+        if (!member) fail(CODES.GEN_INVALID, 'member missing');
+        if (member.status !== MEMBER_STATUS.ACTIVE) fail(CODES.AUTH_DISABLED, 'member disabled');
 
-      for (const b of memberBindings) {
-        const fresh = await t.get('wechatBindings', b._id);
-        if (fresh && fresh.status === BINDING_STATUS.ACTIVE) fail(CODES.INV_ALREADY_BOUND, 'member already bound');
-      }
-      for (const b of openidBindings) {
-        const fresh = await t.get('wechatBindings', b._id);
-        if (fresh && fresh.status === BINDING_STATUS.ACTIVE) fail(CODES.INV_ALREADY_BOUND, 'openid already bound');
-      }
-      // 成员文档作为“同一成员只能有一个有效绑定”的互斥点（并发换绑/绑定串行化）。
-      if (member.bindingOpenid && member.bindingOpenid !== openid) {
-        fail(CODES.INV_ALREADY_BOUND, 'member already bound');
-      }
+        for (const b of memberBindings) {
+          const fresh = await t.get('wechatBindings', b._id);
+          if (fresh && fresh.status === BINDING_STATUS.ACTIVE)
+            fail(CODES.INV_ALREADY_BOUND, 'member already bound');
+        }
+        for (const b of openidBindings) {
+          const fresh = await t.get('wechatBindings', b._id);
+          if (fresh && fresh.status === BINDING_STATUS.ACTIVE)
+            fail(CODES.INV_ALREADY_BOUND, 'openid already bound');
+        }
+        // 成员文档作为“同一成员只能有一个有效绑定”的互斥点（并发换绑/绑定串行化）。
+        if (member.bindingOpenid && member.bindingOpenid !== openid) {
+          fail(CODES.INV_ALREADY_BOUND, 'member already bound');
+        }
 
-      // 事务内 doc 更新：同一凭证文档的并发消耗由事务写冲突保证一次性。
-      await t.update('invitations', invDocId, { status: INVITATION_STATUS.USED, usedAt: now });
-      await t.setDoc('wechatBindings', bindingId(openid), {
-        memberId,
-        openid,
-        status: BINDING_STATUS.ACTIVE,
-        issuedInvitationId: invDocId,
-        boundAt: now
-      });
-      await t.update('members', memberId, { bindingOpenid: openid });
+        // 事务内 doc 更新：同一凭证文档的并发消耗由事务写冲突保证一次性。
+        await t.update('invitations', invDocId, { status: INVITATION_STATUS.USED, usedAt: now });
+        await t.setDoc('wechatBindings', bindingId(openid), {
+          memberId,
+          openid,
+          status: BINDING_STATUS.ACTIVE,
+          issuedInvitationId: invDocId,
+          boundAt: now
+        });
+        await t.update('members', memberId, { bindingOpenid: openid });
 
-      await writeAudit(t, {
-        actorId: memberId,
-        roleAtOp: member.roles || [],
-        type: 'wechat_bind',
-        objectType: 'member',
-        objectId: memberId,
-        result: 'success',
-        after: { invitationId: invDocId }
-      });
-      return { memberId };
+        await writeAudit(t, {
+          actorId: memberId,
+          roleAtOp: member.roles || [],
+          type: 'wechat_bind',
+          objectType: 'member',
+          objectId: memberId,
+          result: 'success',
+          after: { invitationId: invDocId }
+        });
+        return { memberId };
       });
     } catch (e) {
       // R13：无效/已用/过期凭证的拒绝也留痕（不记录 token 明文）。
@@ -190,7 +199,10 @@ const actions = {
     const inv = await store.get('invitations', invitationId);
     if (!inv) fail(CODES.GEN_INVALID, 'invitation not found');
     if (inv.status !== INVITATION_STATUS.UNUSED) fail(CODES.INV_USED, 'not unused');
-    await store.update('invitations', invitationId, { status: INVITATION_STATUS.REVOKED, revokedAt: new Date() });
+    await store.update('invitations', invitationId, {
+      status: INVITATION_STATUS.REVOKED,
+      revokedAt: new Date()
+    });
     await writeAudit(store, {
       actorId: ctx.memberId,
       roleAtOp: ctx.roles,
@@ -215,14 +227,18 @@ const actions = {
       openid: newOpenid,
       status: BINDING_STATUS.ACTIVE
     });
-    const oldBindings = await store.find('wechatBindings', { memberId, status: BINDING_STATUS.ACTIVE });
+    const oldBindings = await store.find('wechatBindings', {
+      memberId,
+      status: BINDING_STATUS.ACTIVE
+    });
 
     return store.runTransaction(async (t) => {
       const member = await t.get('members', memberId);
       if (!member) fail(CODES.GEN_INVALID, 'member not found');
       for (const b of openidBindings) {
         const fresh = await t.get('wechatBindings', b._id);
-        if (fresh && fresh.status === BINDING_STATUS.ACTIVE) fail(CODES.INV_ALREADY_BOUND, 'openid already bound');
+        if (fresh && fresh.status === BINDING_STATUS.ACTIVE)
+          fail(CODES.INV_ALREADY_BOUND, 'openid already bound');
       }
 
       const now = new Date();

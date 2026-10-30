@@ -90,7 +90,9 @@ function makeStore(driver, opts) {
   }
 
   async function update(name, id, patch) {
-    await col(name).doc(id).update({ data: Object.assign({}, patch, { updatedAt: now() }) });
+    await col(name)
+      .doc(id)
+      .update({ data: Object.assign({}, patch, { updatedAt: now() }) });
   }
 
   /** 以指定 ID 写入完整文档（不存在则创建）。事务内唯一允许的“插入”方式。 */
@@ -106,7 +108,9 @@ function makeStore(driver, opts) {
   /** 条件更新仅供事务外的批量修正使用；事务内禁止 where。返回受影响文档数。 */
   async function updateWhere(name, query, patch) {
     assertNotTransactional('where update');
-    const r = await col(name).where(query).update({ data: Object.assign({}, patch, { updatedAt: now() }) });
+    const r = await col(name)
+      .where(query)
+      .update({ data: Object.assign({}, patch, { updatedAt: now() }) });
     return r && r.stats ? r.stats.updated : 0;
   }
 

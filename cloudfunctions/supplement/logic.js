@@ -25,7 +25,9 @@ function validCategory(c) {
 }
 function validDeliverables(list) {
   return (
-    Array.isArray(list) && list.length > 0 && list.every((d) => Object.values(DELIVERABLES).indexOf(d) >= 0)
+    Array.isArray(list) &&
+    list.length > 0 &&
+    list.every((d) => Object.values(DELIVERABLES).indexOf(d) >= 0)
   );
 }
 function validMode(m) {

@@ -69,7 +69,15 @@ test('R03：正确令牌可在无建档成员时创建首位管理员并绑定�
 test('R03：可指定已建档成员为首位管理员，且一次性守卫生效', async () => {
   process.env.BOOTSTRAP_TOKEN = 'boot-secret';
   const store = new FakeStore({
-    members: [{ _id: 'm1', name: '老王', department: 'office', roles: [ROLES.IMAGE_STAFF], status: 'active' }],
+    members: [
+      {
+        _id: 'm1',
+        name: '老王',
+        department: 'office',
+        roles: [ROLES.IMAGE_STAFF],
+        status: 'active'
+      }
+    ],
     configs: [],
     wechatBindings: []
   });
@@ -96,7 +104,9 @@ test('R04：凭证只允许申请人本人微信身份绑定，转发给他人�
       { _id: 'admin', name: '行政', department: 'office', roles: [ROLES.ADMIN], status: 'active' },
       { _id: 'm1', name: '张三', department: 'image', roles: [ROLES.IMAGE_STAFF], status: 'active' }
     ],
-    wechatBindings: [{ _id: 'b-admin', memberId: 'admin', openid: 'admin-openid', status: 'active' }],
+    wechatBindings: [
+      { _id: 'b-admin', memberId: 'admin', openid: 'admin-openid', status: 'active' }
+    ],
     invitations: [],
     bindCodes: []
   });
@@ -133,7 +143,9 @@ test('R04：缺少或使用过期的申请人绑定码不得发放凭证', async
       { _id: 'admin', name: '行政', department: 'office', roles: [ROLES.ADMIN], status: 'active' },
       { _id: 'm1', name: '张三', department: 'image', roles: [ROLES.IMAGE_STAFF], status: 'active' }
     ],
-    wechatBindings: [{ _id: 'b-admin', memberId: 'admin', openid: 'admin-openid', status: 'active' }],
+    wechatBindings: [
+      { _id: 'b-admin', memberId: 'admin', openid: 'admin-openid', status: 'active' }
+    ],
     invitations: [],
     bindCodes: []
   });

@@ -26,7 +26,9 @@ const { judgeAndClose, collectTaskIds } = require('./shared/autoClose');
 
 /** 任务是否含剪辑成片：决定审核链是否需要老师终审（CL-014）。 */
 function hasEditedVideo(task) {
-  return Array.isArray(task.deliverables) && task.deliverables.indexOf(DELIVERABLES.EDITED_VIDEO) >= 0;
+  return (
+    Array.isArray(task.deliverables) && task.deliverables.indexOf(DELIVERABLES.EDITED_VIDEO) >= 0
+  );
 }
 
 /** 唯一可被负责人审核的是「最终提交」版本（submittedById 为交付责任人）。 */
@@ -54,7 +56,8 @@ function assertActivityActive(a) {
   if (a.closeStatus === ACTIVITY_CLOSE.CLOSED || a.closeStatus === ACTIVITY_CLOSE.CANCELLED) {
     fail(CODES.DEL_BAD_STATE, 'activity closed');
   }
-  if (a.reviewStatus !== ACTIVITY_REVIEW.ACCEPTED) fail(CODES.DEL_BAD_STATE, 'activity not accepted');
+  if (a.reviewStatus !== ACTIVITY_REVIEW.ACCEPTED)
+    fail(CODES.DEL_BAD_STATE, 'activity not accepted');
 }
 
 /** 任务必须仍在有效必要范围内（R08：移出/取消后旧提交不可审核）。 */
@@ -97,7 +100,10 @@ const actions = {
     if (!task) fail(CODES.GEN_INVALID, 'task not found');
     const activity = await store.get('activities', task.activityId);
     if (!activity) fail(CODES.GEN_INVALID, 'activity not found');
-    if (activity.closeStatus !== ACTIVITY_CLOSE.CANCELLED && activity.closeStatus !== ACTIVITY_CLOSE.CLOSED) {
+    if (
+      activity.closeStatus !== ACTIVITY_CLOSE.CANCELLED &&
+      activity.closeStatus !== ACTIVITY_CLOSE.CLOSED
+    ) {
       fail(CODES.DEL_BAD_STATE, 'activity not terminal');
     }
     const member = await store.get('members', contributorId);
@@ -110,7 +116,8 @@ const actions = {
       if (!t) fail(CODES.GEN_INVALID, 'task not found');
       const a = await tx.get('activities', t.activityId);
       if (!a || a.closeStatus !== ACTIVITY_CLOSE.CANCELLED) {
-        if (!a || a.closeStatus !== ACTIVITY_CLOSE.CLOSED) fail(CODES.DEL_BAD_STATE, 'activity not terminal');
+        if (!a || a.closeStatus !== ACTIVITY_CLOSE.CLOSED)
+          fail(CODES.DEL_BAD_STATE, 'activity not terminal');
       }
       const seq = (typeof t.submissionSeq === 'number' ? t.submissionSeq : subsPreview.length) + 1;
       const sid = submissionId(taskId, seq);
@@ -170,7 +177,8 @@ const actions = {
       let p = null;
       if (participantPreview) {
         const fresh = await tx.get('taskParticipants', participantPreview._id);
-        if (fresh && fresh.state === PARTICIPANT_STATE.ACTIVE && fresh.memberId === memberId) p = fresh;
+        if (fresh && fresh.state === PARTICIPANT_STATE.ACTIVE && fresh.memberId === memberId)
+          p = fresh;
       }
       if (!p) fail(CODES.TASK_BAD_STATE, 'not active participant');
 
@@ -229,7 +237,8 @@ const actions = {
       let p = null;
       if (participantPreview) {
         const fresh = await tx.get('taskParticipants', participantPreview._id);
-        if (fresh && fresh.state === PARTICIPANT_STATE.ACTIVE && fresh.memberId === memberId) p = fresh;
+        if (fresh && fresh.state === PARTICIPANT_STATE.ACTIVE && fresh.memberId === memberId)
+          p = fresh;
       }
       if (!p) fail(CODES.DEL_BAD_STATE, 'not active participant');
 
@@ -292,7 +301,8 @@ const actions = {
       let owner = null;
       if (ownerPreview) {
         const fresh = await tx.get('taskParticipants', ownerPreview._id);
-        if (fresh && fresh.state === PARTICIPANT_STATE.ACTIVE && fresh.memberId === memberId) owner = fresh;
+        if (fresh && fresh.state === PARTICIPANT_STATE.ACTIVE && fresh.memberId === memberId)
+          owner = fresh;
       }
       if (!owner) fail(CODES.DEL_NO_OWNER, 'owner not active participant');
 
@@ -387,7 +397,10 @@ const actions = {
       const s = await tx.get('submissions', subId);
       if (!s) fail(CODES.GEN_INVALID, 'submission not found');
       if (!isFinalSubmission(s)) fail(CODES.DEL_BAD_STATE, 'not a final submission');
-      if (s.status !== SUBMISSION_STATUS.PENDING_REVIEW && s.status !== SUBMISSION_STATUS.DIRECTOR_REVIEW) {
+      if (
+        s.status !== SUBMISSION_STATUS.PENDING_REVIEW &&
+        s.status !== SUBMISSION_STATUS.DIRECTOR_REVIEW
+      ) {
         fail(CODES.DEL_BAD_STATE, 'submission not reviewable');
       }
       const t = await tx.get('tasks', s.taskId);
@@ -405,7 +418,8 @@ const actions = {
       // 曾参与任务者不得审核该任务成果（CL-013）。
       for (const p of participantsPreview) {
         const fresh = await tx.get('taskParticipants', p._id);
-        if (fresh && fresh.memberId === memberId) fail(CODES.DEL_SELF_REVIEW, 'self review forbidden');
+        if (fresh && fresh.memberId === memberId)
+          fail(CODES.DEL_SELF_REVIEW, 'self review forbidden');
       }
 
       const now = new Date();

@@ -35,12 +35,17 @@ function assertAcceptedOpen(a) {
 
 /** 待复核期间禁止新的必要范围发布（CL-011）。 */
 function assertNoPendingMajorChange(a) {
-  if (a.majorChangeStatus === MAJOR_CHANGE.PENDING) fail(CODES.TASK_BAD_STATE, 'major change pending');
+  if (a.majorChangeStatus === MAJOR_CHANGE.PENDING)
+    fail(CODES.TASK_BAD_STATE, 'major change pending');
 }
 
 /** 执行人员须为启用且具有影像部干事执行角色的成员（CL-003）。 */
 function isActiveStaff(member) {
-  return !!member && member.status === MEMBER_STATUS.ACTIVE && (member.roles || []).indexOf(ROLES.IMAGE_STAFF) >= 0;
+  return (
+    !!member &&
+    member.status === MEMBER_STATUS.ACTIVE &&
+    (member.roles || []).indexOf(ROLES.IMAGE_STAFF) >= 0
+  );
 }
 
 function validCategory(c) {
@@ -48,7 +53,9 @@ function validCategory(c) {
 }
 function validDeliverables(list) {
   return (
-    Array.isArray(list) && list.length > 0 && list.every((d) => Object.values(DELIVERABLES).indexOf(d) >= 0)
+    Array.isArray(list) &&
+    list.length > 0 &&
+    list.every((d) => Object.values(DELIVERABLES).indexOf(d) >= 0)
   );
 }
 function validMode(m) {
@@ -160,7 +167,8 @@ const actions = {
   'task.publishFirstFullSet': async (store, ctx, args) => {
     const { activityId, taskIds } = args || {};
     if (!activityId) fail(CODES.GEN_INVALID, 'activityId required');
-    if (!Array.isArray(taskIds) || taskIds.length === 0) fail(CODES.GEN_INVALID, 'taskIds required');
+    if (!Array.isArray(taskIds) || taskIds.length === 0)
+      fail(CODES.GEN_INVALID, 'taskIds required');
 
     await store.runTransaction(async (tx) => {
       const a = await tx.get('activities', activityId);
@@ -175,10 +183,14 @@ const actions = {
         const t = await tx.get('tasks', id);
         if (!t) fail(CODES.GEN_INVALID, 'task not found: ' + id);
         if (t.activityId !== activityId) fail(CODES.GEN_INVALID, 'task not in activity: ' + id);
-        if (t.publishStatus !== TASK_PUBLISH.DRAFT) fail(CODES.TASK_BAD_STATE, 'task not draft: ' + id);
+        if (t.publishStatus !== TASK_PUBLISH.DRAFT)
+          fail(CODES.TASK_BAD_STATE, 'task not draft: ' + id);
       }
       for (const id of taskIds) {
-        await tx.update('tasks', id, { publishStatus: TASK_PUBLISH.PUBLISHED, firstPublishedAt: now });
+        await tx.update('tasks', id, {
+          publishStatus: TASK_PUBLISH.PUBLISHED,
+          firstPublishedAt: now
+        });
       }
       await tx.update('activities', activityId, {
         firstPublishedAt: now,
@@ -225,13 +237,17 @@ const actions = {
       const now = new Date();
       for (const id of removeIds) {
         const t = await tx.get('tasks', id);
-        if (!t || t.activityId !== activityId) fail(CODES.GEN_INVALID, 'task not in activity: ' + id);
-        if (t.publishStatus !== TASK_PUBLISH.PUBLISHED) fail(CODES.TASK_BAD_STATE, 'task not published: ' + id);
+        if (!t || t.activityId !== activityId)
+          fail(CODES.GEN_INVALID, 'task not in activity: ' + id);
+        if (t.publishStatus !== TASK_PUBLISH.PUBLISHED)
+          fail(CODES.TASK_BAD_STATE, 'task not published: ' + id);
       }
       for (const id of addIds) {
         const t = await tx.get('tasks', id);
-        if (!t || t.activityId !== activityId) fail(CODES.GEN_INVALID, 'task not in activity: ' + id);
-        if (t.publishStatus !== TASK_PUBLISH.DRAFT) fail(CODES.TASK_BAD_STATE, 'task not draft: ' + id);
+        if (!t || t.activityId !== activityId)
+          fail(CODES.GEN_INVALID, 'task not in activity: ' + id);
+        if (t.publishStatus !== TASK_PUBLISH.DRAFT)
+          fail(CODES.TASK_BAD_STATE, 'task not draft: ' + id);
       }
       for (const id of removeIds) {
         await tx.update('tasks', id, { publishStatus: TASK_PUBLISH.REMOVED });
@@ -276,12 +292,16 @@ const actions = {
 
     const member = await store.get('members', memberId);
     if (!isActiveStaff(member)) fail(CODES.GEN_INVALID, 'member not active staff');
-    const activePreview = await store.find('taskParticipants', { taskId, state: PARTICIPANT_STATE.ACTIVE });
+    const activePreview = await store.find('taskParticipants', {
+      taskId,
+      state: PARTICIPANT_STATE.ACTIVE
+    });
 
     await store.runTransaction(async (tx) => {
       const t = await tx.get('tasks', taskId);
       if (!t) fail(CODES.GEN_INVALID, 'task not found');
-      if (t.publishStatus !== TASK_PUBLISH.PUBLISHED) fail(CODES.TASK_BAD_STATE, 'task not published');
+      if (t.publishStatus !== TASK_PUBLISH.PUBLISHED)
+        fail(CODES.TASK_BAD_STATE, 'task not published');
       const a = await tx.get('activities', t.activityId);
       assertAcceptedOpen(a);
 
@@ -293,7 +313,11 @@ const actions = {
       const prev = await tx.get('taskParticipants', pid);
       const history = prev && Array.isArray(prev.history) ? prev.history.slice() : [];
       if (prev) {
-        history.push({ state: prev.state, joinedAt: prev.joinedAt || null, leftAt: prev.leftAt || null });
+        history.push({
+          state: prev.state,
+          joinedAt: prev.joinedAt || null,
+          leftAt: prev.leftAt || null
+        });
       }
       await tx.setDoc('taskParticipants', pid, {
         taskId,
@@ -307,9 +331,10 @@ const actions = {
       });
 
       const isOwner = !!(asDeliverOwner || !t.deliverOwnerId);
-      const allTime = (Array.isArray(t.allTimeParticipantMemberIds)
-        ? t.allTimeParticipantMemberIds.slice()
-        : activeIds.slice()
+      const allTime = (
+        Array.isArray(t.allTimeParticipantMemberIds)
+          ? t.allTimeParticipantMemberIds.slice()
+          : activeIds.slice()
       ).slice();
       if (allTime.indexOf(memberId) < 0) allTime.push(memberId);
       await tx.update('tasks', taskId, {
@@ -323,7 +348,8 @@ const actions = {
         for (const mid of activeIds) {
           const oldId = participantId(taskId, mid);
           const old = await tx.get('taskParticipants', oldId);
-          if (old && old.isDeliverOwner) await tx.update('taskParticipants', oldId, { isDeliverOwner: false });
+          if (old && old.isDeliverOwner)
+            await tx.update('taskParticipants', oldId, { isDeliverOwner: false });
           cleared[oldId] = true;
         }
         for (const p of activePreview) {
@@ -363,7 +389,10 @@ const actions = {
     if (!removeMemberId && !addMemberId) fail(CODES.GEN_INVALID, 'no adjustment');
 
     // 事务外查询：当前参与者、拟移出者参与记录、待批退出申请。
-    const activePreview = await store.find('taskParticipants', { taskId, state: PARTICIPANT_STATE.ACTIVE });
+    const activePreview = await store.find('taskParticipants', {
+      taskId,
+      state: PARTICIPANT_STATE.ACTIVE
+    });
     const removePreview = removeMemberId
       ? (await store.get('taskParticipants', participantId(taskId, removeMemberId))) ||
         (await store.findOne('taskParticipants', {
@@ -383,21 +412,29 @@ const actions = {
     await store.runTransaction(async (tx) => {
       const t = await tx.get('tasks', taskId);
       if (!t) fail(CODES.GEN_INVALID, 'task not found');
-      if (t.publishStatus !== TASK_PUBLISH.PUBLISHED) fail(CODES.TASK_BAD_STATE, 'task not published');
+      if (t.publishStatus !== TASK_PUBLISH.PUBLISHED)
+        fail(CODES.TASK_BAD_STATE, 'task not published');
       // R17：已完成任务的人员名单属完成历史，不能再调整。
       if (t.status === TASK_EXEC.DONE) fail(CODES.TASK_BAD_STATE, 'task already done');
       const a = await tx.get('activities', t.activityId);
       assertAcceptedOpen(a);
 
       let activeIds = await resolveActiveMembers(tx, t, activePreview);
-      let pendingIds = Array.isArray(t.pendingExitRequestIds) ? t.pendingExitRequestIds.slice() : [];
+      let pendingIds = Array.isArray(t.pendingExitRequestIds)
+        ? t.pendingExitRequestIds.slice()
+        : [];
       const now = new Date();
 
       if (removeMemberId) {
         let p = null;
         if (removePreview) {
           const fresh = await tx.get('taskParticipants', removePreview._id);
-          if (fresh && fresh.state === PARTICIPANT_STATE.ACTIVE && fresh.memberId === removeMemberId) p = fresh;
+          if (
+            fresh &&
+            fresh.state === PARTICIPANT_STATE.ACTIVE &&
+            fresh.memberId === removeMemberId
+          )
+            p = fresh;
         }
         if (!p) fail(CODES.TASK_BAD_STATE, 'not active participant');
         await tx.update('taskParticipants', p._id, {
@@ -429,7 +466,11 @@ const actions = {
         const prev = await tx.get('taskParticipants', pid);
         const history = prev && Array.isArray(prev.history) ? prev.history.slice() : [];
         if (prev) {
-          history.push({ state: prev.state, joinedAt: prev.joinedAt || null, leftAt: prev.leftAt || null });
+          history.push({
+            state: prev.state,
+            joinedAt: prev.joinedAt || null,
+            leftAt: prev.leftAt || null
+          });
         }
         await tx.setDoc('taskParticipants', pid, {
           taskId,
@@ -448,7 +489,8 @@ const actions = {
       const ownerRemoved = removeMemberId && curOwner === removeMemberId;
       let nextOwner = ownerRemoved ? null : curOwner;
       if (ownerRemoved && newDeliverOwnerId) {
-        if (activeIds.indexOf(newDeliverOwnerId) < 0) fail(CODES.TASK_BAD_STATE, 'newDeliverOwner not active');
+        if (activeIds.indexOf(newDeliverOwnerId) < 0)
+          fail(CODES.TASK_BAD_STATE, 'newDeliverOwner not active');
         nextOwner = newDeliverOwnerId;
         const npid = participantId(taskId, newDeliverOwnerId);
         const np = await tx.get('taskParticipants', npid);
@@ -457,7 +499,9 @@ const actions = {
         // 责任人空缺时由新加入者顺位承担（仅 add 场景）。
         if (addMemberId && activeIds.indexOf(addMemberId) >= 0) {
           nextOwner = addMemberId;
-          await tx.update('taskParticipants', participantId(taskId, addMemberId), { isDeliverOwner: true });
+          await tx.update('taskParticipants', participantId(taskId, addMemberId), {
+            isDeliverOwner: true
+          });
         }
       }
 
@@ -481,7 +525,11 @@ const actions = {
         objectId: taskId,
         result: 'success',
         before: { removeMemberId: removeMemberId || null, addMemberId: addMemberId || null },
-        after: { removeMemberId: removeMemberId || null, addMemberId: addMemberId || null, newDeliverOwnerId: newDeliverOwnerId || null },
+        after: {
+          removeMemberId: removeMemberId || null,
+          addMemberId: addMemberId || null,
+          newDeliverOwnerId: newDeliverOwnerId || null
+        },
         reason
       });
     });

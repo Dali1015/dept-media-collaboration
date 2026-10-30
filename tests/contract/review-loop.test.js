@@ -16,9 +16,27 @@ function seed(over = {}) {
     Object.assign(
       {
         members: [
-          { _id: 'office', name: '行政', department: 'office', roles: [ROLES.ADMIN_DEPARTMENT], status: 'active' },
-          { _id: 'director', name: '负责人', department: 'image', roles: [ROLES.IMAGE_DIRECTOR], status: 'active' },
-          { _id: 'staff', name: '干事', department: 'image', roles: [ROLES.IMAGE_STAFF], status: 'active' }
+          {
+            _id: 'office',
+            name: '行政',
+            department: 'office',
+            roles: [ROLES.ADMIN_DEPARTMENT],
+            status: 'active'
+          },
+          {
+            _id: 'director',
+            name: '负责人',
+            department: 'image',
+            roles: [ROLES.IMAGE_DIRECTOR],
+            status: 'active'
+          },
+          {
+            _id: 'staff',
+            name: '干事',
+            department: 'image',
+            roles: [ROLES.IMAGE_STAFF],
+            status: 'active'
+          }
         ],
         wechatBindings: [
           { _id: 'b-office', memberId: 'office', openid: 'office-openid', status: 'active' },
@@ -134,7 +152,9 @@ test('R10：退出申请与提交版本可从列表发现，负责人可见贡�
     activities: [doneActivity()],
     tasks: [doneTask({ status: 'pending_review' })],
     taskParticipants: [{ _id: 'p1', taskId: 't1', memberId: 'staff', state: 'active' }],
-    exitRequests: [{ _id: 'e1', taskId: 't1', memberId: 'staff', status: 'pending', reason: '时间冲突' }],
+    exitRequests: [
+      { _id: 'e1', taskId: 't1', memberId: 'staff', status: 'pending', reason: '时间冲突' }
+    ],
     submissions: [
       {
         _id: 's1',
@@ -162,15 +182,27 @@ test('R10：退出申请与提交版本可从列表发现，负责人可见贡�
   expect(exits.exitRequests.length).toBe(1);
   expect(exits.exitRequests[0].taskName).toBe('摄影');
 
-  const asDirector = await runAction(deliveryActions, store, 'director-openid', 'delivery.listSubmissions', {
-    filter: { taskId: 't1' }
-  });
+  const asDirector = await runAction(
+    deliveryActions,
+    store,
+    'director-openid',
+    'delivery.listSubmissions',
+    {
+      filter: { taskId: 't1' }
+    }
+  );
   expect(asDirector.submissions.length).toBe(1);
   expect(asDirector.submissions[0].content.contributions[0].content.location).toBe('保密位置');
 
-  const asOffice = await runAction(deliveryActions, store, 'office-openid', 'delivery.listSubmissions', {
-    filter: { taskId: 't1' }
-  });
+  const asOffice = await runAction(
+    deliveryActions,
+    store,
+    'office-openid',
+    'delivery.listSubmissions',
+    {
+      filter: { taskId: 't1' }
+    }
+  );
   expect(asOffice.submissions[0].content.contributions[0].content.location).toBeUndefined();
 
   await expect(

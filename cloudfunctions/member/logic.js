@@ -21,7 +21,8 @@ function assertValidRoles(roles) {
 }
 
 function assertValidDepartment(department) {
-  if (DEPARTMENTS_LIST.indexOf(department) < 0) fail(CODES.CONF_BAD_ROLE, 'invalid department: ' + department);
+  if (DEPARTMENTS_LIST.indexOf(department) < 0)
+    fail(CODES.CONF_BAD_ROLE, 'invalid department: ' + department);
 }
 
 const actions = {
@@ -125,7 +126,9 @@ const actions = {
   'member.listMembers': async (store, ctx, args) => {
     const filter = (args && args.filter) || {};
     const members = await store.find('members', filter);
-    const cropped = members.map((m) => cropDoc(ctx.roles, OBJECTS.MEMBER, m)).filter((m) => m != null);
+    const cropped = members
+      .map((m) => cropDoc(ctx.roles, OBJECTS.MEMBER, m))
+      .filter((m) => m != null);
     return { members: cropped };
   }
 };

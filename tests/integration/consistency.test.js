@@ -14,9 +14,27 @@ const { ROLES } = require('../../cloudfunctions/_shared/constants');
 
 function seed(over = {}) {
   const members = [
-    { _id: 'admin', name: '行政', department: 'office', roles: [ROLES.ADMIN_DEPARTMENT], status: 'active' },
-    { _id: 'director', name: '负责人', department: 'image', roles: [ROLES.IMAGE_DIRECTOR], status: 'active' },
-    { _id: 'staff', name: '干事', department: 'image', roles: [ROLES.IMAGE_STAFF], status: 'active' }
+    {
+      _id: 'admin',
+      name: '行政',
+      department: 'office',
+      roles: [ROLES.ADMIN_DEPARTMENT],
+      status: 'active'
+    },
+    {
+      _id: 'director',
+      name: '负责人',
+      department: 'image',
+      roles: [ROLES.IMAGE_DIRECTOR],
+      status: 'active'
+    },
+    {
+      _id: 'staff',
+      name: '干事',
+      department: 'image',
+      roles: [ROLES.IMAGE_STAFF],
+      status: 'active'
+    }
   ];
   const wechatBindings = [
     { _id: 'b-admin', memberId: 'admin', openid: 'admin-openid', status: 'active' },
@@ -24,11 +42,22 @@ function seed(over = {}) {
     { _id: 'b-staff', memberId: 'staff', openid: 'staff-openid', status: 'active' }
   ];
   return new FakeStore(
-    Object.assign({}, {
-      members, wechatBindings,
-      activities: [], tasks: [], taskParticipants: [], exitRequests: [],
-      submissions: [], teacherReviews: [], notifications: [], auditLogs: []
-    }, over || {})
+    Object.assign(
+      {},
+      {
+        members,
+        wechatBindings,
+        activities: [],
+        tasks: [],
+        taskParticipants: [],
+        exitRequests: [],
+        submissions: [],
+        teacherReviews: [],
+        notifications: [],
+        auditLogs: []
+      },
+      over || {}
+    )
   );
 }
 
@@ -45,23 +74,41 @@ test('范围变更先成功：关闭依据新集合重算，不全完成不关�
   const store = seed({
     activities: [ACCEPTED_ACTIVITY],
     tasks: [
-      { _id: 't1', activityId: 'act1', name: '摄影', required: true, publishStatus: 'published', status: 'done' }
+      {
+        _id: 't1',
+        activityId: 'act1',
+        name: '摄影',
+        required: true,
+        publishStatus: 'published',
+        status: 'done'
+      }
     ]
   });
 
   const t2 = await runAction(taskActions, store, 'director-openid', 'task.createTask', {
-    activityId: 'act1', name: '摄像', category: 'video', deliverables: ['raw_video'], mode: 'assigned', quota: 1
+    activityId: 'act1',
+    name: '摄像',
+    category: 'video',
+    deliverables: ['raw_video'],
+    mode: 'assigned',
+    quota: 1
   });
   // 范围变更整体生效：加入 t2 后集合含 t1(done)+t2(未完成)。
   await runAction(taskActions, store, 'director-openid', 'task.changeScope', {
-    activityId: 'act1', added: [t2.taskId], reason: '补充摄像范围'
+    activityId: 'act1',
+    added: [t2.taskId],
+    reason: '补充摄像范围'
   });
-  const r1 = await runAction(closeActions, store, 'director-openid', 'close.judgeAutoClose', { activityId: 'act1' });
+  const r1 = await runAction(closeActions, store, 'director-openid', 'close.judgeAutoClose', {
+    activityId: 'act1'
+  });
   expect(r1.closed).toBe(false); // t2 未完成，不关闭
 
   // t2 完成后：重算并关闭。
   await store.update('tasks', t2.taskId, { status: 'done' });
-  const r2 = await runAction(closeActions, store, 'director-openid', 'close.judgeAutoClose', { activityId: 'act1' });
+  const r2 = await runAction(closeActions, store, 'director-openid', 'close.judgeAutoClose', {
+    activityId: 'act1'
+  });
   expect(r2.closed).toBe(true);
   expect((await store.get('activities', 'act1')).closeStatus).toBe('closed');
 });
@@ -70,20 +117,36 @@ test('关闭先成功：拒绝原范围变更且原范围不变（整体原子�
   const store = seed({
     activities: [ACCEPTED_ACTIVITY],
     tasks: [
-      { _id: 't1', activityId: 'act1', name: '摄影', required: true, publishStatus: 'published', status: 'done' }
+      {
+        _id: 't1',
+        activityId: 'act1',
+        name: '摄影',
+        required: true,
+        publishStatus: 'published',
+        status: 'done'
+      }
     ]
   });
 
   const t2 = await runAction(taskActions, store, 'director-openid', 'task.createTask', {
-    activityId: 'act1', name: '摄像', category: 'video', deliverables: ['raw_video'], mode: 'assigned', quota: 1
+    activityId: 'act1',
+    name: '摄像',
+    category: 'video',
+    deliverables: ['raw_video'],
+    mode: 'assigned',
+    quota: 1
   });
 
-  const closeRes = await runAction(closeActions, store, 'director-openid', 'close.judgeAutoClose', { activityId: 'act1' });
+  const closeRes = await runAction(closeActions, store, 'director-openid', 'close.judgeAutoClose', {
+    activityId: 'act1'
+  });
   expect(closeRes.closed).toBe(true);
 
   await expect(
     runAction(taskActions, store, 'director-openid', 'task.changeScope', {
-      activityId: 'act1', added: [t2.taskId], reason: '追加'
+      activityId: 'act1',
+      added: [t2.taskId],
+      reason: '追加'
     })
   ).rejects.toMatchObject({ code: 'ACT_NOT_EDITABLE' });
 
@@ -96,20 +159,32 @@ test('取消先成功：关闭判定不重复关闭，范围变更被拒', async
   const store = seed({
     activities: [ACCEPTED_ACTIVITY],
     tasks: [
-      { _id: 't1', activityId: 'act1', name: '摄影', required: true, publishStatus: 'published', status: 'done' }
+      {
+        _id: 't1',
+        activityId: 'act1',
+        name: '摄影',
+        required: true,
+        publishStatus: 'published',
+        status: 'done'
+      }
     ]
   });
 
   await runAction(activityActions, store, 'admin-openid', 'activity.cancelActivity', {
-    activityId: 'act1', reason: '外部取消'
+    activityId: 'act1',
+    reason: '外部取消'
   });
 
-  const closeRes = await runAction(closeActions, store, 'director-openid', 'close.judgeAutoClose', { activityId: 'act1' });
+  const closeRes = await runAction(closeActions, store, 'director-openid', 'close.judgeAutoClose', {
+    activityId: 'act1'
+  });
   expect(closeRes.closed).toBe(false); // 取消不重复关闭
 
   await expect(
     runAction(taskActions, store, 'director-openid', 'task.changeScope', {
-      activityId: 'act1', removed: ['t1'], reason: '调整'
+      activityId: 'act1',
+      removed: ['t1'],
+      reason: '调整'
     })
   ).rejects.toMatchObject({ code: 'ACT_NOT_EDITABLE' });
 

@@ -29,7 +29,8 @@ function friendly(code) {
 
 /** R10：展示与当前提交版本绑定的贡献快照，供审核人核对具体成果。 */
 function contentText(sub) {
-  const list = sub && sub.content && Array.isArray(sub.content.contributions) ? sub.content.contributions : [];
+  const list =
+    sub && sub.content && Array.isArray(sub.content.contributions) ? sub.content.contributions : [];
   if (!list.length) return '该版本没有可展示的贡献内容';
   return list
     .map((c) => c.contributorId + '：' + JSON.stringify(c.content || {}))

@@ -20,9 +20,27 @@ function seed(over = {}) {
     Object.assign(
       {
         members: [
-          { _id: 'office', name: '行政', department: 'office', roles: [ROLES.ADMIN_DEPARTMENT], status: 'active' },
-          { _id: 'director', name: '负责人', department: 'image', roles: [ROLES.IMAGE_DIRECTOR], status: 'active' },
-          { _id: 'staff', name: '干事', department: 'image', roles: [ROLES.IMAGE_STAFF], status: 'active' }
+          {
+            _id: 'office',
+            name: '行政',
+            department: 'office',
+            roles: [ROLES.ADMIN_DEPARTMENT],
+            status: 'active'
+          },
+          {
+            _id: 'director',
+            name: '负责人',
+            department: 'image',
+            roles: [ROLES.IMAGE_DIRECTOR],
+            status: 'active'
+          },
+          {
+            _id: 'staff',
+            name: '干事',
+            department: 'image',
+            roles: [ROLES.IMAGE_STAFF],
+            status: 'active'
+          }
         ],
         wechatBindings: [
           { _id: 'b-office', memberId: 'office', openid: 'office-openid', status: 'active' },
@@ -187,7 +205,13 @@ test('R08：已完成任务不可再被认领', async () => {
 
 test('R17：负责人/行政可按姓名读取成员列表用于分派，干事仍被拒绝', async () => {
   const store = seed();
-  const asDirector = await runAction(memberActions, store, 'director-openid', 'member.listMembers', {});
+  const asDirector = await runAction(
+    memberActions,
+    store,
+    'director-openid',
+    'member.listMembers',
+    {}
+  );
   expect(asDirector.members.length).toBe(3);
   expect(asDirector.members[0].name).toBeTruthy();
   expect(asDirector.members[0].disabledReason).toBeUndefined();

@@ -14,9 +14,27 @@ const { handleEvent, extractPayload } = require('../../cloudfunctions/_shared/se
 function seed(extra = {}) {
   const base = {
     members: [
-      { _id: 'admin', name: '行政', department: 'office', roles: [ROLES.ADMIN_DEPARTMENT], status: 'active' },
-      { _id: 'director', name: '负责人', department: 'image', roles: [ROLES.IMAGE_DIRECTOR], status: 'active' },
-      { _id: 'staff', name: '干事', department: 'image', roles: [ROLES.IMAGE_STAFF], status: 'active' }
+      {
+        _id: 'admin',
+        name: '行政',
+        department: 'office',
+        roles: [ROLES.ADMIN_DEPARTMENT],
+        status: 'active'
+      },
+      {
+        _id: 'director',
+        name: '负责人',
+        department: 'image',
+        roles: [ROLES.IMAGE_DIRECTOR],
+        status: 'active'
+      },
+      {
+        _id: 'staff',
+        name: '干事',
+        department: 'image',
+        roles: [ROLES.IMAGE_STAFF],
+        status: 'active'
+      }
     ],
     wechatBindings: [
       { _id: 'b-admin', memberId: 'admin', openid: 'admin-openid', status: 'active' },

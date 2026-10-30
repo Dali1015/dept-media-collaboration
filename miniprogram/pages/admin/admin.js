@@ -217,11 +217,13 @@ Page({
     wx.showActionSheet({
       itemList: DEPT_OPTIONS.map((d) => d.label).concat(['部门不变']),
       success: (r1) => {
-        const department = r1.tapIndex < DEPT_OPTIONS.length ? DEPT_OPTIONS[r1.tapIndex].value : undefined;
+        const department =
+          r1.tapIndex < DEPT_OPTIONS.length ? DEPT_OPTIONS[r1.tapIndex].value : undefined;
         wx.showActionSheet({
           itemList: ROLE_PRESETS.map((p) => p.label).concat(['角色不变']),
           success: async (r2) => {
-            const roles = r2.tapIndex < ROLE_PRESETS.length ? ROLE_PRESETS[r2.tapIndex].roles : undefined;
+            const roles =
+              r2.tapIndex < ROLE_PRESETS.length ? ROLE_PRESETS[r2.tapIndex].roles : undefined;
             if (!department && !roles) {
               wx.showToast({ title: '未做修改', icon: 'none' });
               return;

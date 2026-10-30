@@ -5,7 +5,13 @@
  * 纯逻辑（无 wx-server-sdk 直接依赖），由契约测试注入 fake store 直接调用。
  */
 
-const { ROLES, ACTIVITY_TYPE, ACTIVITY_CLOSE, TASK_PUBLISH, TASK_EXEC } = require('./shared/constants');
+const {
+  ROLES,
+  ACTIVITY_TYPE,
+  ACTIVITY_CLOSE,
+  TASK_PUBLISH,
+  TASK_EXEC
+} = require('./shared/constants');
 
 function pad(n) {
   return n < 10 ? '0' + n : String(n);
@@ -77,9 +83,15 @@ const actions = {
     const monthActivities = activities.filter(
       (a) => a.type !== ACTIVITY_TYPE.SUPPLEMENT && monthOf(a.createdAt) === month
     );
-    const activityClosed = monthActivities.filter((a) => a.closeStatus === ACTIVITY_CLOSE.CLOSED).length;
-    const activityCancelled = monthActivities.filter((a) => a.closeStatus === ACTIVITY_CLOSE.CANCELLED).length;
-    const activityOpen = monthActivities.filter((a) => a.closeStatus === ACTIVITY_CLOSE.OPEN).length;
+    const activityClosed = monthActivities.filter(
+      (a) => a.closeStatus === ACTIVITY_CLOSE.CLOSED
+    ).length;
+    const activityCancelled = monthActivities.filter(
+      (a) => a.closeStatus === ACTIVITY_CLOSE.CANCELLED
+    ).length;
+    const activityOpen = monthActivities.filter(
+      (a) => a.closeStatus === ACTIVITY_CLOSE.OPEN
+    ).length;
 
     // 任务：按首次发布月，仅已发布（含移出历史）且为执行任务（非纯汇总容器 required!==false）。
     const execTasks = execTasksOfMonth(tasks, month);
@@ -92,12 +104,15 @@ const actions = {
       const a = actById[t.activityId];
       return !!a && a.closeStatus === ACTIVITY_CLOSE.CANCELLED && t.status !== TASK_EXEC.DONE;
     }).length;
-    const removedTaskCount = execTasks.filter((t) => t.publishStatus === TASK_PUBLISH.REMOVED).length;
+    const removedTaskCount = execTasks.filter(
+      (t) => t.publishStatus === TASK_PUBLISH.REMOVED
+    ).length;
 
     // 完成率：分母排除「取消」与「移出范围」；分母为零不显示比例（EC-015）。
     const denominatorTasks = execTasks.filter((t) => {
       const a = actById[t.activityId];
-      const isCancelled = !!a && a.closeStatus === ACTIVITY_CLOSE.CANCELLED && t.status !== TASK_EXEC.DONE;
+      const isCancelled =
+        !!a && a.closeStatus === ACTIVITY_CLOSE.CANCELLED && t.status !== TASK_EXEC.DONE;
       return !isCancelled && t.publishStatus !== TASK_PUBLISH.REMOVED;
     });
     const denominator = denominatorTasks.length;
@@ -133,7 +148,10 @@ const actions = {
         removed: removedTaskCount
       },
       completionRate: { denominator, completed, rate },
-      participation: { pairs: Object.keys(pairKeys).length, members: Object.keys(memberKeys).length }
+      participation: {
+        pairs: Object.keys(pairKeys).length,
+        members: Object.keys(memberKeys).length
+      }
     };
   }
 };

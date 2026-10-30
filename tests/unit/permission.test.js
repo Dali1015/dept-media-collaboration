@@ -33,7 +33,9 @@ describe('权限矩阵（NFR-007、CL-010/013）', () => {
 
   test('影像部负责人可读原始素材位置', () => {
     const doc = { name: 'A', content: { location: 'file://secret' } };
-    expect(cropDoc([ROLES.IMAGE_DIRECTOR], OBJECTS.SUBMISSION, doc).content.location).toBe('file://secret');
+    expect(cropDoc([ROLES.IMAGE_DIRECTOR], OBJECTS.SUBMISSION, doc).content.location).toBe(
+      'file://secret'
+    );
   });
 
   test('干事仅看成员姓名与部门，无法看邀请/配置/他人档案', () => {
@@ -57,7 +59,9 @@ describe('权限矩阵（NFR-007、CL-010/013）', () => {
 
   test('兼任角色合并显式权限：负责人+干事仍可读素材（负责人权限）', () => {
     const roles = [ROLES.IMAGE_DIRECTOR, ROLES.IMAGE_STAFF];
-    expect(cropDoc(roles, OBJECTS.SUBMISSION, { content: { location: 'x' } }).content.location).toBe('x');
+    expect(
+      cropDoc(roles, OBJECTS.SUBMISSION, { content: { location: 'x' } }).content.location
+    ).toBe('x');
   });
 
   test('action 权限：行政不能分派/专业审核，能录入/取消', () => {

@@ -18,8 +18,20 @@ function seed() {
     { _id: 'M1', name: '甲', department: 'image', roles: [ROLES.IMAGE_STAFF], status: 'active' },
     { _id: 'M2', name: '乙', department: 'image', roles: [ROLES.IMAGE_STAFF], status: 'active' },
     { _id: 'M3', name: '丙', department: 'image', roles: [ROLES.IMAGE_STAFF], status: 'active' },
-    { _id: 'admin', name: '行政', department: 'office', roles: [ROLES.ADMIN_DEPARTMENT], status: 'active' },
-    { _id: 'director', name: '负责人', department: 'image', roles: [ROLES.IMAGE_DIRECTOR], status: 'active' },
+    {
+      _id: 'admin',
+      name: '行政',
+      department: 'office',
+      roles: [ROLES.ADMIN_DEPARTMENT],
+      status: 'active'
+    },
+    {
+      _id: 'director',
+      name: '负责人',
+      department: 'image',
+      roles: [ROLES.IMAGE_DIRECTOR],
+      status: 'active'
+    },
     { _id: 'sa', name: '纯管理员', department: 'office', roles: [ROLES.ADMIN], status: 'active' }
   ];
   const wechatBindings = [
@@ -31,23 +43,129 @@ function seed() {
     { _id: 'b-sa', memberId: 'sa', openid: 'sa-openid', status: 'active' }
   ];
   const activities = [
-    { _id: 'A1', type: 'original', name: '活动一', reviewStatus: 'accepted', closeStatus: 'closed', createdAt: m(2026, 10, 5) },
-    { _id: 'A2', type: 'original', name: '活动二', reviewStatus: 'accepted', closeStatus: 'cancelled', createdAt: m(2026, 10, 6) },
-    { _id: 'A3', type: 'original', name: '活动三', reviewStatus: 'accepted', closeStatus: 'open', createdAt: m(2026, 10, 7) },
-    { _id: 'S1act', type: 'supplement', originActivityId: 'A1', name: '补充一', reviewStatus: 'accepted', closeStatus: 'open', createdAt: m(2026, 10, 8) },
-    { _id: 'A-old', type: 'original', name: '上月活动', reviewStatus: 'accepted', closeStatus: 'open', createdAt: m(2026, 9, 15) }
+    {
+      _id: 'A1',
+      type: 'original',
+      name: '活动一',
+      reviewStatus: 'accepted',
+      closeStatus: 'closed',
+      createdAt: m(2026, 10, 5)
+    },
+    {
+      _id: 'A2',
+      type: 'original',
+      name: '活动二',
+      reviewStatus: 'accepted',
+      closeStatus: 'cancelled',
+      createdAt: m(2026, 10, 6)
+    },
+    {
+      _id: 'A3',
+      type: 'original',
+      name: '活动三',
+      reviewStatus: 'accepted',
+      closeStatus: 'open',
+      createdAt: m(2026, 10, 7)
+    },
+    {
+      _id: 'S1act',
+      type: 'supplement',
+      originActivityId: 'A1',
+      name: '补充一',
+      reviewStatus: 'accepted',
+      closeStatus: 'open',
+      createdAt: m(2026, 10, 8)
+    },
+    {
+      _id: 'A-old',
+      type: 'original',
+      name: '上月活动',
+      reviewStatus: 'accepted',
+      closeStatus: 'open',
+      createdAt: m(2026, 9, 15)
+    }
   ];
   const tasks = [
-    { _id: 'T1', activityId: 'A1', required: true, publishStatus: 'published', firstPublishedAt: m(2026, 10, 10), status: 'done' },
-    { _id: 'T2', activityId: 'A1', required: true, publishStatus: 'published', firstPublishedAt: m(2026, 10, 11), status: 'done' },
-    { _id: 'T3', activityId: 'A2', required: true, publishStatus: 'published', firstPublishedAt: m(2026, 10, 12), status: 'done' },
-    { _id: 'T4', activityId: 'A2', required: true, publishStatus: 'published', firstPublishedAt: m(2026, 10, 13), status: 'executing' },
-    { _id: 'T5', activityId: 'A3', required: true, publishStatus: 'published', firstPublishedAt: m(2026, 10, 14), status: 'pending_exec' },
-    { _id: 'S1', activityId: 'S1act', required: true, publishStatus: 'published', firstPublishedAt: m(2026, 10, 15), status: 'pending_exec' },
-    { _id: 'T6', activityId: 'A3', required: true, publishStatus: 'removed_from_scope', firstPublishedAt: m(2026, 10, 16), status: 'executing' },
-    { _id: 'draft1', activityId: 'A3', required: true, publishStatus: 'draft', firstPublishedAt: null, status: 'pending_arrange' },
-    { _id: 'container1', activityId: 'A3', required: false, publishStatus: 'published', firstPublishedAt: m(2026, 10, 17), status: 'executing' },
-    { _id: 'T-old', activityId: 'A3', required: true, publishStatus: 'published', firstPublishedAt: m(2026, 9, 20), status: 'done' }
+    {
+      _id: 'T1',
+      activityId: 'A1',
+      required: true,
+      publishStatus: 'published',
+      firstPublishedAt: m(2026, 10, 10),
+      status: 'done'
+    },
+    {
+      _id: 'T2',
+      activityId: 'A1',
+      required: true,
+      publishStatus: 'published',
+      firstPublishedAt: m(2026, 10, 11),
+      status: 'done'
+    },
+    {
+      _id: 'T3',
+      activityId: 'A2',
+      required: true,
+      publishStatus: 'published',
+      firstPublishedAt: m(2026, 10, 12),
+      status: 'done'
+    },
+    {
+      _id: 'T4',
+      activityId: 'A2',
+      required: true,
+      publishStatus: 'published',
+      firstPublishedAt: m(2026, 10, 13),
+      status: 'executing'
+    },
+    {
+      _id: 'T5',
+      activityId: 'A3',
+      required: true,
+      publishStatus: 'published',
+      firstPublishedAt: m(2026, 10, 14),
+      status: 'pending_exec'
+    },
+    {
+      _id: 'S1',
+      activityId: 'S1act',
+      required: true,
+      publishStatus: 'published',
+      firstPublishedAt: m(2026, 10, 15),
+      status: 'pending_exec'
+    },
+    {
+      _id: 'T6',
+      activityId: 'A3',
+      required: true,
+      publishStatus: 'removed_from_scope',
+      firstPublishedAt: m(2026, 10, 16),
+      status: 'executing'
+    },
+    {
+      _id: 'draft1',
+      activityId: 'A3',
+      required: true,
+      publishStatus: 'draft',
+      firstPublishedAt: null,
+      status: 'pending_arrange'
+    },
+    {
+      _id: 'container1',
+      activityId: 'A3',
+      required: false,
+      publishStatus: 'published',
+      firstPublishedAt: m(2026, 10, 17),
+      status: 'executing'
+    },
+    {
+      _id: 'T-old',
+      activityId: 'A3',
+      required: true,
+      publishStatus: 'published',
+      firstPublishedAt: m(2026, 9, 20),
+      status: 'done'
+    }
   ];
   const taskParticipants = [
     { _id: 'p1', taskId: 'T1', memberId: 'M1', state: 'active' },
@@ -66,7 +184,9 @@ function seed() {
 
 test('SC-011：活动/任务/完成率/参与四类结果逐项一致', async () => {
   const store = seed();
-  const res = await runAction(statActions, store, 'admin-openid', 'stat.query', { month: '2026-10' });
+  const res = await runAction(statActions, store, 'admin-openid', 'stat.query', {
+    month: '2026-10'
+  });
 
   expect(res.activities).toEqual({ total: 3, open: 1, closed: 1, cancelled: 1 });
   expect(res.tasks).toEqual({ total: 7, supplement: 1, cancelled: 1, removed: 1 });
@@ -76,7 +196,9 @@ test('SC-011：活动/任务/完成率/参与四类结果逐项一致', async ()
 
 test('影像负责人获准范围同样可见完整汇总（CL-009）', async () => {
   const store = seed();
-  const res = await runAction(statActions, store, 'director-openid', 'stat.query', { month: '2026-10' });
+  const res = await runAction(statActions, store, 'director-openid', 'stat.query', {
+    month: '2026-10'
+  });
   expect(res.activities.total).toBe(3);
   expect(res.tasks.total).toBe(7);
   expect(res.completionRate.rate).toBe(60);
@@ -104,18 +226,41 @@ test('纯管理员无默认业务统计权（AUTH_DENIED）', async () => {
 test('零分母显示无可统计任务，不报 100%（EC-015）', async () => {
   const store = new FakeStore({
     members: [
-      { _id: 'admin', name: '行政', department: 'office', roles: [ROLES.ADMIN_DEPARTMENT], status: 'active' }
+      {
+        _id: 'admin',
+        name: '行政',
+        department: 'office',
+        roles: [ROLES.ADMIN_DEPARTMENT],
+        status: 'active'
+      }
     ],
-    wechatBindings: [{ _id: 'b-admin', memberId: 'admin', openid: 'admin-openid', status: 'active' }],
+    wechatBindings: [
+      { _id: 'b-admin', memberId: 'admin', openid: 'admin-openid', status: 'active' }
+    ],
     activities: [
-      { _id: 'A2', type: 'original', reviewStatus: 'accepted', closeStatus: 'cancelled', createdAt: m(2026, 10, 1) }
+      {
+        _id: 'A2',
+        type: 'original',
+        reviewStatus: 'accepted',
+        closeStatus: 'cancelled',
+        createdAt: m(2026, 10, 1)
+      }
     ],
     tasks: [
-      { _id: 'T4', activityId: 'A2', required: true, publishStatus: 'published', firstPublishedAt: m(2026, 10, 2), status: 'executing' }
+      {
+        _id: 'T4',
+        activityId: 'A2',
+        required: true,
+        publishStatus: 'published',
+        firstPublishedAt: m(2026, 10, 2),
+        status: 'executing'
+      }
     ],
     taskParticipants: [{ _id: 'p1', taskId: 'T4', memberId: 'M3', state: 'ended_by_cancel' }]
   });
-  const res = await runAction(statActions, store, 'admin-openid', 'stat.query', { month: '2026-10' });
+  const res = await runAction(statActions, store, 'admin-openid', 'stat.query', {
+    month: '2026-10'
+  });
 
   expect(res.tasks).toEqual({ total: 1, supplement: 0, cancelled: 1, removed: 0 });
   expect(res.completionRate).toEqual({ denominator: 0, completed: 0, rate: null });

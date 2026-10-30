@@ -39,4 +39,11 @@ function bindCodeId(openid) {
   return shortId('bindcode:' + openid);
 }
 
-module.exports = { participantId, bindingId, invitationId, exitRequestId, submissionId, bindCodeId };
+module.exports = {
+  participantId,
+  bindingId,
+  invitationId,
+  exitRequestId,
+  submissionId,
+  bindCodeId
+};

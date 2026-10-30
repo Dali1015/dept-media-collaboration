@@ -40,7 +40,12 @@ const COLLECTIONS = [
 const MEMBER_STATUS = { ACTIVE: 'active', DISABLED: 'disabled' };
 
 // 凭证状态
-const INVITATION_STATUS = { UNUSED: 'unused', USED: 'used', REVOKED: 'revoked', EXPIRED: 'expired' };
+const INVITATION_STATUS = {
+  UNUSED: 'unused',
+  USED: 'used',
+  REVOKED: 'revoked',
+  EXPIRED: 'expired'
+};
 
 // 微信绑定状态
 const BINDING_STATUS = { ACTIVE: 'active', REVOKED: 'revoked' };

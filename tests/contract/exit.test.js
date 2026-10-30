@@ -11,16 +11,36 @@ const { ROLES } = require('../../cloudfunctions/_shared/constants');
 
 function seedExit(extra = {}) {
   const members = [
-    { _id: 'staff1', name: '干事1', department: 'image', roles: [ROLES.IMAGE_STAFF], status: 'active' },
-    { _id: 'staff2', name: '干事2', department: 'image', roles: [ROLES.IMAGE_STAFF], status: 'active' },
-    { _id: 'director', name: '负责人', department: 'image', roles: [ROLES.IMAGE_DIRECTOR], status: 'active' }
+    {
+      _id: 'staff1',
+      name: '干事1',
+      department: 'image',
+      roles: [ROLES.IMAGE_STAFF],
+      status: 'active'
+    },
+    {
+      _id: 'staff2',
+      name: '干事2',
+      department: 'image',
+      roles: [ROLES.IMAGE_STAFF],
+      status: 'active'
+    },
+    {
+      _id: 'director',
+      name: '负责人',
+      department: 'image',
+      roles: [ROLES.IMAGE_DIRECTOR],
+      status: 'active'
+    }
   ];
   const wechatBindings = [
     { _id: 'b-staff1', memberId: 'staff1', openid: 'staff1-openid', status: 'active' },
     { _id: 'b-staff2', memberId: 'staff2', openid: 'staff2-openid', status: 'active' },
     { _id: 'b-director', memberId: 'director', openid: 'director-openid', status: 'active' }
   ];
-  const activities = [{ _id: 'act1', reviewStatus: 'accepted', majorChangeStatus: 'none', closeStatus: 'open' }];
+  const activities = [
+    { _id: 'act1', reviewStatus: 'accepted', majorChangeStatus: 'none', closeStatus: 'open' }
+  ];
   const tasks = [
     {
       _id: 't1',
@@ -49,13 +69,28 @@ function seedExit(extra = {}) {
     }
   ];
   return new FakeStore(
-    Object.assign({}, { members, wechatBindings, activities, tasks, taskParticipants, exitRequests: [], notifications: [] }, extra || {})
+    Object.assign(
+      {},
+      {
+        members,
+        wechatBindings,
+        activities,
+        tasks,
+        taskParticipants,
+        exitRequests: [],
+        notifications: []
+      },
+      extra || {}
+    )
   );
 }
 
 test('申请退出后待批占位，成员仍占名额', async () => {
   const store = seedExit();
-  const r = await runAction(claimActions, store, 'staff1-openid', 'claim.requestExit', { taskId: 't1', reason: '时间冲突' });
+  const r = await runAction(claimActions, store, 'staff1-openid', 'claim.requestExit', {
+    taskId: 't1',
+    reason: '时间冲突'
+  });
   expect(r.exitRequestId).toBeTruthy();
   const p = await store.get('taskParticipants', 'p1');
   expect(p.state).toBe('active'); // 待批仍占位
@@ -63,8 +98,15 @@ test('申请退出后待批占位，成员仍占名额', async () => {
 
 test('拒绝退出保留占位（CL-003）', async () => {
   const store = seedExit();
-  const r = await runAction(claimActions, store, 'staff1-openid', 'claim.requestExit', { taskId: 't1', reason: '冲突' });
-  await runAction(claimActions, store, 'director-openid', 'claim.reviewExit', { exitRequestId: r.exitRequestId, decision: 'rejected', reason: '暂时无人接替' });
+  const r = await runAction(claimActions, store, 'staff1-openid', 'claim.requestExit', {
+    taskId: 't1',
+    reason: '冲突'
+  });
+  await runAction(claimActions, store, 'director-openid', 'claim.reviewExit', {
+    exitRequestId: r.exitRequestId,
+    decision: 'rejected',
+    reason: '暂时无人接替'
+  });
   const p = await store.get('taskParticipants', 'p1');
   expect(p.state).toBe('active');
   const req = await store.get('exitRequests', r.exitRequestId);
@@ -73,8 +115,14 @@ test('拒绝退出保留占位（CL-003）', async () => {
 
 test('批准退出仅释放一次名额', async () => {
   const store = seedExit();
-  const r = await runAction(claimActions, store, 'staff1-openid', 'claim.requestExit', { taskId: 't1', reason: '冲突' });
-  await runAction(claimActions, store, 'director-openid', 'claim.reviewExit', { exitRequestId: r.exitRequestId, decision: 'approved' });
+  const r = await runAction(claimActions, store, 'staff1-openid', 'claim.requestExit', {
+    taskId: 't1',
+    reason: '冲突'
+  });
+  await runAction(claimActions, store, 'director-openid', 'claim.reviewExit', {
+    exitRequestId: r.exitRequestId,
+    decision: 'approved'
+  });
 
   const p = await store.get('taskParticipants', 'p1');
   expect(p.state).toBe('exited_approved');
@@ -86,31 +134,52 @@ test('批准退出仅释放一次名额', async () => {
 
 test('已结束申请不可再审批（CLAIM_ENDED）', async () => {
   const store = seedExit();
-  const r = await runAction(claimActions, store, 'staff1-openid', 'claim.requestExit', { taskId: 't1', reason: '冲突' });
-  await runAction(claimActions, store, 'director-openid', 'claim.reviewExit', { exitRequestId: r.exitRequestId, decision: 'approved' });
+  const r = await runAction(claimActions, store, 'staff1-openid', 'claim.requestExit', {
+    taskId: 't1',
+    reason: '冲突'
+  });
+  await runAction(claimActions, store, 'director-openid', 'claim.reviewExit', {
+    exitRequestId: r.exitRequestId,
+    decision: 'approved'
+  });
   await expect(
-    runAction(claimActions, store, 'director-openid', 'claim.reviewExit', { exitRequestId: r.exitRequestId, decision: 'approved' })
+    runAction(claimActions, store, 'director-openid', 'claim.reviewExit', {
+      exitRequestId: r.exitRequestId,
+      decision: 'approved'
+    })
   ).rejects.toMatchObject({ code: 'CLAIM_ENDED' });
 });
 
 test('同一成员同一任务至多一件待批申请（CLAIM_ALREADY_PENDING）', async () => {
   const store = seedExit();
-  await runAction(claimActions, store, 'staff1-openid', 'claim.requestExit', { taskId: 't1', reason: '冲突' });
+  await runAction(claimActions, store, 'staff1-openid', 'claim.requestExit', {
+    taskId: 't1',
+    reason: '冲突'
+  });
   await expect(
-    runAction(claimActions, store, 'staff1-openid', 'claim.requestExit', { taskId: 't1', reason: '再次申请' })
+    runAction(claimActions, store, 'staff1-openid', 'claim.requestExit', {
+      taskId: 't1',
+      reason: '再次申请'
+    })
   ).rejects.toMatchObject({ code: 'CLAIM_ALREADY_PENDING' });
 });
 
 test('非任务成员不可申请退出（TASK_BAD_STATE）', async () => {
   const store = seedExit();
   await expect(
-    runAction(claimActions, store, 'staff2-openid', 'claim.requestExit', { taskId: 't1', reason: '我不在任务里' })
+    runAction(claimActions, store, 'staff2-openid', 'claim.requestExit', {
+      taskId: 't1',
+      reason: '我不在任务里'
+    })
   ).rejects.toMatchObject({ code: 'TASK_BAD_STATE' });
 });
 
 test('人员调整结束的退出申请不再释放名额（CL-003）', async () => {
   const store = seedExit();
-  const r = await runAction(claimActions, store, 'staff1-openid', 'claim.requestExit', { taskId: 't1', reason: '冲突' });
+  const r = await runAction(claimActions, store, 'staff1-openid', 'claim.requestExit', {
+    taskId: 't1',
+    reason: '冲突'
+  });
   // 负责人直接调整移出该成员 → 其待退出申请以人员调整结束
   await runAction(taskActions, store, 'director-openid', 'task.adjustParticipant', {
     taskId: 't1',
@@ -121,6 +190,9 @@ test('人员调整结束的退出申请不再释放名额（CL-003）', async ()
   expect(req.status).toBe('ended_by_adjust');
   // 再审批该申请 → 已结束，不能释放
   await expect(
-    runAction(claimActions, store, 'director-openid', 'claim.reviewExit', { exitRequestId: r.exitRequestId, decision: 'approved' })
+    runAction(claimActions, store, 'director-openid', 'claim.reviewExit', {
+      exitRequestId: r.exitRequestId,
+      decision: 'approved'
+    })
   ).rejects.toMatchObject({ code: 'CLAIM_ENDED' });
 });

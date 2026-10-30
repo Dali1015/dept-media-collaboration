@@ -32,7 +32,8 @@ const actions = {
     const { time, actor, type, object } = args || {};
     const roles = ctx.roles || [];
     const isAdmin = roles.indexOf(ROLES.ADMIN) >= 0;
-    const isBiz = roles.indexOf(ROLES.ADMIN_DEPARTMENT) >= 0 || roles.indexOf(ROLES.IMAGE_DIRECTOR) >= 0;
+    const isBiz =
+      roles.indexOf(ROLES.ADMIN_DEPARTMENT) >= 0 || roles.indexOf(ROLES.IMAGE_DIRECTOR) >= 0;
 
     let items = await store.find('auditLogs', {});
     if (actor) items = items.filter((l) => l.actorId === actor);

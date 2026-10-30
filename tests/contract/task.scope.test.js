@@ -10,12 +10,48 @@ const { ROLES } = require('../../cloudfunctions/_shared/constants');
 
 function seed(extra = {}) {
   const members = [
-    { _id: 'director', name: '负责人', department: 'image', roles: [ROLES.IMAGE_DIRECTOR], status: 'active' },
-    { _id: 'director2', name: '负责人2', department: 'image', roles: [ROLES.IMAGE_DIRECTOR], status: 'active' },
-    { _id: 'admin', name: '行政', department: 'office', roles: [ROLES.ADMIN_DEPARTMENT], status: 'active' },
-    { _id: 'staff', name: '干事', department: 'image', roles: [ROLES.IMAGE_STAFF], status: 'active' },
-    { _id: 'staff2', name: '干事2', department: 'image', roles: [ROLES.IMAGE_STAFF], status: 'active' },
-    { _id: 'staff3', name: '干事3', department: 'image', roles: [ROLES.IMAGE_STAFF], status: 'active' }
+    {
+      _id: 'director',
+      name: '负责人',
+      department: 'image',
+      roles: [ROLES.IMAGE_DIRECTOR],
+      status: 'active'
+    },
+    {
+      _id: 'director2',
+      name: '负责人2',
+      department: 'image',
+      roles: [ROLES.IMAGE_DIRECTOR],
+      status: 'active'
+    },
+    {
+      _id: 'admin',
+      name: '行政',
+      department: 'office',
+      roles: [ROLES.ADMIN_DEPARTMENT],
+      status: 'active'
+    },
+    {
+      _id: 'staff',
+      name: '干事',
+      department: 'image',
+      roles: [ROLES.IMAGE_STAFF],
+      status: 'active'
+    },
+    {
+      _id: 'staff2',
+      name: '干事2',
+      department: 'image',
+      roles: [ROLES.IMAGE_STAFF],
+      status: 'active'
+    },
+    {
+      _id: 'staff3',
+      name: '干事3',
+      department: 'image',
+      roles: [ROLES.IMAGE_STAFF],
+      status: 'active'
+    }
   ];
   const wechatBindings = [
     { _id: 'b-director', memberId: 'director', openid: 'director-openid', status: 'active' },
@@ -37,18 +73,47 @@ function seed(extra = {}) {
     }
   ];
   return new FakeStore(
-    Object.assign({}, { members, wechatBindings, activities, tasks: [], taskParticipants: [], exitRequests: [], notifications: [] }, extra || {})
+    Object.assign(
+      {},
+      {
+        members,
+        wechatBindings,
+        activities,
+        tasks: [],
+        taskParticipants: [],
+        exitRequests: [],
+        notifications: []
+      },
+      extra || {}
+    )
   );
 }
 
 function validCreateArgs(activityId = 'act1') {
-  return { activityId, name: '摄影', category: 'photo', deliverables: ['photo'], mode: 'assigned', quota: 2 };
+  return {
+    activityId,
+    name: '摄影',
+    category: 'photo',
+    deliverables: ['photo'],
+    mode: 'assigned',
+    quota: 2
+  };
 }
 
 test('未承接活动不能创建任务（ACT_NOT_ACCEPTED）', async () => {
-  const store = seed({ activities: [{ _id: 'act-draft', reviewStatus: 'draft', majorChangeStatus: 'none', closeStatus: 'open' }] });
+  const store = seed({
+    activities: [
+      { _id: 'act-draft', reviewStatus: 'draft', majorChangeStatus: 'none', closeStatus: 'open' }
+    ]
+  });
   await expect(
-    runAction(taskActions, store, 'director-openid', 'task.createTask', validCreateArgs('act-draft'))
+    runAction(
+      taskActions,
+      store,
+      'director-openid',
+      'task.createTask',
+      validCreateArgs('act-draft')
+    )
   ).rejects.toMatchObject({ code: 'ACT_NOT_ACCEPTED' });
 });
 
@@ -64,7 +129,13 @@ test('行政与干事不能创建任务（AUTH_DENIED）', async () => {
 
 test('首次完整发布一次性发布整个集合并记录 firstPublishedAt', async () => {
   const store = seed();
-  const t1 = await runAction(taskActions, store, 'director-openid', 'task.createTask', validCreateArgs());
+  const t1 = await runAction(
+    taskActions,
+    store,
+    'director-openid',
+    'task.createTask',
+    validCreateArgs()
+  );
   const t2 = await runAction(taskActions, store, 'director-openid', 'task.createTask', {
     activityId: 'act1',
     name: '摄像',
@@ -88,12 +159,36 @@ test('首次完整发布一次性发布整个集合并记录 firstPublishedAt', 
 test('完整性门槛：混入非本活动任务时整体失败，不部分发布', async () => {
   const store = seed({
     activities: [
-      { _id: 'act1', type: 'original', reviewStatus: 'accepted', majorChangeStatus: 'none', closeStatus: 'open' },
-      { _id: 'act2', type: 'original', reviewStatus: 'accepted', majorChangeStatus: 'none', closeStatus: 'open' }
+      {
+        _id: 'act1',
+        type: 'original',
+        reviewStatus: 'accepted',
+        majorChangeStatus: 'none',
+        closeStatus: 'open'
+      },
+      {
+        _id: 'act2',
+        type: 'original',
+        reviewStatus: 'accepted',
+        majorChangeStatus: 'none',
+        closeStatus: 'open'
+      }
     ]
   });
-  const t1 = await runAction(taskActions, store, 'director-openid', 'task.createTask', validCreateArgs('act1'));
-  const t2 = await runAction(taskActions, store, 'director-openid', 'task.createTask', validCreateArgs('act2'));
+  const t1 = await runAction(
+    taskActions,
+    store,
+    'director-openid',
+    'task.createTask',
+    validCreateArgs('act1')
+  );
+  const t2 = await runAction(
+    taskActions,
+    store,
+    'director-openid',
+    'task.createTask',
+    validCreateArgs('act2')
+  );
 
   await expect(
     runAction(taskActions, store, 'director-openid', 'task.publishFirstFullSet', {
@@ -110,9 +205,18 @@ test('完整性门槛：混入非本活动任务时整体失败，不部分发�
 
 test('空集合不可首次发布；首次发布不可重复', async () => {
   const store = seed();
-  const t1 = await runAction(taskActions, store, 'director-openid', 'task.createTask', validCreateArgs());
+  const t1 = await runAction(
+    taskActions,
+    store,
+    'director-openid',
+    'task.createTask',
+    validCreateArgs()
+  );
   await expect(
-    runAction(taskActions, store, 'director-openid', 'task.publishFirstFullSet', { activityId: 'act1', taskIds: [] })
+    runAction(taskActions, store, 'director-openid', 'task.publishFirstFullSet', {
+      activityId: 'act1',
+      taskIds: []
+    })
   ).rejects.toMatchObject({ code: 'GEN_INVALID' });
 
   await runAction(taskActions, store, 'director-openid', 'task.publishFirstFullSet', {
@@ -129,7 +233,13 @@ test('空集合不可首次发布；首次发布不可重复', async () => {
 
 test('范围变更：新增纳入、移出保留历史、集合整体生效', async () => {
   const store = seed();
-  const t1 = await runAction(taskActions, store, 'director-openid', 'task.createTask', validCreateArgs());
+  const t1 = await runAction(
+    taskActions,
+    store,
+    'director-openid',
+    'task.createTask',
+    validCreateArgs()
+  );
   const t2 = await runAction(taskActions, store, 'director-openid', 'task.createTask', {
     activityId: 'act1',
     name: '摄像',
@@ -168,7 +278,13 @@ test('范围变更：新增纳入、移出保留历史、集合整体生效', as
 
 test('范围变更整体生效：任一移出项非法时原范围不变', async () => {
   const store = seed();
-  const t1 = await runAction(taskActions, store, 'director-openid', 'task.createTask', validCreateArgs());
+  const t1 = await runAction(
+    taskActions,
+    store,
+    'director-openid',
+    'task.createTask',
+    validCreateArgs()
+  );
   await runAction(taskActions, store, 'director-openid', 'task.publishFirstFullSet', {
     activityId: 'act1',
     taskIds: [t1.taskId]
@@ -196,17 +312,38 @@ test('范围变更整体生效：任一移出项非法时原范围不变', async
 
 test('已关闭活动不可范围变更（ACT_NOT_EDITABLE）', async () => {
   const store = seed({
-    activities: [{ _id: 'act1', type: 'original', reviewStatus: 'accepted', majorChangeStatus: 'none', closeStatus: 'closed' }]
+    activities: [
+      {
+        _id: 'act1',
+        type: 'original',
+        reviewStatus: 'accepted',
+        majorChangeStatus: 'none',
+        closeStatus: 'closed'
+      }
+    ]
   });
   await expect(
-    runAction(taskActions, store, 'director-openid', 'task.changeScope', { activityId: 'act1', removed: ['x'], reason: '调整' })
+    runAction(taskActions, store, 'director-openid', 'task.changeScope', {
+      activityId: 'act1',
+      removed: ['x'],
+      reason: '调整'
+    })
   ).rejects.toMatchObject({ code: 'ACT_NOT_EDITABLE' });
 });
 
 test('直接分派立即生效并生成通知与交付责任人', async () => {
   const store = seed();
-  const t1 = await runAction(taskActions, store, 'director-openid', 'task.createTask', validCreateArgs());
-  await runAction(taskActions, store, 'director-openid', 'task.publishFirstFullSet', { activityId: 'act1', taskIds: [t1.taskId] });
+  const t1 = await runAction(
+    taskActions,
+    store,
+    'director-openid',
+    'task.createTask',
+    validCreateArgs()
+  );
+  await runAction(taskActions, store, 'director-openid', 'task.publishFirstFullSet', {
+    activityId: 'act1',
+    taskIds: [t1.taskId]
+  });
 
   await runAction(taskActions, store, 'director-openid', 'task.assignParticipant', {
     taskId: t1.taskId,
@@ -234,33 +371,73 @@ test('重复分派与名额已满被拒绝（TASK_BAD_STATE）', async () => {
     mode: 'assigned',
     quota: 1
   });
-  await runAction(taskActions, store, 'director-openid', 'task.publishFirstFullSet', { activityId: 'act1', taskIds: [t1.taskId] });
+  await runAction(taskActions, store, 'director-openid', 'task.publishFirstFullSet', {
+    activityId: 'act1',
+    taskIds: [t1.taskId]
+  });
 
-  await runAction(taskActions, store, 'director-openid', 'task.assignParticipant', { taskId: t1.taskId, memberId: 'staff' });
+  await runAction(taskActions, store, 'director-openid', 'task.assignParticipant', {
+    taskId: t1.taskId,
+    memberId: 'staff'
+  });
   await expect(
-    runAction(taskActions, store, 'director-openid', 'task.assignParticipant', { taskId: t1.taskId, memberId: 'staff' })
+    runAction(taskActions, store, 'director-openid', 'task.assignParticipant', {
+      taskId: t1.taskId,
+      memberId: 'staff'
+    })
   ).rejects.toMatchObject({ code: 'TASK_BAD_STATE' });
   await expect(
-    runAction(taskActions, store, 'director-openid', 'task.assignParticipant', { taskId: t1.taskId, memberId: 'staff2' })
+    runAction(taskActions, store, 'director-openid', 'task.assignParticipant', {
+      taskId: t1.taskId,
+      memberId: 'staff2'
+    })
   ).rejects.toMatchObject({ code: 'TASK_BAD_STATE' });
 });
 
 test('非干事成员不可被直接分派（GEN_INVALID）', async () => {
   const store = seed();
-  const t1 = await runAction(taskActions, store, 'director-openid', 'task.createTask', validCreateArgs());
-  await runAction(taskActions, store, 'director-openid', 'task.publishFirstFullSet', { activityId: 'act1', taskIds: [t1.taskId] });
+  const t1 = await runAction(
+    taskActions,
+    store,
+    'director-openid',
+    'task.createTask',
+    validCreateArgs()
+  );
+  await runAction(taskActions, store, 'director-openid', 'task.publishFirstFullSet', {
+    activityId: 'act1',
+    taskIds: [t1.taskId]
+  });
 
   await expect(
-    runAction(taskActions, store, 'director-openid', 'task.assignParticipant', { taskId: t1.taskId, memberId: 'admin' })
+    runAction(taskActions, store, 'director-openid', 'task.assignParticipant', {
+      taskId: t1.taskId,
+      memberId: 'admin'
+    })
   ).rejects.toMatchObject({ code: 'GEN_INVALID' });
 });
 
 test('人员调整：移出交付责任人须重指派，否则待补员', async () => {
   const store = seed();
-  const t1 = await runAction(taskActions, store, 'director-openid', 'task.createTask', validCreateArgs());
-  await runAction(taskActions, store, 'director-openid', 'task.publishFirstFullSet', { activityId: 'act1', taskIds: [t1.taskId] });
-  await runAction(taskActions, store, 'director-openid', 'task.assignParticipant', { taskId: t1.taskId, memberId: 'staff', asDeliverOwner: true });
-  await runAction(taskActions, store, 'director-openid', 'task.assignParticipant', { taskId: t1.taskId, memberId: 'staff2' });
+  const t1 = await runAction(
+    taskActions,
+    store,
+    'director-openid',
+    'task.createTask',
+    validCreateArgs()
+  );
+  await runAction(taskActions, store, 'director-openid', 'task.publishFirstFullSet', {
+    activityId: 'act1',
+    taskIds: [t1.taskId]
+  });
+  await runAction(taskActions, store, 'director-openid', 'task.assignParticipant', {
+    taskId: t1.taskId,
+    memberId: 'staff',
+    asDeliverOwner: true
+  });
+  await runAction(taskActions, store, 'director-openid', 'task.assignParticipant', {
+    taskId: t1.taskId,
+    memberId: 'staff2'
+  });
 
   // 移出交付责任人 staff，指派 staff2 接续
   await runAction(taskActions, store, 'director-openid', 'task.adjustParticipant', {
@@ -277,9 +454,22 @@ test('人员调整：移出交付责任人须重指派，否则待补员', async
 
 test('人员调整：移出交付责任人未重指派则待补员', async () => {
   const store = seed();
-  const t1 = await runAction(taskActions, store, 'director-openid', 'task.createTask', validCreateArgs());
-  await runAction(taskActions, store, 'director-openid', 'task.publishFirstFullSet', { activityId: 'act1', taskIds: [t1.taskId] });
-  await runAction(taskActions, store, 'director-openid', 'task.assignParticipant', { taskId: t1.taskId, memberId: 'staff', asDeliverOwner: true });
+  const t1 = await runAction(
+    taskActions,
+    store,
+    'director-openid',
+    'task.createTask',
+    validCreateArgs()
+  );
+  await runAction(taskActions, store, 'director-openid', 'task.publishFirstFullSet', {
+    activityId: 'act1',
+    taskIds: [t1.taskId]
+  });
+  await runAction(taskActions, store, 'director-openid', 'task.assignParticipant', {
+    taskId: t1.taskId,
+    memberId: 'staff',
+    asDeliverOwner: true
+  });
 
   await runAction(taskActions, store, 'director-openid', 'task.adjustParticipant', {
     taskId: t1.taskId,
@@ -300,7 +490,10 @@ test('任务列表按角色裁剪字段', async () => {
     mode: 'open_claim',
     quota: 2
   });
-  await runAction(taskActions, store, 'director-openid', 'task.publishFirstFullSet', { activityId: 'act1', taskIds: [t1.taskId] });
+  await runAction(taskActions, store, 'director-openid', 'task.publishFirstFullSet', {
+    activityId: 'act1',
+    taskIds: [t1.taskId]
+  });
 
   const byDirector = await runAction(taskActions, store, 'director-openid', 'task.list', {});
   expect(byDirector.tasks.length).toBe(1);

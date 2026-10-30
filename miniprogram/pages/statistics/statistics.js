@@ -58,7 +58,10 @@ Page({
         rateText
       });
     } catch (e) {
-      wx.showToast({ title: e.code === 'AUTH_DENIED' ? '无权限查看统计' : '加载失败，请重试', icon: 'none' });
+      wx.showToast({
+        title: e.code === 'AUTH_DENIED' ? '无权限查看统计' : '加载失败，请重试',
+        icon: 'none'
+      });
     } finally {
       this.setData({ loading: false });
     }

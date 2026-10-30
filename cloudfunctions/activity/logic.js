@@ -72,7 +72,8 @@ const actions = {
   'activity.createActivity': async (store, ctx, args) => {
     const required = ['name', 'form', 'time', 'place', 'host', 'mediaRequirement'];
     for (const k of required) {
-      if (!args || args[k] === undefined || args[k] === '') fail(CODES.GEN_INVALID, k + ' required');
+      if (!args || args[k] === undefined || args[k] === '')
+        fail(CODES.GEN_INVALID, k + ' required');
     }
     const fields = { externalContact: null };
     CONTENT_FIELDS.forEach((k) => {
@@ -95,7 +96,13 @@ const actions = {
       objectType: 'activity',
       objectId: activity._id,
       result: 'success',
-      after: { name: args.name, form: args.form, time: args.time, place: args.place, host: args.host }
+      after: {
+        name: args.name,
+        form: args.form,
+        time: args.time,
+        place: args.place,
+        host: args.host
+      }
     });
     return { activityId: activity._id };
   },
@@ -144,7 +151,11 @@ const actions = {
     if (!activityId) fail(CODES.GEN_INVALID, 'activityId required');
     const a = await getActivity(store, activityId);
     assertOpen(a);
-    const submittable = [ACTIVITY_REVIEW.DRAFT, ACTIVITY_REVIEW.REJECTED, ACTIVITY_REVIEW.NEED_MORE];
+    const submittable = [
+      ACTIVITY_REVIEW.DRAFT,
+      ACTIVITY_REVIEW.REJECTED,
+      ACTIVITY_REVIEW.NEED_MORE
+    ];
     if (submittable.indexOf(a.reviewStatus) < 0) {
       fail(CODES.ACT_BAD_STATE, 'not submittable');
     }
@@ -169,8 +180,12 @@ const actions = {
     const values = Object.values(ACTIVITY_DECISION);
     if (values.indexOf(decision) < 0) fail(CODES.GEN_INVALID, 'invalid decision');
     const a = await getActivity(store, activityId);
-    if (a.reviewStatus !== ACTIVITY_REVIEW.PENDING_REVIEW) fail(CODES.ACT_BAD_STATE, 'not pending review');
-    if ((decision === ACTIVITY_DECISION.REJECT || decision === ACTIVITY_DECISION.NEED_MORE) && !reason) {
+    if (a.reviewStatus !== ACTIVITY_REVIEW.PENDING_REVIEW)
+      fail(CODES.ACT_BAD_STATE, 'not pending review');
+    if (
+      (decision === ACTIVITY_DECISION.REJECT || decision === ACTIVITY_DECISION.NEED_MORE) &&
+      !reason
+    ) {
       fail(CODES.GEN_INVALID, 'reason required');
     }
     const next = {
@@ -210,7 +225,8 @@ const actions = {
     const a = await getActivity(store, activityId);
     assertOpen(a);
     if (a.reviewStatus !== ACTIVITY_REVIEW.ACCEPTED) fail(CODES.ACT_NOT_ACCEPTED, 'not accepted');
-    if (a.majorChangeStatus === MAJOR_CHANGE.PENDING) fail(CODES.ACT_BAD_STATE, 'major change already pending');
+    if (a.majorChangeStatus === MAJOR_CHANGE.PENDING)
+      fail(CODES.ACT_BAD_STATE, 'major change already pending');
     if (!reason) fail(CODES.GEN_INVALID, 'reason required');
     if (!before || !after || typeof before !== 'object' || typeof after !== 'object') {
       fail(CODES.GEN_INVALID, 'before/after required');
@@ -251,10 +267,12 @@ const actions = {
     return store.runTransaction(async (tx) => {
       const a = await tx.get('activities', activityId);
       if (!a) fail(CODES.GEN_INVALID, 'activity not found');
-      if (a.majorChangeStatus !== MAJOR_CHANGE.PENDING) fail(CODES.ACT_BAD_STATE, 'no pending major change');
+      if (a.majorChangeStatus !== MAJOR_CHANGE.PENDING)
+        fail(CODES.ACT_BAD_STATE, 'no pending major change');
       const req = a.majorChangeRequest;
       if (!req) fail(CODES.ACT_BAD_STATE, 'missing major change request');
-      if (decision === MAJOR_CHANGE_DECISION.REJECTED && !reason) fail(CODES.GEN_INVALID, 'reason required');
+      if (decision === MAJOR_CHANGE_DECISION.REJECTED && !reason)
+        fail(CODES.GEN_INVALID, 'reason required');
 
       const nextStatus =
         decision === MAJOR_CHANGE_DECISION.APPROVED ? MAJOR_CHANGE.APPROVED : MAJOR_CHANGE.REJECTED;
@@ -278,7 +296,10 @@ const actions = {
                 await tx.update('submissions', s._id, { status: 'returned' });
               }
             }
-            await tx.update('tasks', id, { status: TASK_EXEC.RETURNED, currentFinalSubmissionId: null });
+            await tx.update('tasks', id, {
+              status: TASK_EXEC.RETURNED,
+              currentFinalSubmissionId: null
+            });
             affectedTasks += 1;
           }
         }
@@ -383,7 +404,8 @@ const actions = {
         }
         // 兼容历史随机 ID 参与记录：不在聚合字段中的 active 记录同样结束。
         for (const p of participantsPreview) {
-          if (p.taskId !== id || p.state !== PARTICIPANT_STATE.ACTIVE || endedDocIds[p._id]) continue;
+          if (p.taskId !== id || p.state !== PARTICIPANT_STATE.ACTIVE || endedDocIds[p._id])
+            continue;
           const fresh = await tx.get('taskParticipants', p._id);
           if (fresh && fresh.state === PARTICIPANT_STATE.ACTIVE) {
             await tx.update('taskParticipants', p._id, {
@@ -400,7 +422,11 @@ const actions = {
           activeParticipantMemberIds: [],
           pendingExitRequestIds: []
         };
-        if (t.status !== TASK_EXEC.DONE && t.deliverOwnerId && activeIds.indexOf(t.deliverOwnerId) >= 0) {
+        if (
+          t.status !== TASK_EXEC.DONE &&
+          t.deliverOwnerId &&
+          activeIds.indexOf(t.deliverOwnerId) >= 0
+        ) {
           patch.deliverOwnerId = null;
         }
         await tx.update('tasks', id, patch);

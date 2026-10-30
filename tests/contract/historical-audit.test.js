@@ -17,9 +17,27 @@ function seed(over = {}) {
     Object.assign(
       {
         members: [
-          { _id: 'office', name: '行政', department: 'office', roles: [ROLES.ADMIN_DEPARTMENT], status: 'active' },
-          { _id: 'director', name: '负责人', department: 'image', roles: [ROLES.IMAGE_DIRECTOR], status: 'active' },
-          { _id: 'staff', name: '干事', department: 'image', roles: [ROLES.IMAGE_STAFF], status: 'active' }
+          {
+            _id: 'office',
+            name: '行政',
+            department: 'office',
+            roles: [ROLES.ADMIN_DEPARTMENT],
+            status: 'active'
+          },
+          {
+            _id: 'director',
+            name: '负责人',
+            department: 'image',
+            roles: [ROLES.IMAGE_DIRECTOR],
+            status: 'active'
+          },
+          {
+            _id: 'staff',
+            name: '干事',
+            department: 'image',
+            roles: [ROLES.IMAGE_STAFF],
+            status: 'active'
+          }
         ],
         wechatBindings: [
           { _id: 'b-office', memberId: 'office', openid: 'office-openid', status: 'active' },
@@ -67,16 +85,28 @@ test('R12：取消后可由行政登记历史贡献，任务与活动终态不�
       }
     ],
     taskParticipants: [
-      { _id: 'p1', taskId: 't1', memberId: 'staff', state: 'ended_by_cancel', isDeliverOwner: false }
+      {
+        _id: 'p1',
+        taskId: 't1',
+        memberId: 'staff',
+        state: 'ended_by_cancel',
+        isDeliverOwner: false
+      }
     ]
   });
 
-  const res = await runAction(deliveryActions, store, 'office-openid', 'delivery.appendHistoricalContribution', {
-    taskId: 't1',
-    contributorId: 'staff',
-    content: { note: '已拍摄的部分素材' },
-    note: '取消前已完成'
-  });
+  const res = await runAction(
+    deliveryActions,
+    store,
+    'office-openid',
+    'delivery.appendHistoricalContribution',
+    {
+      taskId: 't1',
+      contributorId: 'staff',
+      content: { note: '已拍摄的部分素材' },
+      note: '取消前已完成'
+    }
+  );
   expect(res.submissionId).toBeTruthy();
   const sub = await store.get('submissions', res.submissionId);
   expect(sub.status).toBe('historical');
@@ -168,7 +198,9 @@ test('R13：正常审核触发自动关闭时写独立关闭审计', async () =>
     taskParticipants: [{ _id: 'p1', taskId: 't1', memberId: 'staff', state: 'active' }]
   });
 
-  const sub = await runAction(deliveryActions, store, 'staff-openid', 'delivery.finalSubmit', { taskId: 't1' });
+  const sub = await runAction(deliveryActions, store, 'staff-openid', 'delivery.finalSubmit', {
+    taskId: 't1'
+  });
   await runAction(deliveryActions, store, 'director-openid', 'delivery.reviewDeliverable', {
     submissionId: sub.submissionId,
     result: 'approve'

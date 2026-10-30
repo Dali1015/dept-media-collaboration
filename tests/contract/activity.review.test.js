@@ -11,10 +11,34 @@ const { ROLES } = require('../../cloudfunctions/_shared/constants');
 
 function seed(extra = {}) {
   const members = [
-    { _id: 'admin', name: '行政', department: 'office', roles: [ROLES.ADMIN_DEPARTMENT], status: 'active' },
-    { _id: 'director', name: '负责人', department: 'image', roles: [ROLES.IMAGE_DIRECTOR], status: 'active' },
-    { _id: 'sysadmin', name: '系统管理员', department: 'office', roles: [ROLES.ADMIN], status: 'active' },
-    { _id: 'staff', name: '干事', department: 'image', roles: [ROLES.IMAGE_STAFF], status: 'active' }
+    {
+      _id: 'admin',
+      name: '行政',
+      department: 'office',
+      roles: [ROLES.ADMIN_DEPARTMENT],
+      status: 'active'
+    },
+    {
+      _id: 'director',
+      name: '负责人',
+      department: 'image',
+      roles: [ROLES.IMAGE_DIRECTOR],
+      status: 'active'
+    },
+    {
+      _id: 'sysadmin',
+      name: '系统管理员',
+      department: 'office',
+      roles: [ROLES.ADMIN],
+      status: 'active'
+    },
+    {
+      _id: 'staff',
+      name: '干事',
+      department: 'image',
+      roles: [ROLES.IMAGE_STAFF],
+      status: 'active'
+    }
   ];
   const wechatBindings = [
     { _id: 'b-admin', memberId: 'admin', openid: 'admin-openid', status: 'active' },
@@ -23,7 +47,11 @@ function seed(extra = {}) {
     { _id: 'b-staff', memberId: 'staff', openid: 'staff-openid', status: 'active' }
   ];
   return new FakeStore(
-    Object.assign({}, { members, wechatBindings, activities: [], activityDecisions: [] }, extra || {})
+    Object.assign(
+      {},
+      { members, wechatBindings, activities: [], activityDecisions: [] },
+      extra || {}
+    )
   );
 }
 
@@ -42,13 +70,22 @@ function validArgs(over = {}) {
 }
 
 async function createActivity(store, over) {
-  return runAction(activityActions, store, 'admin-openid', 'activity.createActivity', validArgs(over));
+  return runAction(
+    activityActions,
+    store,
+    'admin-openid',
+    'activity.createActivity',
+    validArgs(over)
+  );
 }
 
 async function createAndAccept(store) {
   const { activityId } = await createActivity(store);
   await runAction(activityActions, store, 'admin-openid', 'activity.submitReview', { activityId });
-  await runAction(activityActions, store, 'director-openid', 'activity.reviewDecision', { activityId, decision: 'accept' });
+  await runAction(activityActions, store, 'director-openid', 'activity.reviewDecision', {
+    activityId,
+    decision: 'accept'
+  });
   return activityId;
 }
 
@@ -60,11 +97,15 @@ test('行政创建活动为 draft（open），且仅行政可创建', async () =
   expect(a.closeStatus).toBe('open');
   expect(a.type).toBe('original');
 
-  await expect(runAction(activityActions, store, 'staff-openid', 'activity.createActivity', validArgs())).rejects.toMatchObject({
+  await expect(
+    runAction(activityActions, store, 'staff-openid', 'activity.createActivity', validArgs())
+  ).rejects.toMatchObject({
     code: 'AUTH_DENIED'
   });
   // 系统管理员单一角色不自动获得业务数据权限（CL-010）
-  await expect(runAction(activityActions, store, 'sysadmin-openid', 'activity.createActivity', validArgs())).rejects.toMatchObject({
+  await expect(
+    runAction(activityActions, store, 'sysadmin-openid', 'activity.createActivity', validArgs())
+  ).rejects.toMatchObject({
     code: 'AUTH_DENIED'
   });
 });
@@ -75,7 +116,10 @@ test('三类审核决定：补充/拒绝须原因，留痕 kind=review', async (
   await runAction(activityActions, store, 'admin-openid', 'activity.submitReview', { activityId });
 
   await expect(
-    runAction(activityActions, store, 'director-openid', 'activity.reviewDecision', { activityId, decision: 'need_more' })
+    runAction(activityActions, store, 'director-openid', 'activity.reviewDecision', {
+      activityId,
+      decision: 'need_more'
+    })
   ).rejects.toMatchObject({ code: 'GEN_INVALID' });
 
   await runAction(activityActions, store, 'director-openid', 'activity.reviewDecision', {
@@ -108,7 +152,10 @@ test('补充信息后重审：need_more 可编辑后重新提交并承接', asyn
     fields: { shootingFocus: '舞台特写' }
   });
   await runAction(activityActions, store, 'admin-openid', 'activity.submitReview', { activityId });
-  await runAction(activityActions, store, 'director-openid', 'activity.reviewDecision', { activityId, decision: 'accept' });
+  await runAction(activityActions, store, 'director-openid', 'activity.reviewDecision', {
+    activityId,
+    decision: 'accept'
+  });
 
   const a = await store.get('activities', activityId);
   expect(a.reviewStatus).toBe('accepted');
@@ -129,7 +176,10 @@ test('不予承接后修改重提，保留旧决定记录', async () => {
     fields: { time: '2026-11-08' }
   });
   await runAction(activityActions, store, 'admin-openid', 'activity.submitReview', { activityId });
-  await runAction(activityActions, store, 'director-openid', 'activity.reviewDecision', { activityId, decision: 'accept' });
+  await runAction(activityActions, store, 'director-openid', 'activity.reviewDecision', {
+    activityId,
+    decision: 'accept'
+  });
 
   const decs = await store.find('activityDecisions', { activityId });
   expect(decs.map((d) => d.decision)).toEqual(['reject', 'accept']);
@@ -188,7 +238,9 @@ test('重大变更复核：通过整体生效，拒绝保留原要求', async ()
   let a = await store.get('activities', activityId);
   expect(a.majorChangeStatus).toBe('approved');
   expect(a.time).toBe('2026-12-01');
-  expect((await store.findOne('activityDecisions', { activityId, kind: 'major_change' })).decision).toBe('approved');
+  expect(
+    (await store.findOne('activityDecisions', { activityId, kind: 'major_change' })).decision
+  ).toBe('approved');
 
   await runAction(activityActions, store, 'admin-openid', 'activity.submitMajorChange', {
     activityId,
@@ -258,7 +310,9 @@ test('活动列表：行政可全量列举，干事无权', async () => {
   expect(res.activities[0]._id).toBe(activityId);
   expect(res.activities[0].name).toBe('校庆拍摄');
 
-  await expect(runAction(activityActions, store, 'staff-openid', 'activity.list', {})).rejects.toMatchObject({
+  await expect(
+    runAction(activityActions, store, 'staff-openid', 'activity.list', {})
+  ).rejects.toMatchObject({
     code: 'AUTH_DENIED'
   });
 });

@@ -14,12 +14,10 @@ const SHARED_DIR = path.join(CLOUD_DIR, '_shared');
 const SKIP = new Set(['_shared', 'node_modules']);
 
 function listFunctions() {
-  return fs
-    .readdirSync(CLOUD_DIR)
-    .filter((name) => {
-      const full = path.join(CLOUD_DIR, name);
-      return fs.statSync(full).isDirectory() && !SKIP.has(name) && !name.startsWith('.');
-    });
+  return fs.readdirSync(CLOUD_DIR).filter((name) => {
+    const full = path.join(CLOUD_DIR, name);
+    return fs.statSync(full).isDirectory() && !SKIP.has(name) && !name.startsWith('.');
+  });
 }
 
 function copySharedInto(targetDir) {

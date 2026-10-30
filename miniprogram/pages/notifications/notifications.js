@@ -18,8 +18,15 @@ function formatTime(d) {
   if (!d) return '';
   const t = new Date(d);
   return (
-    t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate()) +
-    ' ' + pad(t.getHours()) + ':' + pad(t.getMinutes())
+    t.getFullYear() +
+    '-' +
+    pad(t.getMonth() + 1) +
+    '-' +
+    pad(t.getDate()) +
+    ' ' +
+    pad(t.getHours()) +
+    ':' +
+    pad(t.getMinutes())
   );
 }
 

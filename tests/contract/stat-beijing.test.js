@@ -14,7 +14,13 @@ const BOUNDARY = new Date('2026-10-31T16:30:00Z');
 function seed() {
   return new FakeStore({
     members: [
-      { _id: 'admin', name: '行政', department: 'office', roles: [ROLES.ADMIN_DEPARTMENT], status: 'active' },
+      {
+        _id: 'admin',
+        name: '行政',
+        department: 'office',
+        roles: [ROLES.ADMIN_DEPARTMENT],
+        status: 'active'
+      },
       { _id: 'M1', name: '甲', department: 'image', roles: [ROLES.IMAGE_STAFF], status: 'active' }
     ],
     wechatBindings: [
@@ -46,12 +52,16 @@ function seed() {
 
 test('R15：跨 UTC 月末的创建/发布时间归入北京时间次月', async () => {
   const store = seed();
-  const nov = await runAction(statActions, store, 'admin-openid', 'stat.query', { month: '2026-11' });
+  const nov = await runAction(statActions, store, 'admin-openid', 'stat.query', {
+    month: '2026-11'
+  });
   expect(nov.activities.total).toBe(1);
   expect(nov.tasks.total).toBe(1);
   expect(nov.completionRate.denominator).toBe(1);
 
-  const oct = await runAction(statActions, store, 'admin-openid', 'stat.query', { month: '2026-10' });
+  const oct = await runAction(statActions, store, 'admin-openid', 'stat.query', {
+    month: '2026-10'
+  });
   expect(oct.activities.total).toBe(0);
   expect(oct.tasks.total).toBe(0);
 });

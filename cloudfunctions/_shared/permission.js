@@ -33,17 +33,41 @@ const MATERIAL_LOCATION_FIELDS = ['content.location', 'content.rawUrl', 'content
 const MATRIX = {
   [OBJECTS.MEMBER]: {
     [ROLES.ADMIN]: '*',
-    [ROLES.ADMIN_DEPARTMENT]: ['name', 'department', 'roles', 'status', 'disabledAt', 'disabledReason'],
+    [ROLES.ADMIN_DEPARTMENT]: [
+      'name',
+      'department',
+      'roles',
+      'status',
+      'disabledAt',
+      'disabledReason'
+    ],
     [ROLES.IMAGE_DIRECTOR]: ['name', 'department', 'roles', 'status'],
     [ROLES.IMAGE_STAFF]: ['name', 'department']
   },
-  [OBJECTS.INVITATION]: { [ROLES.ADMIN]: '*', [ROLES.ADMIN_DEPARTMENT]: null, [ROLES.IMAGE_DIRECTOR]: null, [ROLES.IMAGE_STAFF]: null },
-  [OBJECTS.WECHAT_BINDING]: { [ROLES.ADMIN]: '*', [ROLES.ADMIN_DEPARTMENT]: null, [ROLES.IMAGE_DIRECTOR]: null, [ROLES.IMAGE_STAFF]: null },
+  [OBJECTS.INVITATION]: {
+    [ROLES.ADMIN]: '*',
+    [ROLES.ADMIN_DEPARTMENT]: null,
+    [ROLES.IMAGE_DIRECTOR]: null,
+    [ROLES.IMAGE_STAFF]: null
+  },
+  [OBJECTS.WECHAT_BINDING]: {
+    [ROLES.ADMIN]: '*',
+    [ROLES.ADMIN_DEPARTMENT]: null,
+    [ROLES.IMAGE_DIRECTOR]: null,
+    [ROLES.IMAGE_STAFF]: null
+  },
   [OBJECTS.ACTIVITY]: {
     [ROLES.ADMIN]: null,
     [ROLES.ADMIN_DEPARTMENT]: '*',
     [ROLES.IMAGE_DIRECTOR]: '*',
-    [ROLES.IMAGE_STAFF]: ['name', 'time', 'place', 'shootingFocus', 'mediaRequirement', 'closeStatus']
+    [ROLES.IMAGE_STAFF]: [
+      'name',
+      'time',
+      'place',
+      'shootingFocus',
+      'mediaRequirement',
+      'closeStatus'
+    ]
   },
   [OBJECTS.ACTIVITY_DECISION]: {
     [ROLES.ADMIN]: null,
@@ -105,7 +129,12 @@ const MATRIX = {
     [ROLES.IMAGE_DIRECTOR]: '*',
     [ROLES.IMAGE_STAFF]: '*'
   },
-  [OBJECTS.CONFIG]: { [ROLES.ADMIN]: '*', [ROLES.ADMIN_DEPARTMENT]: null, [ROLES.IMAGE_DIRECTOR]: null, [ROLES.IMAGE_STAFF]: null }
+  [OBJECTS.CONFIG]: {
+    [ROLES.ADMIN]: '*',
+    [ROLES.ADMIN_DEPARTMENT]: null,
+    [ROLES.IMAGE_DIRECTOR]: null,
+    [ROLES.IMAGE_STAFF]: null
+  }
 };
 
 // 写/业务 action 所需角色（contracts/README.md「前置权限」）。任一命中即通过（兼任合并）。

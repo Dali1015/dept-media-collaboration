@@ -25,7 +25,11 @@ const { writeNotify } = require('./shared/notify');
 const { OBJECTS, cropDoc } = require('./shared/permission');
 
 function isActiveStaff(member) {
-  return !!member && member.status === MEMBER_STATUS.ACTIVE && (member.roles || []).indexOf(ROLES.IMAGE_STAFF) >= 0;
+  return (
+    !!member &&
+    member.status === MEMBER_STATUS.ACTIVE &&
+    (member.roles || []).indexOf(ROLES.IMAGE_STAFF) >= 0
+  );
 }
 
 /** 认领/退出仅在「已承接、未关闭且未取消」的活动下有效（CL-017）。 */
@@ -35,7 +39,8 @@ async function assertClaimableActivity(store, activityId) {
   if (a.closeStatus === ACTIVITY_CLOSE.CLOSED || a.closeStatus === ACTIVITY_CLOSE.CANCELLED) {
     fail(CODES.TASK_BAD_STATE, 'activity closed');
   }
-  if (a.reviewStatus !== ACTIVITY_REVIEW.ACCEPTED) fail(CODES.TASK_BAD_STATE, 'activity not accepted');
+  if (a.reviewStatus !== ACTIVITY_REVIEW.ACCEPTED)
+    fail(CODES.TASK_BAD_STATE, 'activity not accepted');
 }
 
 function without(list, value) {
@@ -71,7 +76,10 @@ const actions = {
     const pid = participantId(taskId, memberId);
 
     // 事务外查询：兼容历史随机 ID 参与记录；事务内按 ID 重读。
-    const activePreview = await store.find('taskParticipants', { taskId, state: PARTICIPANT_STATE.ACTIVE });
+    const activePreview = await store.find('taskParticipants', {
+      taskId,
+      state: PARTICIPANT_STATE.ACTIVE
+    });
 
     let participantIdOut = null;
     await store.runTransaction(async (tx) => {
@@ -79,7 +87,8 @@ const actions = {
       if (!isActiveStaff(member)) fail(CODES.GEN_INVALID, 'member not active staff');
       const t = await tx.get('tasks', taskId);
       if (!t) fail(CODES.GEN_INVALID, 'task not found');
-      if (t.publishStatus !== TASK_PUBLISH.PUBLISHED) fail(CODES.TASK_BAD_STATE, 'task not published');
+      if (t.publishStatus !== TASK_PUBLISH.PUBLISHED)
+        fail(CODES.TASK_BAD_STATE, 'task not published');
       if (t.mode !== TASK_MODE.OPEN_CLAIM) fail(CODES.TASK_NOT_OPEN, 'task not open for claim');
       if (t.status === TASK_EXEC.DONE) fail(CODES.TASK_BAD_STATE, 'task already done');
       await assertClaimableActivity(tx, t.activityId);
@@ -179,13 +188,15 @@ const actions = {
     await store.runTransaction(async (tx) => {
       const t = await tx.get('tasks', taskId);
       if (!t) fail(CODES.GEN_INVALID, 'task not found');
-      if (t.publishStatus !== TASK_PUBLISH.PUBLISHED) fail(CODES.TASK_BAD_STATE, 'task not published');
+      if (t.publishStatus !== TASK_PUBLISH.PUBLISHED)
+        fail(CODES.TASK_BAD_STATE, 'task not published');
       await assertClaimableActivity(tx, t.activityId);
 
       let p = null;
       if (participantPreview) {
         const fresh = await tx.get('taskParticipants', participantPreview._id);
-        if (fresh && fresh.state === PARTICIPANT_STATE.ACTIVE && fresh.memberId === memberId) p = fresh;
+        if (fresh && fresh.state === PARTICIPANT_STATE.ACTIVE && fresh.memberId === memberId)
+          p = fresh;
       }
       if (!p) fail(CODES.TASK_BAD_STATE, 'not active participant');
 
@@ -195,7 +206,9 @@ const actions = {
           fail(CODES.CLAIM_ALREADY_PENDING, 'already pending');
         }
       }
-      const pendingIds = Array.isArray(t.pendingExitRequestIds) ? t.pendingExitRequestIds.slice() : [];
+      const pendingIds = Array.isArray(t.pendingExitRequestIds)
+        ? t.pendingExitRequestIds.slice()
+        : [];
       for (const rid of pendingIds) {
         const fresh = await tx.get('exitRequests', rid);
         if (fresh && fresh.status === EXIT_STATUS.PENDING && fresh.memberId === memberId) {
@@ -247,7 +260,8 @@ const actions = {
     const reqPreview = await store.get('exitRequests', reqId);
     if (!reqPreview) fail(CODES.GEN_INVALID, 'exit request not found');
     const participantPreview =
-      (reqPreview.participantId && (await store.get('taskParticipants', reqPreview.participantId))) ||
+      (reqPreview.participantId &&
+        (await store.get('taskParticipants', reqPreview.participantId))) ||
       (await store.findOne('taskParticipants', {
         taskId: reqPreview.taskId,
         memberId: reqPreview.memberId,
@@ -269,7 +283,11 @@ const actions = {
         // 释放名额：仅当前 active 占位者转为 approved_exited；同名额只释放一次。
         if (participantPreview) {
           const fresh = await tx.get('taskParticipants', participantPreview._id);
-          if (fresh && fresh.state === PARTICIPANT_STATE.ACTIVE && fresh.memberId === req.memberId) {
+          if (
+            fresh &&
+            fresh.state === PARTICIPANT_STATE.ACTIVE &&
+            fresh.memberId === req.memberId
+          ) {
             await tx.update('taskParticipants', participantPreview._id, {
               state: PARTICIPANT_STATE.EXITED_APPROVED,
               isDeliverOwner: false,

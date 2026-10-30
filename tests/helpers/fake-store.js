@@ -72,7 +72,11 @@ function createStoreOver(data, seq, opts) {
       const m = coll(name);
       const id = doc._id || 'id' + seq.n++;
       const t = now();
-      const d = Object.assign({}, deepClone(doc), { _id: id, createdAt: doc.createdAt || t, updatedAt: t });
+      const d = Object.assign({}, deepClone(doc), {
+        _id: id,
+        createdAt: doc.createdAt || t,
+        updatedAt: t
+      });
       m.set(id, d);
       return deepClone(d);
     },
@@ -117,7 +121,10 @@ class FakeStore {
       for (const d of docs) {
         const id = d._id || 'id' + this.seq.n++;
         const t = d.createdAt || new Date();
-        this.data[name].set(id, Object.assign({}, deepClone(d), { _id: id, createdAt: t, updatedAt: d.updatedAt || t }));
+        this.data[name].set(
+          id,
+          Object.assign({}, deepClone(d), { _id: id, createdAt: t, updatedAt: d.updatedAt || t })
+        );
       }
     }
     this._tail = Promise.resolve();

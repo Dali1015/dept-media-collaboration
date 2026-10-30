@@ -12,20 +12,24 @@ const { ROLES } = require('../../cloudfunctions/_shared/constants');
 
 test('无有效凭证（token 不存在）不可绑定（INV_UNVERIFIED）', async () => {
   const store = new FakeStore({
-    members: [{ _id: 'm1', name: '张三', department: 'image', roles: [ROLES.IMAGE_STAFF], status: 'active' }],
+    members: [
+      { _id: 'm1', name: '张三', department: 'image', roles: [ROLES.IMAGE_STAFF], status: 'active' }
+    ],
     invitations: [],
     wechatBindings: []
   });
 
-  await expect(runAction(authActions, store, 'openid-1', 'auth.bindInvitation', { token: newToken() })).rejects.toMatchObject(
-    { code: 'INV_UNVERIFIED' }
-  );
+  await expect(
+    runAction(authActions, store, 'openid-1', 'auth.bindInvitation', { token: newToken() })
+  ).rejects.toMatchObject({ code: 'INV_UNVERIFIED' });
 });
 
 test('凭证未核验不可绑定（INV_UNVERIFIED）', async () => {
   const token = newToken();
   const store = new FakeStore({
-    members: [{ _id: 'm1', name: '张三', department: 'image', roles: [ROLES.IMAGE_STAFF], status: 'active' }],
+    members: [
+      { _id: 'm1', name: '张三', department: 'image', roles: [ROLES.IMAGE_STAFF], status: 'active' }
+    ],
     invitations: [
       {
         _id: 'inv1',
@@ -40,14 +44,24 @@ test('凭证未核验不可绑定（INV_UNVERIFIED）', async () => {
     wechatBindings: []
   });
 
-  await expect(runAction(authActions, store, 'openid-1', 'auth.bindInvitation', { token })).rejects.toMatchObject({
+  await expect(
+    runAction(authActions, store, 'openid-1', 'auth.bindInvitation', { token })
+  ).rejects.toMatchObject({
     code: 'INV_UNVERIFIED'
   });
 });
 
 test('非管理员不可创建成员（不可自行注册）', async () => {
   const store = new FakeStore({
-    members: [{ _id: 'staff', name: '干事', department: 'image', roles: [ROLES.IMAGE_STAFF], status: 'active' }],
+    members: [
+      {
+        _id: 'staff',
+        name: '干事',
+        department: 'image',
+        roles: [ROLES.IMAGE_STAFF],
+        status: 'active'
+      }
+    ],
     wechatBindings: [{ _id: 'b1', memberId: 'staff', openid: 'staff-openid', status: 'active' }]
   });
 
@@ -62,7 +76,9 @@ test('非管理员不可创建成员（不可自行注册）', async () => {
 
 test('管理员不可修改自己的角色（不可自提权）', async () => {
   const store = new FakeStore({
-    members: [{ _id: 'admin', name: '管理员', department: 'office', roles: [ROLES.ADMIN], status: 'active' }],
+    members: [
+      { _id: 'admin', name: '管理员', department: 'office', roles: [ROLES.ADMIN], status: 'active' }
+    ],
     wechatBindings: [{ _id: 'b1', memberId: 'admin', openid: 'admin-openid', status: 'active' }],
     invitations: [],
     configs: []

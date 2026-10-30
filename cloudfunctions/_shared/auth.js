@@ -14,7 +14,8 @@ async function resolveContext(store, openid) {
   const binding = bindings[0];
   const member = await store.get('members', binding.memberId);
   if (!member) throw new BizError(CODES.AUTH_NOT_BOUND, 'member missing');
-  if (member.status !== MEMBER_STATUS.ACTIVE) throw new BizError(CODES.AUTH_DISABLED, 'member disabled');
+  if (member.status !== MEMBER_STATUS.ACTIVE)
+    throw new BizError(CODES.AUTH_DISABLED, 'member disabled');
   return {
     openid,
     memberId: member._id,

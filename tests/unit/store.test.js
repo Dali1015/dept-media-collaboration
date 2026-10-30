@@ -79,9 +79,9 @@ test('事务 store 禁止 where 查询（find/findOne）', async () => {
 test('事务 store 禁止条件更新（updateWhere）', async () => {
   const driver = makeDriver();
   const tx = makeStore(driver, { transactional: true });
-  await expect(tx.updateWhere('invitations', { status: 'unused' }, { status: 'used' })).rejects.toThrow(
-    /doc operations only/
-  );
+  await expect(
+    tx.updateWhere('invitations', { status: 'unused' }, { status: 'used' })
+  ).rejects.toThrow(/doc operations only/);
 });
 
 test('runTransaction 注入的 store 自动带事务约束', async () => {

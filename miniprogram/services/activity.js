@@ -32,7 +32,12 @@ function reviewDecision(activityId, decision, reason) {
 
 /** 行政提交重大变更复核：before/after 为变更前后字段片段。 */
 function submitMajorChange(activityId, before, after, reason) {
-  return callFunction('activity', 'activity.submitMajorChange', { activityId, before, after, reason });
+  return callFunction('activity', 'activity.submitMajorChange', {
+    activityId,
+    before,
+    after,
+    reason
+  });
 }
 
 /** 负责人复核重大变更：decision = approved/rejected。 */
