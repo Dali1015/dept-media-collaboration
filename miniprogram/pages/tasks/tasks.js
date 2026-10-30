@@ -1,6 +1,7 @@
 const taskSvc = require('../../services/task');
 const activitySvc = require('../../services/activity');
 const claimSvc = require('../../services/claim');
+const memberSvc = require('../../services/member');
 
 const PUBLISH_LABELS = { draft: '草稿', published: '已发布', removed_from_scope: '已移出' };
 const CATEGORIES = [
@@ -44,6 +45,7 @@ Page({
     activities: [],
     activityIndex: -1,
     tasks: [],
+    staffMembers: [],
     categories: CATEGORIES,
     modes: MODES,
     // 创建任务表单
@@ -76,7 +78,19 @@ Page({
         ...t,
         publishLabel: PUBLISH_LABELS[t.publishStatus] || t.publishStatus
       }));
-      this.setData({ activities, tasks });
+
+      // R17：负责人按姓名选择执行成员，不再要求手工输入内部 memberId。
+      let staffMembers = [];
+      try {
+        const mem = await memberSvc.listMembers();
+        staffMembers = (mem.members || []).filter(
+          (m) => m.status === 'active' && (m.roles || []).indexOf('image_staff') >= 0
+        );
+      } catch (e) {
+        if (e.code !== 'AUTH_DENIED') throw e;
+      }
+
+      this.setData({ activities, tasks, staffMembers });
     } catch (e) {
       wx.showToast({ title: friendly(e.code), icon: 'none' });
     } finally {
@@ -229,49 +243,52 @@ Page({
     });
   },
 
-  // 直接分派：输入干事 memberId，立即生效并作为交付责任人。
+  // R17：直接分派改为按姓名选择干事，立即生效并作为交付责任人。
   onAssign(e) {
     const taskId = e.currentTarget.dataset.id;
+    const staff = this.data.staffMembers;
+    if (!staff.length) {
+      wx.showToast({ title: '暂无可分派的干事', icon: 'none' });
+      return;
+    }
     const that = this;
-    wx.showModal({
-      title: '直接分派',
-      content: '输入干事成员 ID（后续将提供成员选择器）',
-      editable: true,
-      placeholderText: '成员 ID',
-      success: async (r) => {
-        if (!r.confirm) return;
-        const memberId = (r.content || '').trim();
-        if (!memberId) {
-          wx.showToast({ title: '请输入成员 ID', icon: 'none' });
-          return;
-        }
-        try {
-          await taskSvc.assignParticipant(taskId, memberId, true);
-          wx.showToast({ title: '已分派', icon: 'success' });
-          that.load();
-        } catch (err) {
-          wx.showToast({ title: friendly(err.code), icon: 'none' });
-        }
+    wx.showActionSheet({
+      itemList: staff.map((m) => m.name),
+      success: (r) => {
+        const m = staff[r.tapIndex];
+        if (!m) return;
+        wx.showModal({
+          title: '直接分派',
+          content: '将「' + m.name + '」分派为交付责任人？',
+          success: async (c) => {
+            if (!c.confirm) return;
+            try {
+              await taskSvc.assignParticipant(taskId, m._id, true);
+              wx.showToast({ title: '已分派', icon: 'success' });
+              that.load();
+            } catch (err) {
+              wx.showToast({ title: friendly(err.code), icon: 'none' });
+            }
+          }
+        });
       }
     });
   },
 
-  // 移出成员：输入成员 ID 与原因，调整留痕（CL-003）。
+  // R17：移出成员改为按姓名选择，调整留痕（CL-003）。
   onRemoveMember(e) {
     const taskId = e.currentTarget.dataset.id;
+    const staff = this.data.staffMembers;
+    if (!staff.length) {
+      wx.showToast({ title: '暂无可选的干事', icon: 'none' });
+      return;
+    }
     const that = this;
-    wx.showModal({
-      title: '移出成员',
-      content: '输入要移出的成员 ID',
-      editable: true,
-      placeholderText: '成员 ID',
-      success: (r1) => {
-        if (!r1.confirm) return;
-        const memberId = (r1.content || '').trim();
-        if (!memberId) {
-          wx.showToast({ title: '请输入成员 ID', icon: 'none' });
-          return;
-        }
+    wx.showActionSheet({
+      itemList: staff.map((m) => m.name),
+      success: (pick) => {
+        const m = staff[pick.tapIndex];
+        if (!m) return;
         wx.showModal({
           title: '调整原因',
           editable: true,
@@ -284,7 +301,7 @@ Page({
               return;
             }
             try {
-              await taskSvc.adjustParticipant(taskId, { removeMemberId: memberId, reason });
+              await taskSvc.adjustParticipant(taskId, { removeMemberId: m._id, reason });
               wx.showToast({ title: '已移出成员', icon: 'success' });
               that.load();
             } catch (err) {

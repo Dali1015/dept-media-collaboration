@@ -1,6 +1,7 @@
 <view class="page">
   <view class="toolbar">
     <button class="nav-btn" size="mini" bindtap="goReview">审核入口</button>
+    <button class="nav-btn" size="mini" bindtap="goAdmin">管理入口</button>
   </view>
 
   <!-- 新建 / 编辑表单 -->
@@ -12,10 +13,27 @@
     <input class="input" placeholder="地点（必填）" value="{{place}}" data-field="place" bindinput="onInput" />
     <input class="input" placeholder="主办部门（必填）" value="{{host}}" data-field="host" bindinput="onInput" />
     <input class="input" placeholder="影像需求（必填），如照片+视频" value="{{mediaRequirement}}" data-field="mediaRequirement" bindinput="onInput" />
+    <input class="input" placeholder="外部对接信息（选填）" value="{{externalContact}}" data-field="externalContact" bindinput="onInput" />
     <input class="input" placeholder="拍摄重点（选填）" value="{{shootingFocus}}" data-field="shootingFocus" bindinput="onInput" />
+    <input class="input" placeholder="素材用途（选填）" value="{{mediaUsage}}" data-field="mediaUsage" bindinput="onInput" />
     <input class="input" placeholder="交付截止（选填）" value="{{deliverDeadline}}" data-field="deliverDeadline" bindinput="onInput" />
+    <input class="input" placeholder="附件说明（选填）" value="{{attachmentNote}}" data-field="attachmentNote" bindinput="onInput" />
     <button class="btn" type="primary" loading="{{saving}}" bindtap="onSave">{{editingId ? '保存修改' : '创建活动'}}</button>
     <button class="btn btn-plain" wx:if="{{editingId}}" bindtap="onNew">取消编辑</button>
+  </view>
+
+  <!-- R17：重大变更复核表单（仅修改需要复核的字段） -->
+  <view class="card" wx:if="{{majorEditingId}}">
+    <view class="title">重大变更复核</view>
+    <view class="desc">新约定确认前原生效要求保持不变；变更原因必填。</view>
+    <input class="input" placeholder="时间" value="{{majorTime}}" data-field="majorTime" bindinput="onInput" />
+    <input class="input" placeholder="地点" value="{{majorPlace}}" data-field="majorPlace" bindinput="onInput" />
+    <input class="input" placeholder="形式" value="{{majorForm}}" data-field="majorForm" bindinput="onInput" />
+    <input class="input" placeholder="影像需求" value="{{majorRequirement}}" data-field="majorRequirement" bindinput="onInput" />
+    <input class="input" placeholder="交付截止" value="{{majorDeadline}}" data-field="majorDeadline" bindinput="onInput" />
+    <input class="input" placeholder="变更原因（必填）" value="{{majorReason}}" data-field="majorReason" bindinput="onInput" />
+    <button class="btn" type="primary" bindtap="onSubmitMajorChange">提交复核</button>
+    <button class="btn btn-plain" bindtap="onCancelMajorChange">取消</button>
   </view>
 
   <!-- 活动列表 -->
@@ -33,7 +51,7 @@
         <view class="row-actions">
           <button wx:if="{{item.reviewStatus === 'draft' || item.reviewStatus === 'rejected' || item.reviewStatus === 'need_more'}}" class="mini-btn" size="mini" bindtap="onEdit" data-id="{{item._id}}">编辑</button>
           <button wx:if="{{item.reviewStatus === 'draft' || item.reviewStatus === 'rejected' || item.reviewStatus === 'need_more'}}" class="mini-btn mini-btn-primary" size="mini" bindtap="onSubmit" data-id="{{item._id}}">提交审核</button>
-          <button wx:if="{{item.reviewStatus === 'accepted' && item.closeStatus === 'open'}}" class="mini-btn" size="mini" bindtap="onMajorChange" data-id="{{item._id}}">变更时间</button>
+          <button wx:if="{{item.reviewStatus === 'accepted' && item.closeStatus === 'open'}}" class="mini-btn" size="mini" bindtap="onMajorChange" data-id="{{item._id}}">重大变更</button>
           <button wx:if="{{item.closeStatus === 'open'}}" class="mini-btn mini-btn-danger" size="mini" bindtap="onCancel" data-id="{{item._id}}">取消</button>
           <button wx:if="{{item.closeStatus === 'closed' && item.type !== 'supplement'}}" class="mini-btn" size="mini" bindtap="onSupplement" data-id="{{item._id}}">补充需求</button>
           <button wx:if="{{item.type === 'supplement' && item.reviewStatus === 'pending_review'}}" class="mini-btn mini-btn-primary" size="mini" bindtap="onAcceptSupplement" data-id="{{item._id}}">承接</button>

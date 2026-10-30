@@ -9,6 +9,7 @@ const deliveryActions = require('../../cloudfunctions/delivery/logic').actions;
 const taskActions = require('../../cloudfunctions/task/logic').actions;
 const activityActions = require('../../cloudfunctions/activity/logic').actions;
 const claimActions = require('../../cloudfunctions/claim/logic').actions;
+const memberActions = require('../../cloudfunctions/member/logic').actions;
 const { runAction } = require('../../cloudfunctions/_shared/dispatch');
 const { FakeStore } = require('../helpers/fake-store');
 const { ROLES } = require('../../cloudfunctions/_shared/constants');
@@ -182,6 +183,21 @@ test('R08：已完成任务不可再被认领', async () => {
   await expect(
     runAction(claimActions, store, 'staff-openid', 'claim.claimTask', { taskId: 't1' })
   ).rejects.toMatchObject({ code: 'TASK_BAD_STATE' });
+});
+
+test('R17：负责人/行政可按姓名读取成员列表用于分派，干事仍被拒绝', async () => {
+  const store = seed();
+  const asDirector = await runAction(memberActions, store, 'director-openid', 'member.listMembers', {});
+  expect(asDirector.members.length).toBe(3);
+  expect(asDirector.members[0].name).toBeTruthy();
+  expect(asDirector.members[0].disabledReason).toBeUndefined();
+
+  const asOffice = await runAction(memberActions, store, 'office-openid', 'member.listMembers', {});
+  expect(asOffice.members.length).toBe(3);
+
+  await expect(
+    runAction(memberActions, store, 'staff-openid', 'member.listMembers', {})
+  ).rejects.toMatchObject({ code: 'AUTH_DENIED' });
 });
 
 test('R06：干事任务字段保留 _id 与责任标记，且不放开敏感字段', () => {

@@ -116,7 +116,8 @@ const ACTION_ROLES = {
   'member.createMember': [ROLES.ADMIN],
   'member.updateMember': [ROLES.ADMIN],
   'member.disableMember': [ROLES.ADMIN],
-  'member.listMembers': [ROLES.ADMIN],
+  // 负责人/行政需要按姓名选择执行成员（分派、补员、退出审批展示），字段仍按矩阵裁剪。
+  'member.listMembers': [ROLES.ADMIN, ROLES.ADMIN_DEPARTMENT, ROLES.IMAGE_DIRECTOR],
   'activity.list': [ROLES.ADMIN_DEPARTMENT, ROLES.IMAGE_DIRECTOR],
   'activity.createActivity': [ROLES.ADMIN_DEPARTMENT],
   'activity.updateActivity': [ROLES.ADMIN_DEPARTMENT],

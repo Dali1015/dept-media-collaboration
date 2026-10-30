@@ -37,7 +37,18 @@ Page({
     host: '',
     mediaRequirement: '',
     shootingFocus: '',
-    deliverDeadline: ''
+    deliverDeadline: '',
+    externalContact: '',
+    mediaUsage: '',
+    attachmentNote: '',
+    // R17：重大变更复核表单（仅可改需复核的字段）
+    majorEditingId: '',
+    majorTime: '',
+    majorPlace: '',
+    majorForm: '',
+    majorRequirement: '',
+    majorDeadline: '',
+    majorReason: ''
   },
 
   onShow() {
@@ -76,7 +87,10 @@ Page({
       host: '',
       mediaRequirement: '',
       shootingFocus: '',
-      deliverDeadline: ''
+      deliverDeadline: '',
+      externalContact: '',
+      mediaUsage: '',
+      attachmentNote: ''
     });
   },
 
@@ -97,7 +111,10 @@ Page({
       host: a.host || '',
       mediaRequirement: a.mediaRequirement || '',
       shootingFocus: a.shootingFocus || '',
-      deliverDeadline: a.deliverDeadline || ''
+      deliverDeadline: a.deliverDeadline || '',
+      externalContact: a.externalContact || '',
+      mediaUsage: a.mediaUsage || '',
+      attachmentNote: a.attachmentNote || ''
     });
   },
 
@@ -115,7 +132,10 @@ Page({
       host: d.host,
       mediaRequirement: d.mediaRequirement,
       shootingFocus: d.shootingFocus,
-      deliverDeadline: d.deliverDeadline
+      deliverDeadline: d.deliverDeadline,
+      externalContact: d.externalContact,
+      mediaUsage: d.mediaUsage,
+      attachmentNote: d.attachmentNote
     };
     this.setData({ saving: true });
     try {
@@ -146,48 +166,72 @@ Page({
     }
   },
 
+  // R17：重大变更支持时间、地点、形式、影像需求、交付截止五类字段。
   onMajorChange(e) {
     const id = e.currentTarget.dataset.id;
     const a = this.data.activities.find((x) => x._id === id);
     if (!a) return;
-    wx.showModal({
-      title: '变更活动时间',
-      content: '原时间：' + (a.time || '未填写'),
-      editable: true,
-      placeholderText: '新时间，如 2026-12-01',
-      success: (r1) => {
-        if (!r1.confirm) return;
-        const newTime = (r1.content || '').trim();
-        if (!newTime) {
-          wx.showToast({ title: '请输入新时间', icon: 'none' });
-          return;
-        }
-        wx.showModal({
-          title: '变更原因',
-          editable: true,
-          placeholderText: '请填写变更原因',
-          success: async (r2) => {
-            if (!r2.confirm) return;
-            const reason = (r2.content || '').trim();
-            if (!reason) {
-              wx.showToast({ title: '请填写原因', icon: 'none' });
-              return;
-            }
-            try {
-              await activitySvc.submitMajorChange(id, { time: a.time }, { time: newTime }, reason);
-              wx.showToast({ title: '已提交复核', icon: 'success' });
-              this.load();
-            } catch (err) {
-              wx.showToast({ title: friendly(err.code), icon: 'none' });
-            }
-          }
-        });
+    this.setData({
+      majorEditingId: id,
+      majorTime: a.time || '',
+      majorPlace: a.place || '',
+      majorForm: a.form || '',
+      majorRequirement: a.mediaRequirement || '',
+      majorDeadline: a.deliverDeadline || '',
+      majorReason: ''
+    });
+  },
+
+  onCancelMajorChange() {
+    this.setData({ majorEditingId: '', majorReason: '' });
+  },
+
+  async onSubmitMajorChange() {
+    const d = this.data;
+    const a = d.activities.find((x) => x._id === d.majorEditingId);
+    if (!a) return;
+    const reason = (d.majorReason || '').trim();
+    if (!reason) {
+      wx.showToast({ title: '请填写变更原因', icon: 'none' });
+      return;
+    }
+    const pairs = [
+      ['time', d.majorTime],
+      ['place', d.majorPlace],
+      ['form', d.majorForm],
+      ['mediaRequirement', d.majorRequirement],
+      ['deliverDeadline', d.majorDeadline]
+    ];
+    const before = {};
+    const after = {};
+    pairs.forEach(([k, v]) => {
+      const oldValue = a[k] || '';
+      const newValue = (v || '').trim();
+      if (newValue !== oldValue) {
+        before[k] = oldValue;
+        after[k] = newValue;
       }
     });
+    if (!Object.keys(after).length) {
+      wx.showToast({ title: '未修改任何字段', icon: 'none' });
+      return;
+    }
+    try {
+      await activitySvc.submitMajorChange(d.majorEditingId, before, after, reason);
+      wx.showToast({ title: '已提交复核', icon: 'success' });
+      this.setData({ majorEditingId: '', majorReason: '' });
+      this.load();
+    } catch (err) {
+      wx.showToast({ title: friendly(err.code), icon: 'none' });
+    }
   },
 
   goReview() {
     wx.navigateTo({ url: '/pages/review/review' });
+  },
+
+  goAdmin() {
+    wx.navigateTo({ url: '/pages/admin/admin' });
   },
 
   goDetail(e) {

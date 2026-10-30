@@ -44,6 +44,7 @@
           <view class="member-meta">{{item.departmentLabel}} · {{item.roleLabels}}</view>
         </view>
         <view class="member-actions">
+          <button class="mini-btn" size="mini" bindtap="onAdjustMember" data-id="{{item._id}}">调整</button>
           <button class="mini-btn" size="mini" bindtap="onIssue" data-id="{{item._id}}">发凭证</button>
           <button class="mini-btn mini-btn-danger" size="mini" wx:if="{{item.status !== 'disabled'}}" bindtap="onDisable" data-id="{{item._id}}">停用</button>
         </view>
