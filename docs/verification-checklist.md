@@ -21,41 +21,49 @@
 
 ---
 
-## 阶段 1：真实微信云环境准备
+## 阶段 1：真实微信云环境准备（1.1–1.5、1.7 已执行；1.6 未执行）
 
-- [ ] **1.1 导入工程**
+- [x] **1.1 导入工程**
   - 微信开发者工具导入**项目根目录**（`project.config.json` 位于根目录）。
   - 预期：编译成功，页面无缺失；`activity-detail`、`task-detail`、`guidance`、`admin` 均可打开。
-  - 记录：AppID ______ ｜ 环境 ID ______ ｜ 编译结果 ______
+  - 记录：AppID `wxc415e05d82b87d26` ｜ 环境 ID `dept-media-collaboration-d063585` ｜ 编译结果 成功（模拟器运行中，自动化可连入 AppService 执行 `wx.cloud` 调用）
 
-- [ ] **1.2 创建 19 个集合**
+- [x] **1.2 创建 19 个集合**
   `guidanceTypes`、`guidanceTemplates`、`guidanceEnabled`、`taskGuidanceSnapshots`、`taskCheckStates`、
   `members`、`bindCodes`、`invitations`、`wechatBindings`、`activities`、`activityDecisions`、`tasks`、
   `taskParticipants`、`exitRequests`、`submissions`、`teacherReviews`、`auditLogs`、`notifications`、`configs`。
   - 预期：19 个集合全部存在。
+  - 记录：`config.initFirstAdmin` 内 `ensureCollections` 自动建集合；`listCollections` 比对结果 19/19，无缺失、无多余。
 
-- [ ] **1.3 设置安全规则**
+- [x] **1.3 设置安全规则**
   - 每个集合客户端 `read=false`、`write=false`（仅云函数可读写）。
   - 预期：小程序端直接调用数据库被拒绝；云函数调用正常。
-  - 证据：控制台规则截图 ／ 客户端直连报错截图。
+  - 记录：19 个集合 `AclTag` 全部为 `ADMINONLY`（`ModifyDatabaseACL` 批量设置，`DescribeDatabaseACL` 抽检一致）；客户端 `wx.cloud.database().collection('configs').get()` 返回 `Permission denied`；云函数 `auth.login` 正常。
 
-- [ ] **1.4 部署 13 个云函数**
+- [x] **1.4 部署 13 个云函数**
   `activity`、`audit`、`auth`、`claim`、`close`、`config`、`delivery`、`guidance`、`member`、`notify`、`stat`、`supplement`、`task`。
   - 均选择「上传并部署：云端安装依赖」。
   - 预期：全部部署成功，`guidance` 函数存在。
+  - 记录：`tcb fn list` 返回 13 个函数，状态均为「部署完成 / Active」，含 `guidance`。
 
-- [ ] **1.5 配置受控初始化密钥**
+- [x] **1.5 配置受控初始化密钥**
   - 为 `config` 云函数配置环境变量 `BOOTSTRAP_TOKEN`（仅云端保存，不写入仓库）。
   - 预期：未配置时 `initFirstAdmin` 返回 `AUTH_DENIED`；配置后可成功初始化一次。
+  - 记录：已配置（仅云端，仓库内不含该值）；`config.initFirstAdmin` 首次成功返回 `memberId`；重复调用返回 `CONF_ALREADY_INIT`。
 
-- [ ] **1.6 配置云存储**
+- [ ] **1.6 配置云存储**（未执行）
   - 允许负责人从维护页上传样片到 `guidance/` 目录；确认云存储权限允许小程序端上传与读取。
   - 预期：上传返回 `fileID`；`<image src="{{fileID}}">` 可正常展示。
 
-- [ ] **1.7 初始化首位管理员与成员**
+- [x] **1.7 初始化首位管理员与成员**
   - `config.initFirstAdmin({ bootstrapToken, basis, name? })` → 返回 `memberId`，当前微信身份自动绑定管理员。
   - `member.createMember` 建立行政部成员、影像部负责人、若干干事。
   - 预期：管理员可访问受保护 action；未绑定身份仍被拒绝。
+  - 记录：首位管理员 `memberId=cdc49d666ae4240b000f293a0204eb10`（`department=office`、`roles=[admin]`、`status=active`），openid 绑定 `wechatBindings` 已写入，审计 `config_firstAdmin` 已落库；`auth.login` 返回 `bound=true`。其余成员建档未执行。
+
+> 阶段 1 执行记录：日期 2026-10-30 ｜ 执行人 自动执行（Trae + 微信开发者工具自动化端口）｜
+> 环境 `dept-media-collaboration-d063585` ｜ 函数 `config` 超时临时调整为 60s 以容纳建集合（后续可回调）。
+> 未执行项：1.6 云存储权限与样片上传（需真实样片，不得用生成图）。
 
 ---
 
@@ -63,10 +71,19 @@
 
 | # | 步骤 | 预期 | 结果 / 证据 |
 | --- | --- | --- | --- |
-| 2.1 | 同一邀请凭证两人使用（含并发） | 仅一人成功，另一人 `INV_USED`；被转发身份 `INV_UNVERIFIED` | |
-| 2.2 | 未绑定 openid 调用受保护 action | `AUTH_NOT_BOUND` / `AUTH_DENIED` | |
-| 2.3 | 管理员修改自己的角色 | `AUTH_DENIED` | |
-| 2.4 | 行政/干事/管理员越权读取成员或审计 | 按矩阵裁剪或拒绝 | |
+| 2.1 | 同一邀请凭证两人使用（含并发） | 仅一人成功，另一人 `INV_USED`；被转发身份 `INV_UNVERIFIED` | 部分通过：测试凭证被管理员身份冒用 → `INV_UNVERIFIED: applicant identity mismatch`；并发两人使用未执行 |
+| 2.2 | 未绑定 openid 调用受保护 action | `AUTH_NOT_BOUND` / `AUTH_DENIED` | ✅ 通过：无微信身份的 CLI 调用 `member.listMembers` → `AUTH_NOT_BOUND: no openid` |
+| 2.3 | 管理员修改自己的角色 | `AUTH_DENIED` | ✅ 通过：`member.updateMember` 自改角色 → `AUTH_DENIED: cannot modify own roles` |
+| 2.4 | 行政/干事/管理员越权读取成员或审计 | 按矩阵裁剪或拒绝 | 未执行（需第二种真实角色身份） |
+
+> 阶段 2 执行记录（2026-10-30 ｜ 环境 `dept-media-collaboration-d063585` ｜ 执行人 自动执行）：
+> - 成员建档：`首位管理员` + `行政部测试成员A/B/C`（`office`、`admin_department`、测试占位名，验证后可停用）。成员 ID：
+>   A=`c92b80046ae43c5b0014bb30005d01ad`、B=`cdc49d666ae43c5c000fb0bf3f44fb12`、C=`c92b80046ae43c5c0014bb361ec0b867`。
+> - 凭证演示：向成员 A 发放 7 天有效期凭证（`auth.issueInvitation`，携带测试绑定码 `TESTCODE`/虚构 openid，已清理）→
+>   管理员本人尝试绑定被拒（`INV_UNVERIFIED`）→ `auth.revokeInvitation` 撤销成功；审计链路
+>   `invitation_issue` → `invitation_bind_denied` → `invitation_revoke` 均已落库。
+> - 遗留测试数据：`invitations` 1 条已撤销凭证；`auditLogs` 若干测试记录（不做删除，保留审计完整性）。
+> - 未执行：2.1 的并发双人场景、2.4 多角色裁剪（需第二个真实微信身份，建议用开发者工具「多账号调试」或真机预览）。
 
 ---
 
@@ -161,7 +178,6 @@
 
 ### 已知未验证（截至 2026-10-30）
 
-- 真实云环境的集合安全规则实际生效。
 - 云存储样片上传、`fileId` 可读性与 `<image>` 加载失败提示。
 - CR-001 的 10 条端到端与 V1 的 12 条端到端。
 - 真实模板类型名录与真实标准样片内容（需影像负责人准备，不得用生成图）。

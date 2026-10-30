@@ -17,7 +17,7 @@
 2. **部署云函数**：在开发者工具中对 `cloudfunctions/` 下各函数「上传并部署（云端安装依赖）」。
 3. **初始化首位管理员**（CL-016、CFG-001、R03）：先在云开发控制台为 `config` 云函数配置环境变量
    `BOOTSTRAP_TOKEN`（仅保存在云端，不提交到仓库），再按线下核验的受控引导调用
-   `wx.cloud.callFunction({ name: 'config', data: { action: 'initFirstAdmin', bootstrapToken, basis, memberId?, name?, department? } })`，并留痕。
+   `wx.cloud.callFunction({ name: 'config', data: { action: 'config.initFirstAdmin', bootstrapToken, basis, memberId?, name?, department? } })`，并留痕。
    未配置该变量时初始化一律拒绝。
 4. **预建成员档案**：管理员调用 `member.createMember` 建立行政部成员、影像部负责人、影像部干事若干（AUTH-001）。
 5. **申请人绑定码**（R04）：被邀请人首次进入小程序时，登录页展示短期绑定码；管理员发放凭证时须录入该绑定码，
