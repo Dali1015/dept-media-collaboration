@@ -61,7 +61,14 @@ Page({
   async load() {
     this.setData({ loading: true });
     try {
-      const [acts, tks] = await Promise.all([activitySvc.listActivities(), taskSvc.listTasks()]);
+      // R06：纯干事无权读取活动列表，不能因 activity.list 失败而丢失本人任务。
+      let acts = { activities: [] };
+      try {
+        acts = await activitySvc.listActivities();
+      } catch (e) {
+        if (e.code !== 'AUTH_DENIED') throw e;
+      }
+      const tks = await taskSvc.listTasks();
       const activities = (acts.activities || []).filter(
         (a) => a.reviewStatus === 'accepted' && a.closeStatus === 'open'
       );

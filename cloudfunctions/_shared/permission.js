@@ -55,7 +55,19 @@ const MATRIX = {
     [ROLES.ADMIN]: null,
     [ROLES.ADMIN_DEPARTMENT]: '*',
     [ROLES.IMAGE_DIRECTOR]: '*',
-    [ROLES.IMAGE_STAFF]: ['activityId', 'name', 'category', 'deliverables', 'mode', 'quota', 'status', 'publishStatus']
+    // R06：干事需要对象标识与责任标记才能执行认领/退出/交付；不放开敏感字段。
+    [ROLES.IMAGE_STAFF]: [
+      '_id',
+      'activityId',
+      'name',
+      'category',
+      'deliverables',
+      'mode',
+      'quota',
+      'status',
+      'publishStatus',
+      'deliverOwnerId'
+    ]
   },
   [OBJECTS.TASK_PARTICIPANT]: {
     [ROLES.ADMIN]: null,

@@ -310,5 +310,8 @@ test('任务列表按角色裁剪字段', async () => {
   const byStaff = await runAction(taskActions, store, 'staff-openid', 'task.list', {});
   expect(byStaff.tasks.length).toBe(1);
   expect(byStaff.tasks[0].name).toBe('摄影');
-  expect(byStaff.tasks[0].deliverOwnerId).toBeUndefined(); // 干事仅白名单字段
+  // R06：干事需要对象标识与责任标记才能完成认领/退出/交付；其余字段仍受白名单限制。
+  expect(byStaff.tasks[0]._id).toBe(t1.taskId);
+  expect(byStaff.tasks[0].deliverOwnerId).toBeDefined();
+  expect(byStaff.tasks[0].createdBy).toBeUndefined();
 });
