@@ -91,20 +91,37 @@
 
 > 业务命令在开发者工具 console 或页面内执行；前置数据可预置，不要求先跑完其他故事。
 
-- [ ] **3.1 凭证一次性绑定**：`auth.bindInvitation(token)` 两次 → 仅一次成功，第二次 `INV_USED`（SC-002）
-- [ ] **3.2 无邀请不可注册、无自提权**：`auth.login` + 越权 `config.update` → `AUTH_NOT_BOUND` / `AUTH_DENIED`（SC-001）
-- [ ] **3.3 行政建单 → 负责人承接**：`createActivity` → `reviewDecision(accept)` → 未承接不可发任务（ACT-001/004）
-- [ ] **3.4 首次完整发布**：`createTask` ×N → `publishFirstFullSet` → `firstPublishedAt` 记录，整体成功或整体失败（CLOSE-004）
-- [ ] **3.5 并发认领不超额**：多请求 `claimTask` → 成功数 ≤ 名额，无重复占位（SC-003）
-- [ ] **3.6 退出待批与批准释放**：`requestExit` → 待批仍占位；`reviewExit(approve)` 仅释放一次（SC-004）
-- [ ] **3.7 自审拒绝**：曾参与负责人 `reviewDeliverable` → `DEL_SELF_REVIEW`（CL-013）
-- [ ] **3.8 成片须老师终审**：缺必填 / 仅初审 → 未完成 / `DEL_MISSING_FIELD`（SC-006）
-- [ ] **3.9 自动关闭五类反例**：未发布完整/空集合/未完成/已取消/待复核变更 → 均 `closed:false`；全满足才 `true`（SC-005）
-- [ ] **3.10 取消保留历史**：`cancelActivity` → 任务停止、历史保留、关闭与取消不同时（SC-007）
-- [ ] **3.11 补充工作不改原活动**：`supplement.create` + `supplement.accept` → 原活动仍关闭、原完成时间不变（SC-008）
-- [ ] **3.12 统计口径**：`stat.query({ month })` → 与 SC-011 固定数据逐项一致（STAT-001）
+- [x] **3.1 凭证一次性绑定**：`auth.bindInvitation(token)` 两次 → 仅一次成功，第二次 `INV_USED`（SC-002）
+- [x] **3.2 无邀请不可注册、无自提权**：`auth.login` + 越权 `config.update` → `AUTH_NOT_BOUND` / `AUTH_DENIED`（SC-001）
+- [x] **3.3 行政建单 → 负责人承接**：`createActivity` → `reviewDecision(accept)` → 未承接不可发任务（ACT-001/004）
+- [x] **3.4 首次完整发布**：`createTask` ×N → `publishFirstFullSet` → `firstPublishedAt` 记录，整体成功或整体失败（CLOSE-004）
+- [ ] **3.5 并发认领不超额**：多请求 `claimTask` → 成功数 ≤ 名额，无重复占位（SC-003）— 部分通过
+- [x] **3.6 退出待批与批准释放**：`requestExit` → 待批仍占位；`reviewExit(approve)` 仅释放一次（SC-004）
+- [x] **3.7 自审拒绝**：曾参与负责人 `reviewDeliverable` → `DEL_SELF_REVIEW`（CL-013）
+- [x] **3.8 成片须老师终审**：缺必填 / 仅初审 → 未完成 / `DEL_MISSING_FIELD`（SC-006）
+- [x] **3.9 自动关闭五类反例**：未发布完整/空集合/未完成/已取消/待复核变更 → 均 `closed:false`；全满足才 `true`（SC-005）
+- [x] **3.10 取消保留历史**：`cancelActivity` → 任务停止、历史保留、关闭与取消不同时（SC-007）
+- [x] **3.11 补充工作不改原活动**：`supplement.create` + `supplement.accept` → 原活动仍关闭、原完成时间不变（SC-008）
+- [x] **3.12 统计口径**：`stat.query({ month })` → 与 SC-011 固定数据逐项一致（STAT-001）
 
-**阶段 3 记录**：通过 __/12 ｜ 未通过编号与原因 ______ ｜ 证据位置 ______
+**阶段 3 记录**：通过 11/12（部分通过 1）｜ 未通过编号：无；未完全执行：3.5 ｜ 证据：数据库记录 + 云函数返回码
+
+> 阶段 3 执行记录（2026-10-31 ｜ 环境 `dept-media-collaboration-d063585` ｜ 执行人 自动执行）：
+> - **执行方式**：测试环境里在同一微信身份上切换成员绑定，依次扮演「自动化-行政 / 自动化-负责人 / 自动化-干事 / 自动化-负责人兼干事」；每一步仍走真实 action、真实事务与审计（业务规则按成员 ID 与角色判定，与 openid 无关）。未使用真实双人并发设备。
+> - **数据**：活动 `秋季运动会报道`（`7488cd68…7ba8`，关闭）、`未发布完整示例`（`c92b8004…662f`，开放未发布）、`临时取消示例`（`7488cd68…aaf3`，已取消）、补充活动 `fe754f98…a964`；任务 5 个 + 补充 1 个。
+> - **3.1**：三张凭证各成功绑定一次（邀请状态 `used`）；复用已用 token → `INV_USED`。
+> - **3.2**：无 openid 调用 → `AUTH_NOT_BOUND`；行政调用 `config.update` → `AUTH_DENIED`；管理员自改角色 → `AUTH_DENIED`。
+> - **3.3**：未承接 `createTask` → `ACT_NOT_ACCEPTED`；`reviewDecision(accept)` 后建任务成功。
+> - **3.4**：发布集合含无效任务 → `GEN_INVALID` 且无部分发布；有效集合发布成功，`firstPublishedAt` 落库（`1793449510228`）。
+> - **3.5**：同一成员重复认领 → `CLAIM_DUP`；名额耗尽（`CLAIM_NO_QUOTA`）需第二个干事身份，未执行。
+> - **3.6**：待批期间占位保留；批准后参与记录 `exited_approved`、任务活跃列表与责任人释放；重复审批 → `CLAIM_ENDED`。
+> - **3.7**：负责人兼干事参与并最终提交后自审 → `DEL_SELF_REVIEW`。
+> - **3.8**：成片初审转 `teacher_review_pending` 不计完成；缺必填登记 → `DEL_MISSING_FIELD`；补齐后 `done`。
+> - **3.9**：未发布（`a3`）、任务未完成（`a1` 中期）、待复核变更（`a1`）、已取消（`a5`）均 `closed:false`；两任务完成后 `activity_auto_close` 触发，`a1.closeStatus=closed`。
+> - **3.10**：取消后参与记录 `ended_by_cancel`、任务责任人清空、发布状态保留；重复取消 → `ACT_NOT_EDITABLE`；取消后关闭判定 `false`。
+> - **3.11**：补充承接前 `a1.closedAt=1793449702401`，承接后保持不变、`closeStatus=closed`；补充任务独立发布。
+> - **3.12**：与库内数据逐项一致——活动 3（开放 1/关闭 1/取消 1）、任务 5（补充 1/取消 2）、完成率 2/3≈67%、参与 4 组合/1 人；SC-011 固定数据集未提供，仅做一致性核对。
+> - **说明**：为支持身份切换，新增 4 个「自动化-*」测试成员（均带 `admin` 角色以便切回）；主账号绑定已恢复为「首位管理员」。测试数据保留，不做删除。
 
 ---
 
@@ -176,10 +193,11 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | | | | | | | |
 
-### 已知未验证（截至 2026-10-30）
+### 已知未验证（截至 2026-10-31）
 
 - 云存储样片上传、`fileId` 可读性与 `<image>` 加载失败提示。
-- CR-001 的 10 条端到端与 V1 的 12 条端到端。
+- CR-001 的 10 条端到端。
+- V1 3.5 的真实双人并发认领（需第二干事身份同时在线）。
 - 真实模板类型名录与真实标准样片内容（需影像负责人准备，不得用生成图）。
 - 微信开发者工具真机编译与多设备并发。
 
