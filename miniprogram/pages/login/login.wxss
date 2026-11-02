@@ -88,3 +88,32 @@
   background: var(--danger-soft);
   color: var(--danger);
 }
+.status-icon {
+  width: 88rpx;
+  height: 88rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 50%;
+  font-size: 48rpx;
+  margin-bottom: 28rpx;
+}
+.legacy-section {
+  border-top: 1rpx solid var(--separator);
+  margin-top: 32rpx;
+  padding-top: 16rpx;
+}
+.legacy-toggle {
+  background: transparent;
+  color: var(--accent);
+  font-size: 26rpx;
+  min-height: 44px;
+  line-height: 44px;
+  padding: 0;
+  text-align: left;
+  border: 0;
+}
+.legacy-toggle::after { border: 0; }
+.form-tip { margin-top: 18rpx; }

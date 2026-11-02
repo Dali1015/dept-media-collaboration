@@ -20,7 +20,7 @@ function cropAuditPayload(roles, entry) {
 }
 
 // 安全配置类审计：仅管理员（身份/凭证/绑定/基础配置）可见（CL-010）。
-const SECURITY_PREFIXES = ['auth_', 'member_', 'invitation_', 'wechat_', 'config_'];
+const SECURITY_PREFIXES = ['auth_', 'member_', 'invitation_', 'wechat_', 'config_', 'join_'];
 
 function isSecurityType(type) {
   return SECURITY_PREFIXES.some((p) => type.indexOf(p) === 0);

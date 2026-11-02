@@ -26,6 +26,7 @@ const COLLECTIONS = [
   'taskGuidanceSnapshots',
   'taskCheckStates',
   'members',
+  'joinApplications',
   'bindCodes',
   'invitations',
   'wechatBindings',

@@ -1,6 +1,6 @@
 # 部门对接微信小程序
 
-当前阶段：开发环境准备。业务需求暂留空，后续按步骤讨论。
+当前阶段：V1 与拍摄指导已实现，正在迭代身份、权限和界面。最新加入流程为成员提交申请、唯一管理员审核后自动绑定；部署准备见 [CR-003 验证指南](specs/005-member-join-approval/quickstart.md)，当前代码与云端状态见 [项目交接说明](docs/handover.md)。
 
 本项目采用 GitHub Spec Kit 的 Spec-Driven Development（规格驱动开发）流程，使用 VS Code 编辑文件，使用 Codex 协助整理规格及后续开发。
 
@@ -23,7 +23,7 @@
 | 路径 | 用途 |
 | --- | --- |
 | `.specify/` | Spec Kit 的配置、模板和辅助脚本 |
-| `.specify/memory/constitution.md` | 官方项目原则模板，待后续讨论后填写 |
+| `.specify/memory/constitution.md` | 已确认的工程宪章 |
 | `.agents/skills/speckit-*/` | Codex 使用的 Spec Kit 项目技能 |
 | `.vscode/` | VS Code 的编辑设置和环境检查任务 |
 | `docs/` | 开发环境说明 |
@@ -32,7 +32,7 @@
 
 ## 后续步骤
 
-现在先完成环境准备。进入下一阶段后，再依次整理项目原则、业务需求、澄清问题、技术方案和任务清单，然后开始实现。
+新增需求依次整理规格、澄清、方案、任务与一致性检查，再实现和验证；原有环境准备步骤保留供新环境使用。
 
 Spec Kit v1.2.4 的 Codex 集成使用技能。后续在 **Codex 聊天输入框** 中使用以下入口，每次只进入当前需要的阶段：
 

@@ -1,3 +1,5 @@
+> CR-003（2026-11-02）新增申请准入契约见 [auth.md](../../005-member-join-approval/contracts/auth.md)。login 未绑定响应增加本人 application，旧凭证 API 继续兼容，默认页面不再要求逐人发码。原业务 action 契约保持。
+
 # 云函数接口契约（contracts/）
 
 **特性**：`001-media-collaboration-v1` ｜ **日期**：2026-10-29

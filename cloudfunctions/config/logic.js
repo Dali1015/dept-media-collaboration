@@ -65,7 +65,7 @@ const actions = {
     }
     if (!ctx.openid) fail(CODES.AUTH_NOT_BOUND, 'no openid');
 
-    // 集合不存在时，先创建全部 19 个集合；已存在则忽略。
+    // 首次环境初始化时按共享集合名录创建；已存在则忽略。
     await ensureCollections(store);
 
     return store.runTransaction(async (t) => {

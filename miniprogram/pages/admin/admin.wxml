@@ -2,12 +2,47 @@
   <view class="page">
     <view class="hero"
       ><view class="eyebrow">融媒同频 · 管理</view><view class="page-title">成员与权限</view
-      ><view class="page-subtitle">建立成员档案，分配角色，完成身份绑定。</view></view
+      ><view class="page-subtitle">审核加入申请，分配身份，自动完成微信绑定。</view></view
     >
-    <!-- 预建成员档案 -->
     <view class="card">
+      <view class="section-top"><view class="title">加入申请</view><text class="section-count">{{applications.length}} 份待审</text></view>
+      <view class="desc">成员自行提交，你确认身份。选中后统一分配部门与角色，每批最多5人。</view>
+      <view wx:if="{{loading && !queueLoaded}}" class="checking">正在加载申请…</view>
+      <view wx:elif="{{queueError}}" class="note-panel">{{queueError}}</view>
+      <view wx:elif="{{!applications.length}}" class="empty-queue">暂无待审核申请<view class="desc">新成员打开小程序，填写姓名和申请部门即可。</view></view>
+      <checkbox-group bindchange="onSelectApplications">
+        <view class="application-row" wx:for="{{applications}}" wx:key="_id">
+          <label class="application-select">
+            <checkbox value="{{item._id}}" checked="{{item.checked}}" disabled="{{reviewing}}" />
+            <view class="application-info"><view class="member-name">{{item.name}}</view><view class="member-meta">申请加入{{item.departmentLabel}} · 第{{item.version}}次申请</view></view>
+          </label>
+          <view class="application-tools">
+            <picker class="link-picker" range="{{linkOptions}}" range-key="label" disabled="{{reviewing}}" bindchange="onLinkChange" data-id="{{item._id}}">
+              <view class="picker-value link-value">{{item.linkLabel || '新建成员档案'}}<text class="link-hint">选择关联方式</text></view>
+            </picker>
+            <button class="mini-btn mini-btn-danger" size="mini" disabled="{{reviewing}}" bindtap="onRejectApplication" data-id="{{item._id}}">退回</button>
+          </view>
+        </view>
+      </checkbox-group>
+      <view wx:if="{{selectedCount}}" class="approval-panel">
+        <view class="title">为所选 {{selectedCount}} 人分配身份</view>
+        <view class="field"><view class="field-label">最终部门</view>
+          <picker range="{{deptOptions}}" range-key="label" disabled="{{reviewing}}" bindchange="onApprovalDeptChange"><view class="picker-value">{{approvalDepartmentLabel || '请选择最终部门'}}</view></picker>
+        </view>
+        <view class="field-label roles-label">业务角色<text class="field-note">可多选</text></view>
+        <checkbox-group bindchange="onApprovalRolesChange">
+          <label class="role-item" wx:for="{{approvalRoleOptions}}" wx:key="value"><checkbox value="{{item.value}}" checked="{{item.checked}}" disabled="{{reviewing}}" />{{item.label}}</label>
+        </checkbox-group>
+        <view class="note-panel approval-note">通过后自动绑定申请人的微信。关联已有档案会保留原姓名和历史，请确认是同一成员。</view>
+        <button class="btn" type="primary" loading="{{reviewing}}" disabled="{{reviewing || loading}}" bindtap="onApproveApplications">通过所选 {{selectedCount}} 人并绑定</button>
+      </view>
+      <button class="btn btn-plain" disabled="{{reviewing || loading}}" bindtap="loadMembers">刷新申请与成员</button>
+    </view>
+    <button class="btn btn-plain create-toggle" bindtap="onToggleCreate">{{showCreate ? '收起预建档案' : '需要提前建档？'}}</button>
+    <!-- 预建成员档案 -->
+    <view class="card" wx:if="{{showCreate}}">
       <view class="title">预建成员档案</view>
-      <view class="desc">先建立成员档案，再对其发放一次性邀请凭证完成微信绑定。</view>
+      <view class="desc">可先建立档案，待成员提交加入申请后，在审核时明确关联此档案。</view>
 
       <view class="field"
         ><view class="field-label">成员姓名</view
@@ -39,32 +74,6 @@
       </button>
     </view>
 
-    <!-- 一次性凭证展示 -->
-    <view class="card token-card" wx:if="{{issuedToken}}">
-      <view class="title">邀请凭证（仅显示一次）</view>
-      <view class="desc">请复制后离线交付给对应成员，关闭后将无法再次查看。</view>
-      <view class="token">{{issuedToken}}</view>
-      <button
-        hover-class="button-hover"
-        hover-start-time="0"
-        hover-stay-time="80"
-        class="btn"
-        type="primary"
-        bindtap="onCopyToken"
-      >
-        复制凭证
-      </button>
-      <button
-        hover-class="button-hover"
-        hover-start-time="0"
-        hover-stay-time="80"
-        class="btn btn-plain"
-        bindtap="onClearToken"
-      >
-        关闭
-      </button>
-    </view>
-
     <!-- 成员列表 -->
     <view class="card">
       <view class="section-top"
@@ -72,7 +81,7 @@
         ><text class="section-count">{{members.length}} 人</text></view
       >
       <view wx:if="{{loading && !members.length}}" class="checking">加载中…</view>
-      <view wx:elif="{{!members.length}}" class="checking">暂无成员，请先建档</view>
+      <view wx:elif="{{!members.length}}" class="checking">暂无成员，审核通过申请后自动建档</view>
       <view wx:else>
         <view class="member-row" wx:for="{{members}}" wx:key="_id">
           <view class="member-info">
@@ -94,17 +103,7 @@
             >
               调整
             </button>
-            <button
-              hover-class="button-hover"
-              hover-start-time="0"
-              hover-stay-time="80"
-              class="mini-btn"
-              size="mini"
-              bindtap="onIssue"
-              data-id="{{item._id}}"
-            >
-              发凭证
-            </button>
+
             <button
               hover-class="button-hover"
               hover-start-time="0"

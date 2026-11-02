@@ -1,3 +1,5 @@
+> CR-003（2026-11-02）身份准入的现行增量方案见 [plan.md](../005-member-join-approval/plan.md)：默认申请审核、自动建档绑定，增加受保护的 joinApplications 集合。下文凭证路径保留作兼容，未修改其他业务方案。
+
 # Implementation Plan: 融媒体中心部门对接微信小程序 V1
 
 **Branch**: `001-media-collaboration-v1` | **Date**: 2026-10-29 | **Spec**: [spec.md](./spec.md)
