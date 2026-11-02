@@ -5,11 +5,13 @@
 
 const { CODES, fail } = require('./shared/errors');
 const { hashToken, newToken } = require('./shared/token');
-const { bindingId, invitationId, bindCodeId } = require('./shared/ids');
+const { bindingId, invitationId, bindCodeId, joinApplicationId } = require('./shared/ids');
 const { INVITATION_STATUS, BINDING_STATUS, MEMBER_STATUS } = require('./shared/constants');
 const { writeAudit } = require('./shared/audit');
+const { writeNotify } = require('./shared/notify');
 const { resolveContext } = require('./shared/auth');
 const { toProfile } = require('./shared/profile');
+const join = require('./join');
 
 // 绑定码有效期：管理员须在此时间内完成线下核验与凭证发放（R04）。
 const BIND_CODE_TTL_MS = 15 * 60 * 1000;
@@ -36,7 +38,12 @@ const actions = {
     const bindings = await store.find('wechatBindings', { openid, status: BINDING_STATUS.ACTIVE });
     if (!bindings.length) {
       const code = await ensureBindCode(store, openid);
-      return { bound: false, bindCode: code.bindCode, bindCodeExpiresAt: code.bindCodeExpiresAt };
+      return {
+        bound: false,
+        bindCode: code.bindCode,
+        bindCodeExpiresAt: code.bindCodeExpiresAt,
+        application: await join.ownApplication(store, openid)
+      };
     }
     const member = await store.get('members', bindings[0].memberId);
     if (!member || member.status !== MEMBER_STATUS.ACTIVE) return { bound: false, disabled: true };
@@ -173,6 +180,41 @@ const actions = {
         });
         await t.update('members', memberId, { bindingOpenid: openid });
 
+        // CR-003：先申请、后使用旧凭证的成员同样移出待审队列。
+        const applicationId = joinApplicationId(openid);
+        const application = await t.get('joinApplications', applicationId);
+        if (application && application.status === 'pending') {
+          await t.update('joinApplications', applicationId, {
+            status: 'approved',
+            memberId,
+            department: member.department,
+            roles: member.roles,
+            linkMode: 'existing',
+            decidedAt: now,
+            decidedBy: inv.issuedBy,
+            reason: null
+          });
+          await writeAudit(t, {
+            actorId: memberId,
+            roleAtOp: member.roles || [],
+            type: 'join_approve',
+            objectType: 'joinApplication',
+            objectId: applicationId,
+            after: {
+              memberId,
+              version: application.version,
+              via: 'invitation',
+              approvedBy: inv.issuedBy
+            }
+          });
+          await writeNotify(t, {
+            eventId: 'join-approved:' + applicationId + ':' + application.version,
+            recipients: [memberId],
+            type: 'join_approved',
+            summary: { result: 'approved' }
+          });
+        }
+
         await writeAudit(t, {
           actorId: memberId,
           roleAtOp: member.roles || [],
@@ -291,4 +333,4 @@ const actions = {
   }
 };
 
-module.exports = { actions };
+module.exports = { actions: Object.assign(actions, join.actions) };

@@ -19,6 +19,26 @@
 .role-item checkbox {
   margin-right: 12rpx;
 }
+.application-row {
+  padding: 24rpx 0;
+  border-bottom: 1rpx solid var(--separator);
+}
+.application-select {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  gap: 16rpx;
+}
+.application-info { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.application-tools { display: flex; align-items: center; gap: 16rpx; margin-top: 12rpx; }
+.link-picker { flex: 1; min-width: 0; }
+.link-value { font-size: 25rpx; overflow-wrap: anywhere; }
+.link-hint { display: block; font-size: 22rpx; color: var(--label-secondary); margin-top: 4rpx; }
+.approval-panel { margin-top: 32rpx; padding-top: 28rpx; border-top: 1rpx solid var(--separator); }
+.approval-note { margin-top: 24rpx; }
+.empty-queue { padding: 32rpx 0 12rpx; color: var(--label-secondary); }
+.empty-queue .desc { margin: 12rpx 0 0; }
+.create-toggle { margin-bottom: 28rpx; }
 .disabled-tag {
   font-size: 22rpx;
   margin-left: 12rpx;
@@ -28,17 +48,4 @@
   border-radius: 10rpx;
   font-weight: 400;
   white-space: nowrap;
-}
-.token-card {
-  border-color: var(--accent);
-}
-.token {
-  margin-top: 24rpx;
-  padding: 24rpx;
-  border-radius: 20rpx;
-  background: var(--surface-secondary);
-  color: var(--accent);
-  font-size: 27rpx;
-  font-family: 'SF Mono', Menlo, Consolas, monospace;
-  word-break: break-all;
 }

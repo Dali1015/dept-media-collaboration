@@ -7,37 +7,49 @@
   </view>
   <view class="checking" wx:if="{{checking}}">正在检查登录状态…</view>
   <view class="card login-card" wx:else>
-    <view class="title">欢迎加入协作</view>
+    <view wx:if="{{errorMessage}}" class="note-panel disabled-note">{{errorMessage}}</view>
     <view wx:if="{{disabled}}" class="note-panel disabled-note">该成员已停用，请联系管理员。</view>
     <view wx:elif="{{noRole}}" class="note-panel">当前账号暂无可用身份，请联系管理员。</view>
     <block wx:else>
-      <view class="desc">使用管理员发放的一次性邀请凭证，完成微信身份绑定。</view>
-      <view wx:if="{{bindCode}}" class="bindcode">
-        <view class="bindcode-label"><text class="step-number">1</text>将我的绑定码告诉管理员</view>
-        <view class="bindcode-value" selectable="true">{{bindCode}}</view>
-        <view class="bindcode-tip">用于核验本人身份 · 15 分钟内有效</view>
-        <view class="bindcode-tip">过期请重新进入本页刷新</view>
+      <block wx:if="{{application && application.status === 'pending'}}">
+        <view class="status-icon" aria-hidden="true">…</view>
+        <view class="title">申请已提交</view>
+        <view class="desc">{{application.name}}，请等待管理员审核。通过后即可进入协作工作台。</view>
+        <view class="note-panel">申请部门：{{departmentLabel}}<view>最终部门和角色由管理员审核确定。</view></view>
+      </block>
+      <block wx:elif="{{application && application.status === 'approved'}}">
+        <view class="title">申请已通过</view>
+        <view class="desc">如果仍无法进入，请联系管理员确认当前绑定状态。</view>
+      </block>
+      <block wx:else>
+        <view class="title">{{application ? '完善资料后重新申请' : '申请加入中心'}}</view>
+        <view class="desc">填写真实姓名和申请部门，管理员审核通过后，自动绑定当前微信。</view>
+        <view wx:if="{{application && application.status === 'rejected'}}" class="note-panel disabled-note">未通过原因：{{application.reason}}</view>
+        <view class="field"><view class="field-label">真实姓名</view>
+          <input class="input" placeholder="方便管理员确认你的身份" maxlength="40" value="{{name}}" bindinput="onNameInput" />
+        </view>
+        <view class="field"><view class="field-label">申请部门</view>
+          <picker range="{{deptOptions}}" range-key="label" bindchange="onDeptChange"><view class="picker-value">{{departmentLabel || '请选择申请部门'}}</view></picker>
+        </view>
+        <button class="btn" type="primary" loading="{{loading}}" disabled="{{loading || refreshing}}" bindtap="onSubmitApplication">{{application ? '重新提交申请' : '提交加入申请'}}</button>
+        <view class="bindcode-tip form-tip">提交申请不会立即获得内部权限。</view>
+      </block>
+      <button class="btn btn-plain" loading="{{refreshing}}" disabled="{{loading || refreshing}}" bindtap="onRefresh">{{application && application.status === 'pending' ? '刷新审核结果' : '刷新登录状态'}}</button>
+      <view class="legacy-section">
+        <button class="legacy-toggle" bindtap="onToggleLegacy">{{legacyOpen ? '收起邀请凭证入口' : '已有邀请凭证？'}}</button>
+        <view wx:if="{{legacyOpen}}">
+          <view class="bindcode-tip">已发出的邀请凭证仍可使用。</view>
+          <view wx:if="{{bindCode}}" class="bindcode">
+            <view class="bindcode-label">旧凭证核验使用的绑定码</view>
+            <view class="bindcode-value" selectable="true">{{bindCode}}</view>
+            <view class="bindcode-tip">15 分钟内有效；过期请刷新状态。</view>
+          </view>
+          <view class="field"><view class="field-label">邀请凭证</view>
+            <input class="input" placeholder="粘贴已有邀请凭证" value="{{token}}" bindinput="onTokenInput" />
+          </view>
+          <button class="btn btn-plain" loading="{{loading}}" disabled="{{loading || refreshing}}" bindtap="onBind">使用已有凭证绑定</button>
+        </view>
       </view>
-      <view class="field">
-        <view class="field-label"><text class="step-number">2</text>输入邀请凭证</view>
-        <input
-          class="input"
-          placeholder="粘贴管理员发放的凭证"
-          value="{{token}}"
-          bindinput="onTokenInput"
-        />
-      </view>
-      <button
-        hover-class="button-hover"
-        hover-start-time="0"
-        hover-stay-time="80"
-        class="btn"
-        type="primary"
-        loading="{{loading}}"
-        bindtap="onBind"
-      >
-        绑定并登录
-      </button>
     </block>
   </view>
   <view class="login-footer">仅限内部授权成员使用</view>

@@ -19,6 +19,14 @@ function bindingId(openid) {
   return shortId('binding:' + openid);
 }
 
+function joinApplicationId(openid) {
+  return shortId('join:' + openid);
+}
+
+function joinMemberId(applicationId) {
+  return shortId('join-member:' + applicationId);
+}
+
 /** 邀请凭证记录（由 token 摘要派生，绑定事务内可直接按 ID 读取）。 */
 function invitationId(tokenHash) {
   return shortId('invitation:' + tokenHash);
@@ -47,6 +55,8 @@ function checkStateId(taskId, memberId) {
 module.exports = {
   participantId,
   bindingId,
+  joinApplicationId,
+  joinMemberId,
   invitationId,
   exitRequestId,
   submissionId,

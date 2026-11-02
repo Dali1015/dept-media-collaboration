@@ -2,6 +2,8 @@ const session = require('../../utils/session');
 const notificationSvc = require('../../services/notification');
 
 const TYPE_LABELS = {
+  join_pending: '新成员待审核',
+  join_approved: '加入申请已通过',
   activity_submitted: '活动待审核',
   activity_reviewed: '活动审核结果',
   major_change_requested: '活动变更待复核',
@@ -52,6 +54,7 @@ function summarize(s) {
   return [
     s.taskName || s.activityName || (s.taskId ? '相关任务' : s.activityId ? '相关活动' : ''),
     s.memberName,
+    s.name,
     labels[s.decision || s.result || s.conclusion] || '',
     s.reason,
     s.anomaly

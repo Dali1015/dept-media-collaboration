@@ -9,7 +9,12 @@ const { canAccessAction } = require('./permission');
 const { writeAudit } = require('./audit');
 
 // 无需鉴权的 action。
-const OPEN_ACTIONS = ['auth.login', 'auth.bindInvitation', 'config.initFirstAdmin'];
+const OPEN_ACTIONS = [
+  'auth.login',
+  'auth.bindInvitation',
+  'auth.submitJoinApplication',
+  'config.initFirstAdmin'
+];
 
 /** R13：拒绝路径也写审计；审计失败不改变原始拒绝结果。 */
 async function writeDenied(store, action, ctx, reason) {

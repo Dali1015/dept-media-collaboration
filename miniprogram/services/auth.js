@@ -29,4 +29,30 @@ function profile() {
   return callFunction('auth', 'auth.profile');
 }
 
-module.exports = { login, profile, bindInvitation, issueInvitation, revokeInvitation };
+function submitJoinApplication(payload) {
+  return callFunction('auth', 'auth.submitJoinApplication', payload);
+}
+
+function listJoinApplications() {
+  return callFunction('auth', 'auth.listJoinApplications');
+}
+
+function approveJoinApplications(payload) {
+  return callFunction('auth', 'auth.approveJoinApplications', payload);
+}
+
+function rejectJoinApplication(payload) {
+  return callFunction('auth', 'auth.rejectJoinApplication', payload);
+}
+
+module.exports = {
+  login,
+  profile,
+  bindInvitation,
+  issueInvitation,
+  revokeInvitation,
+  submitJoinApplication,
+  listJoinApplications,
+  approveJoinApplications,
+  rejectJoinApplication
+};
