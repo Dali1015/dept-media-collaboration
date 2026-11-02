@@ -170,9 +170,14 @@ test('行政取消：标终态、停止未完成、保留已完成、终态待�
   // 已完成成果保留。
   expect((await store.get('submissions', 's1')).status).toBe('done');
 
-  // 通知去重发送给受影响成员。
+  // CL-008：通知行政、影像负责人和受影响成员，同事件按接收人去重。
   const notifs = await store.find('notifications', { eventId: 'activity-cancel:act1' });
-  expect(notifs.map((n) => n.recipientId).sort()).toEqual(['staff1', 'staff2']);
+  expect(notifs.map((n) => n.recipientId).sort()).toEqual([
+    'admin',
+    'director',
+    'staff1',
+    'staff2'
+  ]);
 
   // 审计只追加留痕。
   expect(

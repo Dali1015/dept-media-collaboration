@@ -126,7 +126,17 @@ function makeStore(driver, opts) {
     return driver.runTransaction(async (t) => fn(makeStore(t, { transactional: true })));
   }
 
-  return { get, find, findOne, insert, update, setDoc, updateWhere, createCollection, runTransaction };
+  return {
+    get,
+    find,
+    findOne,
+    insert,
+    update,
+    setDoc,
+    updateWhere,
+    createCollection,
+    runTransaction
+  };
 }
 
 module.exports = { getSdk, initCloud, getDatabase, getCallerOpenid, makeStore };

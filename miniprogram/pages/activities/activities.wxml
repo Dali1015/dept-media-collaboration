@@ -1,65 +1,356 @@
-<view class="page">
-  <view class="toolbar">
-    <button class="nav-btn" size="mini" bindtap="goReview">审核入口</button>
-    <button class="nav-btn" size="mini" bindtap="goAdmin">管理入口</button>
-  </view>
+<block wx:if="{{sessionReady && accessAllowed}}">
+  <view class="page">
+    <view class="hero">
+      <view class="eyebrow">融媒同频 · 协作空间</view>
+      <view class="page-title">活动对接</view>
+      <view class="page-subtitle">需求在这里汇合，进度在这里同步。</view>
+    </view>
+    <view class="toolbar">
+      <button
+        hover-class="button-hover"
+        hover-start-time="0"
+        hover-stay-time="80"
+        class="nav-btn"
+        size="mini"
+        wx:if="{{capabilities.reviewActivities}}"
+        bindtap="goReview"
+      >
+        <image class="nav-icon" src="/assets/icons/review.png" />活动审核<text class="nav-arrow"
+          >›</text
+        >
+      </button>
+      <button
+        hover-class="button-hover"
+        hover-start-time="0"
+        hover-stay-time="80"
+        class="nav-btn"
+        size="mini"
+        wx:if="{{capabilities.manageMembers}}"
+        bindtap="goAdmin"
+      >
+        <image class="nav-icon" src="/assets/icons/members.png" />成员管理<text class="nav-arrow"
+          >›</text
+        >
+      </button>
+    </view>
 
-  <!-- 新建 / 编辑表单 -->
-  <view class="card">
-    <view class="title">{{editingId ? '编辑活动' : '新建活动'}}</view>
-    <input class="input" placeholder="名称（必填）" value="{{name}}" data-field="name" bindinput="onInput" />
-    <input class="input" placeholder="形式（必填），如现场拍摄" value="{{form}}" data-field="form" bindinput="onInput" />
-    <input class="input" placeholder="时间（必填），如 2026-11-01" value="{{time}}" data-field="time" bindinput="onInput" />
-    <input class="input" placeholder="地点（必填）" value="{{place}}" data-field="place" bindinput="onInput" />
-    <input class="input" placeholder="主办部门（必填）" value="{{host}}" data-field="host" bindinput="onInput" />
-    <input class="input" placeholder="影像需求（必填），如照片+视频" value="{{mediaRequirement}}" data-field="mediaRequirement" bindinput="onInput" />
-    <input class="input" placeholder="外部对接信息（选填）" value="{{externalContact}}" data-field="externalContact" bindinput="onInput" />
-    <input class="input" placeholder="拍摄重点（选填）" value="{{shootingFocus}}" data-field="shootingFocus" bindinput="onInput" />
-    <input class="input" placeholder="素材用途（选填）" value="{{mediaUsage}}" data-field="mediaUsage" bindinput="onInput" />
-    <input class="input" placeholder="交付截止（选填）" value="{{deliverDeadline}}" data-field="deliverDeadline" bindinput="onInput" />
-    <input class="input" placeholder="附件说明（选填）" value="{{attachmentNote}}" data-field="attachmentNote" bindinput="onInput" />
-    <picker mode="selector" range="{{guidanceTypes}}" range-key="name" bindchange="onPickGuidanceType">
-      <view class="picker">{{guidanceTypeLabel || '指导类型（选填，用于匹配拍摄模板）'}}</view>
-    </picker>
-    <button class="btn" type="primary" loading="{{saving}}" bindtap="onSave">{{editingId ? '保存修改' : '创建活动'}}</button>
-    <button class="btn btn-plain" wx:if="{{editingId}}" bindtap="onNew">取消编辑</button>
-  </view>
-
-  <!-- R17：重大变更复核表单（仅修改需要复核的字段） -->
-  <view class="card" wx:if="{{majorEditingId}}">
-    <view class="title">重大变更复核</view>
-    <view class="desc">新约定确认前原生效要求保持不变；变更原因必填。</view>
-    <input class="input" placeholder="时间" value="{{majorTime}}" data-field="majorTime" bindinput="onInput" />
-    <input class="input" placeholder="地点" value="{{majorPlace}}" data-field="majorPlace" bindinput="onInput" />
-    <input class="input" placeholder="形式" value="{{majorForm}}" data-field="majorForm" bindinput="onInput" />
-    <input class="input" placeholder="影像需求" value="{{majorRequirement}}" data-field="majorRequirement" bindinput="onInput" />
-    <input class="input" placeholder="交付截止" value="{{majorDeadline}}" data-field="majorDeadline" bindinput="onInput" />
-    <input class="input" placeholder="变更原因（必填）" value="{{majorReason}}" data-field="majorReason" bindinput="onInput" />
-    <button class="btn" type="primary" bindtap="onSubmitMajorChange">提交复核</button>
-    <button class="btn btn-plain" bindtap="onCancelMajorChange">取消</button>
-  </view>
-
-  <!-- 活动列表 -->
-  <view class="card">
-    <view class="title">活动列表</view>
-    <view wx:if="{{loading}}" class="checking">加载中…</view>
-    <view wx:elif="{{!activities.length}}" class="checking">暂无活动，请先创建</view>
-    <view wx:else>
-      <view class="row" wx:for="{{activities}}" wx:key="_id">
-        <view class="row-info" bindtap="goDetail" data-id="{{item._id}}">
-          <view class="row-name">{{item.name}}</view>
-          <view class="row-meta">{{item.time}} · {{item.place}}</view>
-          <view class="row-status">{{item.reviewLabel}} · {{item.closeLabel}}</view>
-        </view>
-        <view class="row-actions">
-          <button wx:if="{{item.reviewStatus === 'draft' || item.reviewStatus === 'rejected' || item.reviewStatus === 'need_more'}}" class="mini-btn" size="mini" bindtap="onEdit" data-id="{{item._id}}">编辑</button>
-          <button wx:if="{{item.reviewStatus === 'draft' || item.reviewStatus === 'rejected' || item.reviewStatus === 'need_more'}}" class="mini-btn mini-btn-primary" size="mini" bindtap="onSubmit" data-id="{{item._id}}">提交审核</button>
-          <button wx:if="{{item.reviewStatus === 'accepted' && item.closeStatus === 'open'}}" class="mini-btn" size="mini" bindtap="onMajorChange" data-id="{{item._id}}">重大变更</button>
-          <button wx:if="{{item.closeStatus === 'open'}}" class="mini-btn mini-btn-danger" size="mini" bindtap="onCancel" data-id="{{item._id}}">取消</button>
-          <button wx:if="{{item.closeStatus === 'closed' && item.type !== 'supplement'}}" class="mini-btn" size="mini" bindtap="onSupplement" data-id="{{item._id}}">补充需求</button>
-          <button wx:if="{{item.type === 'supplement' && item.reviewStatus === 'pending_review'}}" class="mini-btn mini-btn-primary" size="mini" bindtap="onAcceptSupplement" data-id="{{item._id}}">承接</button>
+    <view class="card">
+      <view class="section-top"
+        ><view class="title">活动记录</view
+        ><text class="section-count">{{activities.length}} 条</text></view
+      >
+      <view wx:if="{{loading}}" class="checking">正在加载活动…</view>
+      <view wx:elif="{{!activities.length}}" class="empty-state">
+        <view class="empty-symbol" aria-hidden="true"></view>
+        <view class="empty-title">还没有活动记录</view>
+        <view class="empty-note"
+          >{{capabilities.manageActivities ? '在下方录入第一场活动，开始部门协作。' :
+          '行政提交活动后，会显示在这里。'}}</view
+        >
+      </view>
+      <view wx:else>
+        <view class="row" wx:for="{{activities}}" wx:key="_id">
+          <view class="row-info" bindtap="goDetail" data-id="{{item._id}}">
+            <view class="row-heading"
+              ><view class="row-name">{{item.name}}</view><text class="detail-arrow">›</text></view
+            >
+            <view class="row-meta">{{item.time}} · {{item.place}}</view>
+            <view class="badge-line">
+              <text class="badge badge-{{item.reviewStatus}}">{{item.reviewLabel}}</text>
+              <text class="badge badge-{{item.closeStatus}}">{{item.closeLabel}}</text>
+            </view>
+          </view>
+          <view class="row-actions">
+            <button
+              hover-class="button-hover"
+              hover-start-time="0"
+              hover-stay-time="80"
+              wx:if="{{capabilities.manageActivities && item.closeStatus === 'open' && item.type !== 'supplement' && (item.reviewStatus === 'draft' || item.reviewStatus === 'rejected' || item.reviewStatus === 'need_more')}}"
+              class="mini-btn"
+              size="mini"
+              bindtap="onEdit"
+              data-id="{{item._id}}"
+            >
+              编辑
+            </button>
+            <button
+              hover-class="button-hover"
+              hover-start-time="0"
+              hover-stay-time="80"
+              wx:if="{{capabilities.manageActivities && item.closeStatus === 'open' && item.type !== 'supplement' && (item.reviewStatus === 'draft' || item.reviewStatus === 'rejected' || item.reviewStatus === 'need_more')}}"
+              class="mini-btn mini-btn-primary"
+              size="mini"
+              bindtap="onSubmit"
+              data-id="{{item._id}}"
+            >
+              提交审核
+            </button>
+            <button
+              hover-class="button-hover"
+              hover-start-time="0"
+              hover-stay-time="80"
+              wx:if="{{capabilities.manageActivities && item.reviewStatus === 'accepted' && item.closeStatus === 'open'}}"
+              class="mini-btn"
+              size="mini"
+              bindtap="onMajorChange"
+              data-id="{{item._id}}"
+            >
+              重大变更
+            </button>
+            <button
+              hover-class="button-hover"
+              hover-start-time="0"
+              hover-stay-time="80"
+              wx:if="{{capabilities.manageActivities && item.closeStatus === 'open'}}"
+              class="mini-btn mini-btn-danger"
+              size="mini"
+              bindtap="onCancel"
+              data-id="{{item._id}}"
+            >
+              取消
+            </button>
+            <button
+              hover-class="button-hover"
+              hover-start-time="0"
+              hover-stay-time="80"
+              wx:if="{{capabilities.manageActivities && item.closeStatus === 'closed' && item.type !== 'supplement'}}"
+              class="mini-btn"
+              size="mini"
+              bindtap="onSupplement"
+              data-id="{{item._id}}"
+            >
+              补充需求
+            </button>
+            <button
+              hover-class="button-hover"
+              hover-start-time="0"
+              hover-stay-time="80"
+              wx:if="{{capabilities.manageTasks && item.closeStatus === 'open' && item.type === 'supplement' && item.reviewStatus === 'pending_review'}}"
+              class="mini-btn mini-btn-primary"
+              size="mini"
+              bindtap="onAcceptSupplement"
+              data-id="{{item._id}}"
+            >
+              承接
+            </button>
+          </view>
         </view>
       </view>
     </view>
+
+    <view class="card" wx:if="{{capabilities.manageActivities && majorEditingId}}">
+      <view class="section-top"
+        ><view class="title">重大变更复核</view
+        ><text class="badge badge-pending_review">待复核</text></view
+      >
+      <view class="desc">新约定确认前原生效要求保持不变；变更原因必填。</view>
+      <view class="field"
+        ><view class="field-label">活动时间</view
+        ><input
+          class="input"
+          placeholder="时间"
+          value="{{majorTime}}"
+          data-field="majorTime"
+          bindinput="onInput"
+      /></view>
+      <view class="field"
+        ><view class="field-label">活动地点</view
+        ><input
+          class="input"
+          placeholder="地点"
+          value="{{majorPlace}}"
+          data-field="majorPlace"
+          bindinput="onInput"
+      /></view>
+      <view class="field"
+        ><view class="field-label">活动形式</view
+        ><input
+          class="input"
+          placeholder="形式"
+          value="{{majorForm}}"
+          data-field="majorForm"
+          bindinput="onInput"
+      /></view>
+      <view class="field"
+        ><view class="field-label">影像需求</view
+        ><input
+          class="input"
+          placeholder="影像需求"
+          value="{{majorRequirement}}"
+          data-field="majorRequirement"
+          bindinput="onInput"
+      /></view>
+      <view class="field"
+        ><view class="field-label">交付截止</view
+        ><input
+          class="input"
+          placeholder="交付截止"
+          value="{{majorDeadline}}"
+          data-field="majorDeadline"
+          bindinput="onInput"
+      /></view>
+      <view class="field"
+        ><view class="field-label">变更原因<text class="field-note">必填</text></view
+        ><input
+          class="input"
+          placeholder="说明这次调整的原因"
+          value="{{majorReason}}"
+          data-field="majorReason"
+          bindinput="onInput"
+      /></view>
+      <button
+        hover-class="button-hover"
+        hover-start-time="0"
+        hover-stay-time="80"
+        class="btn"
+        type="primary"
+        bindtap="onSubmitMajorChange"
+      >
+        提交复核
+      </button>
+      <button
+        hover-class="button-hover"
+        hover-start-time="0"
+        hover-stay-time="80"
+        class="btn btn-plain"
+        bindtap="onCancelMajorChange"
+      >
+        取消
+      </button>
+    </view>
+
+    <view class="card" id="activity-form" wx:if="{{capabilities.manageActivities}}">
+      <view class="title">{{editingId ? '编辑活动' : '新建活动'}}</view>
+      <view class="section-caption">整理活动信息，让后续拍摄安排更清楚。</view>
+      <view class="field"
+        ><view class="field-label">活动名称<text class="field-note">必填</text></view
+        ><input
+          class="input"
+          placeholder="为这场活动起个名称"
+          value="{{name}}"
+          data-field="name"
+          bindinput="onInput"
+      /></view>
+      <view class="field"
+        ><view class="field-label">活动形式<text class="field-note">必填</text></view
+        ><input
+          class="input"
+          placeholder="例如现场拍摄"
+          value="{{form}}"
+          data-field="form"
+          bindinput="onInput"
+      /></view>
+      <view class="field"
+        ><view class="field-label">活动时间<text class="field-note">必填</text></view
+        ><input
+          class="input"
+          placeholder="例如 2026-11-01 14:00"
+          value="{{time}}"
+          data-field="time"
+          bindinput="onInput"
+      /></view>
+      <view class="field"
+        ><view class="field-label">活动地点<text class="field-note">必填</text></view
+        ><input
+          class="input"
+          placeholder="填写拍摄地点"
+          value="{{place}}"
+          data-field="place"
+          bindinput="onInput"
+      /></view>
+      <view class="field"
+        ><view class="field-label">主办部门<text class="field-note">必填</text></view
+        ><input
+          class="input"
+          placeholder="填写主办部门"
+          value="{{host}}"
+          data-field="host"
+          bindinput="onInput"
+      /></view>
+      <view class="field"
+        ><view class="field-label">影像需求<text class="field-note">必填</text></view
+        ><input
+          class="input"
+          placeholder="例如活动照片、现场视频"
+          value="{{mediaRequirement}}"
+          data-field="mediaRequirement"
+          bindinput="onInput"
+      /></view>
+      <view class="section-label">对接与交付 · 以下选填</view>
+      <view class="field"
+        ><view class="field-label">外部对接信息</view
+        ><input
+          class="input"
+          placeholder="对接人及联系说明"
+          value="{{externalContact}}"
+          data-field="externalContact"
+          bindinput="onInput"
+      /></view>
+      <view class="field"
+        ><view class="field-label">拍摄重点</view
+        ><input
+          class="input"
+          placeholder="需要特别关注的环节或画面"
+          value="{{shootingFocus}}"
+          data-field="shootingFocus"
+          bindinput="onInput"
+      /></view>
+      <view class="field"
+        ><view class="field-label">素材用途</view
+        ><input
+          class="input"
+          placeholder="说明照片或视频的用途"
+          value="{{mediaUsage}}"
+          data-field="mediaUsage"
+          bindinput="onInput"
+      /></view>
+      <view class="field"
+        ><view class="field-label">交付截止</view
+        ><input
+          class="input"
+          placeholder="填写期望交付时间"
+          value="{{deliverDeadline}}"
+          data-field="deliverDeadline"
+          bindinput="onInput"
+      /></view>
+      <view class="field"
+        ><view class="field-label">附件说明</view
+        ><input
+          class="input"
+          placeholder="补充附件相关说明"
+          value="{{attachmentNote}}"
+          data-field="attachmentNote"
+          bindinput="onInput"
+      /></view>
+
+      <button
+        hover-class="button-hover"
+        hover-start-time="0"
+        hover-stay-time="80"
+        class="btn"
+        type="primary"
+        loading="{{saving}}"
+        bindtap="onSave"
+      >
+        {{editingId ? '保存修改' : '创建活动'}}
+      </button>
+      <button
+        hover-class="button-hover"
+        hover-start-time="0"
+        hover-stay-time="80"
+        class="btn btn-plain"
+        wx:if="{{editingId}}"
+        bindtap="onNew"
+      >
+        取消编辑
+      </button>
+    </view>
   </view>
-</view>
+</block>
+<view wx:elif="{{sessionReady}}" class="page"
+  ><view class="card"
+    ><view class="title">无法进入此页面</view><view class="desc">{{accessMessage}}</view
+    ><button class="btn" bindtap="goHome">返回我的工作台</button></view
+  ></view
+>
+<view wx:else class="page"><view class="checking">正在确认身份…</view></view>

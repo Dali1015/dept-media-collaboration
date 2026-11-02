@@ -13,11 +13,12 @@ const {
   ACTIVITY_CLOSE,
   TASK_EXEC,
   PARTICIPANT_STATE,
-  EXIT_STATUS
+  EXIT_STATUS,
+  ROLES
 } = require('./shared/constants');
 const { participantId } = require('./shared/ids');
 const { writeAudit } = require('./shared/audit');
-const { writeNotify } = require('./shared/notify');
+const { writeNotify, roleRecipients } = require('./shared/notify');
 const { OBJECTS, cropDoc } = require('./shared/permission');
 const { unionIds, judgeAndClose, collectTaskIds } = require('./shared/autoClose');
 
@@ -33,16 +34,26 @@ const CONTENT_FIELDS = [
   'shootingFocus',
   'mediaUsage',
   'deliverDeadline',
-  'attachmentNote',
-  'guidanceTypeId'
+  'attachmentNote'
 ];
 
 // 已承接后发生改变须先复核的「重大」字段（CL-011：时间/地点/形式/影像范围/对外交付截止）。
 const MAJOR_FIELDS = ['time', 'place', 'form', 'mediaRequirement', 'deliverDeadline'];
 
 function assertFieldsSubset(fields) {
+  assertNoGuidanceFields(fields);
   for (const k of Object.keys(fields)) {
     if (CONTENT_FIELDS.indexOf(k) < 0) fail(CODES.GEN_INVALID, 'disallowed field: ' + k);
+  }
+}
+
+function assertNoGuidanceFields(fields) {
+  if (
+    ['guidanceTypeId', 'guidanceTemplateId', 'guidanceSelectedBy', 'guidanceSelectedAt'].some(
+      (key) => Object.prototype.hasOwnProperty.call(fields || {}, key)
+    )
+  ) {
+    fail(CODES.AUTH_DENIED, 'shooting guidance is managed by the image director');
   }
 }
 
@@ -50,13 +61,6 @@ async function getActivity(store, activityId) {
   const a = await store.get('activities', activityId);
   if (!a) fail(CODES.GEN_INVALID, 'activity not found');
   return a;
-}
-
-/** CR001-FR-006：指导类型必须存在；停用类型允许保留在活动上，发布时按未匹配处理。 */
-async function assertGuidanceType(store, typeId) {
-  if (!typeId) return;
-  const t = await store.get('guidanceTypes', typeId);
-  if (!t) fail(CODES.GUIDE_TYPE_INVALID, 'guidance type not found');
 }
 
 function assertOpen(a) {
@@ -78,6 +82,7 @@ const actions = {
 
   /** ACT-001/002/003：行政录入活动对接单，初始为 draft。 */
   'activity.createActivity': async (store, ctx, args) => {
+    assertNoGuidanceFields(args);
     const required = ['name', 'form', 'time', 'place', 'host', 'mediaRequirement'];
     for (const k of required) {
       if (!args || args[k] === undefined || args[k] === '')
@@ -87,9 +92,6 @@ const actions = {
     CONTENT_FIELDS.forEach((k) => {
       if (args[k] !== undefined) fields[k] = args[k];
     });
-    const guidanceTypeId = fields.guidanceTypeId || null;
-    await assertGuidanceType(store, guidanceTypeId);
-    fields.guidanceTypeId = guidanceTypeId;
     const activity = await store.insert(
       'activities',
       Object.assign({}, fields, {
@@ -126,10 +128,6 @@ const actions = {
       fail(CODES.GEN_INVALID, 'fields required');
     }
     assertFieldsSubset(fields);
-    if (fields.guidanceTypeId !== undefined) {
-      fields.guidanceTypeId = fields.guidanceTypeId || null;
-      await assertGuidanceType(store, fields.guidanceTypeId);
-    }
     const a = await getActivity(store, activityId);
     assertOpen(a);
     if (a.reviewStatus === ACTIVITY_REVIEW.PENDING_REVIEW) {
@@ -160,115 +158,197 @@ const actions = {
     return {};
   },
 
+  /** CR002：负责人安排任务时选择模板；发布快照独立保留。 */
+  'activity.selectGuidanceTemplate': async (store, ctx, args) => {
+    const { activityId, templateId } = args || {};
+    if (!activityId || (templateId !== null && typeof templateId !== 'string'))
+      fail(CODES.GEN_INVALID, 'activityId and templateId required');
+    return store.runTransaction(async (tx) => {
+      const a = await getActivity(tx, activityId);
+      assertOpen(a);
+      const pendingSupplement =
+        a.type === ACTIVITY_TYPE.SUPPLEMENT && a.reviewStatus === ACTIVITY_REVIEW.PENDING_REVIEW;
+      if (a.reviewStatus !== ACTIVITY_REVIEW.ACCEPTED && !pendingSupplement)
+        fail(CODES.ACT_NOT_ACCEPTED, 'activity not ready for task arrangement');
+      if (a.majorChangeStatus === MAJOR_CHANGE.PENDING)
+        fail(CODES.ACT_BAD_STATE, 'major change pending');
+      let template = null;
+      if (templateId !== null) {
+        template = await tx.get('guidanceTemplates', templateId);
+        const type = template && (await tx.get('guidanceTypes', template.typeId));
+        const enabled = template && (await tx.get('guidanceEnabled', template.typeId));
+        if (
+          !template ||
+          template.status !== 'enabled' ||
+          !type ||
+          type.status !== 'active' ||
+          !enabled ||
+          enabled.templateId !== templateId
+        )
+          fail(CODES.GUIDE_BAD_STATE, 'select a currently enabled template');
+      }
+      const patch = {
+        guidanceTypeId: template ? template.typeId : null,
+        guidanceTemplateId: templateId,
+        guidanceSelectedBy: ctx.memberId,
+        guidanceSelectedAt: new Date()
+      };
+      await tx.update('activities', activityId, patch);
+      await writeAudit(tx, {
+        actorId: ctx.memberId,
+        roleAtOp: ctx.roles,
+        type: 'activity_guidance_selected',
+        objectType: 'activity',
+        objectId: activityId,
+        result: 'success',
+        before: {
+          guidanceTypeId: a.guidanceTypeId || null,
+          guidanceTemplateId: a.guidanceTemplateId || null
+        },
+        after: patch
+      });
+      return patch;
+    });
+  },
+
   /** ACT-004、CL-011：行政提交待审核（首次提交，或补充/拒绝后重提）。 */
   'activity.submitReview': async (store, ctx, args) => {
-    const { activityId } = args || {};
-    if (!activityId) fail(CODES.GEN_INVALID, 'activityId required');
-    const a = await getActivity(store, activityId);
-    assertOpen(a);
-    const submittable = [
-      ACTIVITY_REVIEW.DRAFT,
-      ACTIVITY_REVIEW.REJECTED,
-      ACTIVITY_REVIEW.NEED_MORE
-    ];
-    if (submittable.indexOf(a.reviewStatus) < 0) {
-      fail(CODES.ACT_BAD_STATE, 'not submittable');
-    }
-    await store.update('activities', activityId, { reviewStatus: ACTIVITY_REVIEW.PENDING_REVIEW });
-    await writeAudit(store, {
-      actorId: ctx.memberId,
-      roleAtOp: ctx.roles,
-      type: 'activity_submit_review',
-      objectType: 'activity',
-      objectId: activityId,
-      result: 'success',
-      before: { reviewStatus: a.reviewStatus },
-      after: { reviewStatus: ACTIVITY_REVIEW.PENDING_REVIEW }
+    const directors = await roleRecipients(store, [ROLES.IMAGE_DIRECTOR]);
+    return store.runTransaction(async (tx) => {
+      const { activityId } = args || {};
+      if (!activityId) fail(CODES.GEN_INVALID, 'activityId required');
+      const a = await getActivity(tx, activityId);
+      assertOpen(a);
+      const submittable = [
+        ACTIVITY_REVIEW.DRAFT,
+        ACTIVITY_REVIEW.REJECTED,
+        ACTIVITY_REVIEW.NEED_MORE
+      ];
+      if (submittable.indexOf(a.reviewStatus) < 0) {
+        fail(CODES.ACT_BAD_STATE, 'not submittable');
+      }
+      await tx.update('activities', activityId, { reviewStatus: ACTIVITY_REVIEW.PENDING_REVIEW });
+      await writeAudit(tx, {
+        actorId: ctx.memberId,
+        roleAtOp: ctx.roles,
+        type: 'activity_submit_review',
+        objectType: 'activity',
+        objectId: activityId,
+        result: 'success',
+        before: { reviewStatus: a.reviewStatus },
+        after: { reviewStatus: ACTIVITY_REVIEW.PENDING_REVIEW }
+      });
+      await writeNotify(tx, {
+        eventId: 'activity-submit:' + activityId + ':' + (a.reviewRound || 0),
+        recipients: directors,
+        type: 'activity_submitted',
+        summary: { activityId, activityName: a.name }
+      });
+      await tx.update('activities', activityId, { reviewRound: (a.reviewRound || 0) + 1 });
+      return {};
     });
-    return {};
   },
 
   /** ACT-004、CL-011：负责人三类审核决定（承接/拒绝/补充）并留痕。 */
   'activity.reviewDecision': async (store, ctx, args) => {
-    const { activityId, decision, reason } = args || {};
-    if (!activityId) fail(CODES.GEN_INVALID, 'activityId required');
-    const values = Object.values(ACTIVITY_DECISION);
-    if (values.indexOf(decision) < 0) fail(CODES.GEN_INVALID, 'invalid decision');
-    const a = await getActivity(store, activityId);
-    if (a.reviewStatus !== ACTIVITY_REVIEW.PENDING_REVIEW)
-      fail(CODES.ACT_BAD_STATE, 'not pending review');
-    if (
-      (decision === ACTIVITY_DECISION.REJECT || decision === ACTIVITY_DECISION.NEED_MORE) &&
-      !reason
-    ) {
-      fail(CODES.GEN_INVALID, 'reason required');
-    }
-    const next = {
-      [ACTIVITY_DECISION.ACCEPT]: ACTIVITY_REVIEW.ACCEPTED,
-      [ACTIVITY_DECISION.REJECT]: ACTIVITY_REVIEW.REJECTED,
-      [ACTIVITY_DECISION.NEED_MORE]: ACTIVITY_REVIEW.NEED_MORE
-    }[decision];
-    await store.update('activities', activityId, { reviewStatus: next });
-    await store.insert('activityDecisions', {
-      activityId,
-      kind: 'review',
-      decision,
-      reason: reason || null,
-      before: { reviewStatus: ACTIVITY_REVIEW.PENDING_REVIEW },
-      after: { reviewStatus: next },
-      decidedBy: ctx.memberId,
-      decidedAt: new Date()
+    return store.runTransaction(async (tx) => {
+      const { activityId, decision, reason } = args || {};
+      if (!activityId) fail(CODES.GEN_INVALID, 'activityId required');
+      const values = Object.values(ACTIVITY_DECISION);
+      if (values.indexOf(decision) < 0) fail(CODES.GEN_INVALID, 'invalid decision');
+      const a = await getActivity(tx, activityId);
+      if (a.reviewStatus !== ACTIVITY_REVIEW.PENDING_REVIEW)
+        fail(CODES.ACT_BAD_STATE, 'not pending review');
+      if (
+        (decision === ACTIVITY_DECISION.REJECT || decision === ACTIVITY_DECISION.NEED_MORE) &&
+        !reason
+      ) {
+        fail(CODES.GEN_INVALID, 'reason required');
+      }
+      const next = {
+        [ACTIVITY_DECISION.ACCEPT]: ACTIVITY_REVIEW.ACCEPTED,
+        [ACTIVITY_DECISION.REJECT]: ACTIVITY_REVIEW.REJECTED,
+        [ACTIVITY_DECISION.NEED_MORE]: ACTIVITY_REVIEW.NEED_MORE
+      }[decision];
+      await tx.update('activities', activityId, { reviewStatus: next });
+      await tx.insert('activityDecisions', {
+        activityId,
+        kind: 'review',
+        decision,
+        reason: reason || null,
+        before: { reviewStatus: ACTIVITY_REVIEW.PENDING_REVIEW },
+        after: { reviewStatus: next },
+        decidedBy: ctx.memberId,
+        decidedAt: new Date()
+      });
+      await writeAudit(tx, {
+        actorId: ctx.memberId,
+        roleAtOp: ctx.roles,
+        type: 'activity_review_decision',
+        objectType: 'activity',
+        objectId: activityId,
+        result: 'success',
+        before: { reviewStatus: ACTIVITY_REVIEW.PENDING_REVIEW },
+        after: { reviewStatus: next, decision },
+        reason: reason || null
+      });
+      await writeNotify(tx, {
+        eventId: 'activity-review:' + activityId + ':' + (a.reviewRound || 0),
+        recipients: [a.createdBy],
+        type: 'activity_reviewed',
+        summary: { activityId, activityName: a.name, decision, reason: reason || null }
+      });
+      return {};
     });
-    await writeAudit(store, {
-      actorId: ctx.memberId,
-      roleAtOp: ctx.roles,
-      type: 'activity_review_decision',
-      objectType: 'activity',
-      objectId: activityId,
-      result: 'success',
-      before: { reviewStatus: ACTIVITY_REVIEW.PENDING_REVIEW },
-      after: { reviewStatus: next, decision },
-      reason: reason || null
-    });
-    return {};
   },
 
   /** ACT-005、CL-011：行政提交重大变更复核（带前后内容与原因），原生效要求暂时保留。 */
   'activity.submitMajorChange': async (store, ctx, args) => {
-    const { activityId, before, after, reason } = args || {};
-    if (!activityId) fail(CODES.GEN_INVALID, 'activityId required');
-    const a = await getActivity(store, activityId);
-    assertOpen(a);
-    if (a.reviewStatus !== ACTIVITY_REVIEW.ACCEPTED) fail(CODES.ACT_NOT_ACCEPTED, 'not accepted');
-    if (a.majorChangeStatus === MAJOR_CHANGE.PENDING)
-      fail(CODES.ACT_BAD_STATE, 'major change already pending');
-    if (!reason) fail(CODES.GEN_INVALID, 'reason required');
-    if (!before || !after || typeof before !== 'object' || typeof after !== 'object') {
-      fail(CODES.GEN_INVALID, 'before/after required');
-    }
-    assertFieldsSubset(after);
-    await store.update('activities', activityId, {
-      majorChangeStatus: MAJOR_CHANGE.PENDING,
-      majorChangeRequest: {
+    const directors = await roleRecipients(store, [ROLES.IMAGE_DIRECTOR]);
+    return store.runTransaction(async (tx) => {
+      const { activityId, before, after, reason } = args || {};
+      if (!activityId) fail(CODES.GEN_INVALID, 'activityId required');
+      const a = await getActivity(tx, activityId);
+      assertOpen(a);
+      if (a.reviewStatus !== ACTIVITY_REVIEW.ACCEPTED) fail(CODES.ACT_NOT_ACCEPTED, 'not accepted');
+      if (a.majorChangeStatus === MAJOR_CHANGE.PENDING)
+        fail(CODES.ACT_BAD_STATE, 'major change already pending');
+      if (!reason) fail(CODES.GEN_INVALID, 'reason required');
+      if (!before || !after || typeof before !== 'object' || typeof after !== 'object') {
+        fail(CODES.GEN_INVALID, 'before/after required');
+      }
+      assertFieldsSubset(after);
+      await tx.update('activities', activityId, {
+        majorChangeStatus: MAJOR_CHANGE.PENDING,
+        majorChangeRequest: {
+          before,
+          after,
+          reason,
+          submittedBy: ctx.memberId,
+          submittedAt: new Date()
+        }
+      });
+      await writeAudit(tx, {
+        actorId: ctx.memberId,
+        roleAtOp: ctx.roles,
+        type: 'activity_major_change_submit',
+        objectType: 'activity',
+        objectId: activityId,
+        result: 'success',
         before,
         after,
-        reason,
-        submittedBy: ctx.memberId,
-        submittedAt: new Date()
-      }
+        reason
+      });
+      const round = (a.majorChangeRound || 0) + 1;
+      await tx.update('activities', activityId, { majorChangeRound: round });
+      await writeNotify(tx, {
+        eventId: 'major-change-submit:' + activityId + ':' + round,
+        recipients: directors,
+        type: 'major_change_requested',
+        summary: { activityId, activityName: a.name, reason }
+      });
+      return {};
     });
-    await writeAudit(store, {
-      actorId: ctx.memberId,
-      roleAtOp: ctx.roles,
-      type: 'activity_major_change_submit',
-      objectType: 'activity',
-      objectId: activityId,
-      result: 'success',
-      before,
-      after,
-      reason
-    });
-    return {};
   },
 
   /** ACT-005、CL-011、R11：负责人复核重大变更；通过整体生效，拒绝保留原要求，并重算自动关闭。 */
@@ -332,6 +412,12 @@ const actions = {
         decidedAt: new Date()
       });
 
+      await writeNotify(tx, {
+        eventId: 'major-change-review:' + activityId + ':' + (a.majorChangeRound || 0),
+        recipients: [req.submittedBy, a.createdBy],
+        type: 'major_change_reviewed',
+        summary: { activityId, activityName: a.name, decision, reason: reason || null }
+      });
       // R11：变更决定解除阻塞后，若其余关闭条件满足应立即自动关闭（含拒绝保留原要求）。
       await judgeAndClose(tx, activityId, taskIds, {
         actorId: ctx.memberId,
@@ -360,6 +446,10 @@ const actions = {
     if (!activityId) fail(CODES.GEN_INVALID, 'activityId required');
 
     // 事务只支持 doc 操作：事务外查询任务与关联记录，事务内按 ID 重读并重验（R02）。
+    const coordinators = await roleRecipients(store, [
+      ROLES.ADMIN_DEPARTMENT,
+      ROLES.IMAGE_DIRECTOR
+    ]);
     const tasksPreview = await store.find('tasks', { activityId });
     const participantsPreview = await store.find('taskParticipants', {});
     const pendingExitPreview = await store.find('exitRequests', { status: EXIT_STATUS.PENDING });
@@ -381,6 +471,9 @@ const actions = {
         tasksPreview.map((t) => t._id)
       );
       const recipients = {};
+      coordinators.concat(a.createdBy || []).forEach((id) => {
+        recipients[id] = true;
+      });
       for (const id of taskIds) {
         const t = await tx.get('tasks', id);
         if (!t || t.activityId !== activityId) continue;
@@ -467,7 +560,7 @@ const actions = {
         eventId: 'activity-cancel:' + activityId,
         recipients: Object.keys(recipients),
         type: 'activity_cancelled',
-        summary: { activityId, reason: reason || null }
+        summary: { activityId, activityName: a.name, reason: reason || null }
       });
 
       await writeAudit(tx, {

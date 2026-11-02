@@ -1,0 +1,58 @@
+/* Apple design tokens adapted for native WeChat pages. */
+page {
+  --bg: #f5f5f7;
+  --surface: #ffffff;
+  --surface-secondary: #f0f1f5;
+  --surface-tinted: #edf3fc;
+  --label: #1d1d1f;
+  --label-secondary: #626570;
+  --label-tertiary: #6e727c;
+  --accent: #0066d6;
+  --accent-soft: #e9f1ff;
+  --on-accent: #ffffff;
+  --success: #187144;
+  --success-soft: #e9f5ee;
+  --warning: #8b5600;
+  --warning-soft: #fff3dc;
+  --danger: #b42e37;
+  --danger-soft: #fff0f1;
+  --separator: #e5e7ec;
+  --rim: rgba(255, 255, 255, 0.9);
+  --material: rgba(255, 255, 255, 0.88);
+  --shadow: 0 4rpx 16rpx rgba(20, 32, 56, 0.025), 0 1rpx 3rpx rgba(20, 32, 56, 0.035);
+  --radius-card: 36rpx;
+  --radius-control: 24rpx;
+  --space-1: 8rpx;
+  --space-2: 16rpx;
+  --space-3: 24rpx;
+  --space-4: 32rpx;
+  --space-5: 40rpx;
+  --font:
+    -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei',
+    sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  page {
+    --bg: #000000;
+    --surface: #1c1c1e;
+    --surface-secondary: #2c2c2e;
+    --surface-tinted: #162435;
+    --label: #f5f5f7;
+    --label-secondary: #b0b2bb;
+    --label-tertiary: #a2a5b0;
+    --accent: #78b7ff;
+    --accent-soft: #172e4c;
+    --on-accent: #071a32;
+    --success: #79d6a2;
+    --success-soft: #153729;
+    --warning: #f0c575;
+    --warning-soft: #392b14;
+    --danger: #ff9ba5;
+    --danger-soft: #422127;
+    --separator: #38383d;
+    --rim: rgba(255, 255, 255, 0.08);
+    --material: rgba(28, 28, 30, 0.94);
+    --shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.15);
+  }
+}

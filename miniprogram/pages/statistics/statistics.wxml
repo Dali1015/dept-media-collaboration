@@ -1,48 +1,109 @@
-<view class="page">
-  <picker mode="date" fields="month" value="{{month}}" bindchange="onMonthChange">
-    <view class="month-bar">{{month}} 月 ▾</view>
-  </picker>
-
-  <view wx:if="{{loading}}" class="checking">加载中…</view>
-
-  <view wx:elif="{{staffOnly}}" class="card">
-    <view class="title">本人参与（干事视角）</view>
-    <view class="stat-line">参与任务：{{participation.pairs}} 项</view>
-    <view class="hint">业务汇总仅对行政部与影像部负责人开放</view>
+<block wx:if="{{sessionReady && accessAllowed}}">
+  <view class="page">
+    <view class="hero">
+      <view class="eyebrow">融媒同频 · 数据</view>
+      <view class="page-title">工作概览</view>
+      <view class="page-subtitle">回看每个月的活动、任务与成员参与。</view>
+    </view>
+    <picker mode="date" fields="month" value="{{month}}" bindchange="onMonthChange">
+      <view class="month-bar"
+        ><view
+          ><text class="month-label">统计月份</text><text class="month-value">{{month}}</text></view
+        ><text class="month-action">切换月份 ⌄</text></view
+      >
+    </picker>
+    <view wx:if="{{loading}}" class="checking">正在整理本月数据…</view>
+    <view wx:elif="{{staffOnly}}" class="card">
+      <view class="title">我的参与</view>
+      <view class="personal-number"
+        >{{participation.pairs}}<text class="metric-unit">项任务</text></view
+      >
+      <view class="note-panel">业务汇总仅对行政部与影像部负责人开放。</view>
+    </view>
+    <block wx:else>
+      <view class="card completion-card">
+        <view class="completion-heading"
+          ><view class="title">任务完成率</view><text class="badge">本月</text></view
+        >
+        <view class="rate-number"
+          >{{completionRate && completionRate.denominator ? completionRate.rate : '—'}}<text
+            wx:if="{{completionRate && completionRate.denominator}}"
+            class="percent"
+            >%</text
+          ></view
+        >
+        <view class="rate-desc">{{rateText || '暂无可统计数据'}}</view>
+        <progress
+          wx:if="{{completionRate && completionRate.denominator}}"
+          percent="{{completionRate.rate}}"
+          stroke-width="6"
+          activeColor="#0066d6"
+          backgroundColor="#dfe5ef"
+          border-radius="6"
+        />
+      </view>
+      <view class="card">
+        <view class="title">活动分布</view>
+        <view class="stats">
+          <view class="stat"
+            ><view class="stat-num">{{activities.total}}</view
+            ><view class="stat-label">活动总数</view></view
+          >
+          <view class="stat"
+            ><view class="stat-num">{{activities.open}}</view
+            ><view class="stat-label">进行中</view></view
+          >
+          <view class="stat"
+            ><view class="stat-num">{{activities.closed}}</view
+            ><view class="stat-label">正常关闭</view></view
+          >
+          <view class="stat"
+            ><view class="stat-num">{{activities.cancelled}}</view
+            ><view class="stat-label">已取消</view></view
+          >
+        </view>
+      </view>
+      <view class="card">
+        <view class="title">任务分布</view>
+        <view class="stats">
+          <view class="stat"
+            ><view class="stat-num">{{tasks.total}}</view
+            ><view class="stat-label">发布总数</view></view
+          >
+          <view class="stat"
+            ><view class="stat-num">{{tasks.supplement}}</view
+            ><view class="stat-label">补充任务</view></view
+          >
+          <view class="stat"
+            ><view class="stat-num">{{tasks.cancelled}}</view
+            ><view class="stat-label">已取消</view></view
+          >
+          <view class="stat"
+            ><view class="stat-num">{{tasks.removed}}</view
+            ><view class="stat-label">已移出</view></view
+          >
+        </view>
+      </view>
+      <view class="card">
+        <view class="title">成员参与</view>
+        <view class="stats">
+          <view class="stat"
+            ><view class="stat-num">{{participation.members}}</view
+            ><view class="stat-label">去重成员</view></view
+          >
+          <view class="stat"
+            ><view class="stat-num">{{participation.pairs}}</view
+            ><view class="stat-label">成员—任务组合</view></view
+          >
+        </view>
+      </view>
+    </block>
   </view>
-
-  <block wx:else>
-    <view class="card">
-      <view class="title">活动</view>
-      <view class="stats">
-        <view class="stat"><view class="stat-num">{{activities.total}}</view><view class="stat-label">总数</view></view>
-        <view class="stat"><view class="stat-num">{{activities.open}}</view><view class="stat-label">进行中</view></view>
-        <view class="stat"><view class="stat-num">{{activities.closed}}</view><view class="stat-label">正常关闭</view></view>
-        <view class="stat"><view class="stat-num">{{activities.cancelled}}</view><view class="stat-label">取消</view></view>
-      </view>
-    </view>
-
-    <view class="card">
-      <view class="title">任务</view>
-      <view class="stats">
-        <view class="stat"><view class="stat-num">{{tasks.total}}</view><view class="stat-label">发布总数</view></view>
-        <view class="stat"><view class="stat-num">{{tasks.supplement}}</view><view class="stat-label">补充</view></view>
-        <view class="stat"><view class="stat-num">{{tasks.cancelled}}</view><view class="stat-label">取消</view></view>
-        <view class="stat"><view class="stat-num">{{tasks.removed}}</view><view class="stat-label">移出</view></view>
-      </view>
-    </view>
-
-    <view class="card">
-      <view class="title">完成率</view>
-      <view class="stat-line">{{rateText}}</view>
-    </view>
-
-    <view class="card">
-      <view class="title">成员参与</view>
-      <view class="stats">
-        <view class="stat"><view class="stat-num">{{participation.members}}</view><view class="stat-label">去重成员</view></view>
-        <view class="stat"><view class="stat-num">{{participation.pairs}}</view><view class="stat-label">成员—任务组合</view></view>
-      </view>
-    </view>
-  </block>
-</view>
+</block>
+<view wx:elif="{{sessionReady}}" class="page"
+  ><view class="card"
+    ><view class="title">无法进入此页面</view><view class="desc">{{accessMessage}}</view
+    ><button class="btn" bindtap="goHome">返回我的工作台</button></view
+  ></view
+>
+<view wx:else class="page"><view class="checking">正在确认身份…</view></view>

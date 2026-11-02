@@ -21,7 +21,7 @@ const {
 } = require('./shared/constants');
 const { participantId, exitRequestId } = require('./shared/ids');
 const { writeAudit } = require('./shared/audit');
-const { writeNotify } = require('./shared/notify');
+const { writeNotify, roleRecipients } = require('./shared/notify');
 const { OBJECTS, cropDoc } = require('./shared/permission');
 
 function isActiveStaff(member) {
@@ -74,6 +74,7 @@ const actions = {
     if (!taskId) fail(CODES.GEN_INVALID, 'taskId required');
     const memberId = ctx.memberId;
     const pid = participantId(taskId, memberId);
+    const directors = await roleRecipients(store, [ROLES.IMAGE_DIRECTOR]);
 
     // 事务外查询：兼容历史随机 ID 参与记录；事务内按 ID 重读。
     const activePreview = await store.find('taskParticipants', {
@@ -145,10 +146,10 @@ const actions = {
       if (isFirst) await tx.update('taskParticipants', pid, { isDeliverOwner: true });
 
       await writeNotify(tx, {
-        eventId: 'claim:' + taskId + ':' + memberId,
-        recipients: [memberId],
+        eventId: 'claim:' + taskId + ':' + memberId + ':' + history.length,
+        recipients: [memberId].concat(directors),
         type: 'task_claimed',
-        summary: { taskId, activityId: t.activityId }
+        summary: { taskId, taskName: t.name, memberName: member.name, activityId: t.activityId }
       });
       await writeAudit(tx, {
         actorId: memberId,
@@ -169,6 +170,7 @@ const actions = {
     if (!taskId) fail(CODES.GEN_INVALID, 'taskId required');
     if (!reason) fail(CODES.GEN_INVALID, 'reason required');
     const memberId = ctx.memberId;
+    const directors = await roleRecipients(store, [ROLES.IMAGE_DIRECTOR]);
 
     // 事务外查询：参与者与待批申请（事务内按 ID 重读）。
     const participantPreview =
@@ -232,6 +234,12 @@ const actions = {
       await tx.update('tasks', taskId, {
         exitRequestSeq: seq,
         pendingExitRequestIds: pendingIds.concat(rid)
+      });
+      await writeNotify(tx, {
+        eventId: 'exit-request:' + rid,
+        recipients: directors,
+        type: 'exit_requested',
+        summary: { taskId, taskName: t.name, memberId, reason }
       });
 
       await writeAudit(tx, {

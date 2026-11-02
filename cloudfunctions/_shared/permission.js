@@ -45,7 +45,7 @@ const MATRIX = {
       'disabledAt',
       'disabledReason'
     ],
-    [ROLES.IMAGE_DIRECTOR]: ['name', 'department', 'roles', 'status'],
+    [ROLES.IMAGE_DIRECTOR]: ['_id', 'name', 'department', 'roles', 'status'],
     [ROLES.IMAGE_STAFF]: ['name', 'department']
   },
   [OBJECTS.INVITATION]: {
@@ -177,6 +177,7 @@ const MATRIX = {
 
 // 写/业务 action 所需角色（contracts/README.md「前置权限」）。任一命中即通过（兼任合并）。
 const ACTION_ROLES = {
+  'auth.profile': [ROLES.ADMIN, ROLES.ADMIN_DEPARTMENT, ROLES.IMAGE_DIRECTOR, ROLES.IMAGE_STAFF],
   'auth.issueInvitation': [ROLES.ADMIN],
   'auth.revokeInvitation': [ROLES.ADMIN],
   'auth.rebind': [ROLES.ADMIN],
@@ -193,6 +194,7 @@ const ACTION_ROLES = {
   'activity.cancelActivity': [ROLES.ADMIN_DEPARTMENT],
   'activity.reviewDecision': [ROLES.IMAGE_DIRECTOR],
   'activity.reviewMajorChange': [ROLES.IMAGE_DIRECTOR],
+  'activity.selectGuidanceTemplate': [ROLES.IMAGE_DIRECTOR],
   'task.list': [ROLES.ADMIN_DEPARTMENT, ROLES.IMAGE_DIRECTOR, ROLES.IMAGE_STAFF],
   'task.createTask': [ROLES.IMAGE_DIRECTOR],
   'task.publishFirstFullSet': [ROLES.IMAGE_DIRECTOR],
@@ -204,7 +206,7 @@ const ACTION_ROLES = {
   'claim.reviewExit': [ROLES.IMAGE_DIRECTOR],
   'claim.listExitRequests': [ROLES.IMAGE_DIRECTOR, ROLES.ADMIN_DEPARTMENT],
   'delivery.listSubmissions': [ROLES.IMAGE_DIRECTOR, ROLES.ADMIN_DEPARTMENT],
-  'delivery.appendHistoricalContribution': [ROLES.ADMIN_DEPARTMENT, ROLES.IMAGE_DIRECTOR],
+  'delivery.appendHistoricalContribution': [ROLES.IMAGE_DIRECTOR],
   'delivery.reportProgress': [ROLES.IMAGE_STAFF],
   'delivery.submitContribution': [ROLES.IMAGE_STAFF],
   'delivery.finalSubmit': [ROLES.IMAGE_STAFF],
@@ -213,7 +215,7 @@ const ACTION_ROLES = {
   'supplement.create': [ROLES.ADMIN_DEPARTMENT],
   'supplement.accept': [ROLES.IMAGE_DIRECTOR],
   'guidance.createType': [ROLES.IMAGE_DIRECTOR],
-  'guidance.listTypes': [ROLES.ADMIN_DEPARTMENT, ROLES.IMAGE_DIRECTOR],
+  'guidance.listTypes': [ROLES.IMAGE_DIRECTOR],
   'guidance.saveTemplate': [ROLES.IMAGE_DIRECTOR],
   'guidance.listTemplates': [ROLES.IMAGE_DIRECTOR],
   'guidance.enableTemplate': [ROLES.IMAGE_DIRECTOR],

@@ -1,52 +1,30 @@
-.page {
-  padding: 20rpx 40rpx 80rpx;
+.notice-row {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 22rpx;
+  padding: 30rpx 0;
 }
-
-.card {
-  background: #fff;
-  border-radius: 16rpx;
-  padding: 40rpx;
-  margin-bottom: 32rpx;
-}
-
-.title {
-  font-size: 36rpx;
-  font-weight: 600;
-  margin-bottom: 24rpx;
-}
-
-.checking {
-  text-align: center;
-  color: #999;
-  padding: 40rpx 0;
-  font-size: 28rpx;
-}
-
-.row {
+.notice-icon {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  padding: 24rpx 0;
-  border-bottom: 1rpx solid #f0f0f0;
+  justify-content: center;
+  width: 76rpx;
+  height: 76rpx;
+  border-radius: 24rpx;
+  background: var(--accent-soft);
+  flex-shrink: 0;
+  margin-top: 4rpx;
 }
-
-.row:last-child {
-  border-bottom: none;
+.notice-icon image {
+  width: 38rpx;
+  height: 38rpx;
 }
-
-.row-name {
-  font-size: 32rpx;
-  font-weight: 500;
+.notice-row .row-info {
+  flex: 1;
 }
-
-.row-meta {
-  font-size: 26rpx;
-  color: #888;
-  margin-top: 6rpx;
-}
-
 .row-time {
-  font-size: 24rpx;
-  color: #bbb;
-  margin-top: 6rpx;
+  margin-top: 16rpx;
+  font-size: 23rpx;
+  color: var(--label-secondary);
+  font-variant-numeric: tabular-nums;
 }

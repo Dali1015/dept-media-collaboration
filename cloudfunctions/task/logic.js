@@ -63,7 +63,7 @@ function validMode(m) {
   return Object.values(TASK_MODE).indexOf(m) >= 0;
 }
 function validQuota(q) {
-  return typeof q === 'number' && q >= 1;
+  return Number.isInteger(q) && q >= 1;
 }
 
 function without(list, value) {
@@ -108,7 +108,62 @@ const actions = {
       );
     }
 
-    const cropped = tasks.map((t) => cropDoc(ctx.roles, OBJECTS.TASK, t)).filter((t) => t != null);
+    const activities = await store.find('activities', {});
+    const ownParticipants = await store.find('taskParticipants', { memberId: ctx.memberId });
+    const pendingExits = await store.find('exitRequests', {
+      memberId: ctx.memberId,
+      status: EXIT_STATUS.PENDING
+    });
+    const director = roles.indexOf(ROLES.IMAGE_DIRECTOR) >= 0;
+    const staff = roles.indexOf(ROLES.IMAGE_STAFF) >= 0;
+    const cropped = tasks
+      .map((t) => {
+        const doc = cropDoc(ctx.roles, OBJECTS.TASK, t);
+        if (!doc) return null;
+        const a = activities.find((item) => item._id === t.activityId);
+        const active = ownParticipants.some(
+          (p) => p.taskId === t._id && p.state === PARTICIPANT_STATE.ACTIVE
+        );
+        const open =
+          !!a &&
+          a.closeStatus === ACTIVITY_CLOSE.OPEN &&
+          a.reviewStatus === ACTIVITY_REVIEW.ACCEPTED;
+        const published = t.publishStatus === TASK_PUBLISH.PUBLISHED;
+        const editable = open && published && t.status !== TASK_EXEC.DONE;
+        const owner = active && t.deliverOwnerId === ctx.memberId;
+        return {
+          ...doc,
+          activityName: a ? a.name : '',
+          viewer: {
+            isParticipant: active,
+            isDeliverOwner: owner,
+            canClaim:
+              staff &&
+              editable &&
+              t.mode === TASK_MODE.OPEN_CLAIM &&
+              !active &&
+              (!Array.isArray(t.activeParticipantMemberIds) ||
+                t.activeParticipantMemberIds.length < t.quota),
+            canAssign: director && editable,
+            canAddToScope:
+              director &&
+              open &&
+              !!a.firstPublishedAt &&
+              t.publishStatus === TASK_PUBLISH.DRAFT &&
+              a.majorChangeStatus !== MAJOR_CHANGE.PENDING,
+            canRemoveScope:
+              director && open && published && a.majorChangeStatus !== MAJOR_CHANGE.PENDING,
+            canRequestExit:
+              staff && active && editable && !pendingExits.some((r) => r.taskId === t._id),
+            canReviewExit: director,
+            canExecute: staff && active && editable,
+            canUpdateStatus: staff && owner && editable,
+            canFinalSubmit: staff && owner && editable,
+            canAppendHistorical: director && !!a && a.closeStatus !== ACTIVITY_CLOSE.OPEN
+          }
+        };
+      })
+      .filter((t) => t != null);
     return { tasks: cropped };
   },
 
@@ -318,6 +373,7 @@ const actions = {
       if (!t) fail(CODES.GEN_INVALID, 'task not found');
       if (t.publishStatus !== TASK_PUBLISH.PUBLISHED)
         fail(CODES.TASK_BAD_STATE, 'task not published');
+      if (t.status === TASK_EXEC.DONE) fail(CODES.TASK_BAD_STATE, 'task already done');
       const a = await tx.get('activities', t.activityId);
       assertAcceptedOpen(a);
 
@@ -379,10 +435,10 @@ const actions = {
       }
 
       await writeNotify(tx, {
-        eventId: 'task-assign:' + taskId + ':' + memberId,
+        eventId: 'task-assign:' + taskId + ':' + memberId + ':' + history.length,
         recipients: [memberId],
         type: 'task_assigned',
-        summary: { taskId, activityId: t.activityId }
+        summary: { taskId, taskName: t.name, activityId: t.activityId }
       });
       await writeAudit(tx, {
         actorId: ctx.memberId,
@@ -533,6 +589,14 @@ const actions = {
         deliverOwnerId: nextOwner
       });
 
+      const adjustmentSeq = (t.adjustmentSeq || 0) + 1;
+      await tx.update('tasks', taskId, { adjustmentSeq });
+      await writeNotify(tx, {
+        eventId: 'task-adjust:' + taskId + ':' + adjustmentSeq,
+        recipients: [removeMemberId, addMemberId, newDeliverOwnerId].filter(Boolean),
+        type: 'task_adjusted',
+        summary: { taskId, taskName: t.name, reason }
+      });
       await writeAudit(tx, {
         actorId: ctx.memberId,
         roleAtOp: ctx.roles,

@@ -182,15 +182,17 @@ test('模板维护写审计，类型列表按角色裁剪', async () => {
     ])
   );
 
-  const asOffice = await runAction(
+  const asDirector = await runAction(
     guidanceActions,
     store,
-    'office-openid',
+    'director-openid',
     'guidance.listTypes',
     {}
   );
-  expect(asOffice.types.length).toBe(1);
-  expect(asOffice.types[0].name).toBe('迎新晚会');
+  expect(asDirector.types[0].name).toBe('迎新晚会');
+  await expect(
+    runAction(guidanceActions, store, 'office-openid', 'guidance.listTypes', {})
+  ).rejects.toMatchObject({ code: 'AUTH_DENIED' });
 
   await expect(
     runAction(guidanceActions, store, 'staff-openid', 'guidance.listTypes', {})

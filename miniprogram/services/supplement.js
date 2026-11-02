@@ -5,12 +5,11 @@
 
 const { callFunction } = require('./cloud');
 
-/** 行政录入补充需求：入参 { originActivityId, requirement, guidanceTypeId? }。 */
-function createSupplement(originActivityId, requirement, guidanceTypeId) {
+/** 行政录入补充需求：入参 { originActivityId, requirement }；指导由负责人选择。 */
+function createSupplement(originActivityId, requirement) {
   return callFunction('supplement', 'supplement.create', {
     originActivityId,
-    requirement,
-    guidanceTypeId
+    requirement
   });
 }
 

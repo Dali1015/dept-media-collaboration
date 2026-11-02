@@ -81,7 +81,7 @@ test('管理员不可修改自己的角色（不可自提权）', async () => {
     ],
     wechatBindings: [{ _id: 'b1', memberId: 'admin', openid: 'admin-openid', status: 'active' }],
     invitations: [],
-    configs: []
+    configs: [{ _id: 'firstAdminInitialized', value: { memberId: 'admin' } }]
   });
 
   await expect(
