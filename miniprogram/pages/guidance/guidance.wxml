@@ -22,7 +22,7 @@
 
     <view class="card">
       <view class="title">模板列表</view>
-      <view wx:if="{{loading}}" class="checking">加载中…</view>
+      <view wx:if="{{loading && !templates.length}}" class="checking">加载中…</view>
       <view wx:elif="{{!templates.length}}" class="checking">该类型暂无模板</view>
       <view wx:else>
         <view class="row" wx:for="{{templates}}" wx:key="_id">

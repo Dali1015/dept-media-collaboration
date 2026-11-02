@@ -9,7 +9,9 @@
         ><view class="title">待审核活动</view
         ><text class="section-count">{{pending.length}} 条</text></view
       >
-      <view wx:if="{{loading}}" class="checking">加载中…</view>
+      <view wx:if="{{loading && !pending.length && !majorPending.length}}" class="checking"
+        >加载中…</view
+      >
       <view wx:elif="{{!pending.length}}" class="checking">暂无待审核活动</view>
       <view wx:else>
         <view class="row" wx:for="{{pending}}" wx:key="_id">

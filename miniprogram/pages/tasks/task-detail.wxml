@@ -5,7 +5,7 @@
       ><view class="page-title">{{task ? task.name : '任务详情'}}</view
       ><view class="page-subtitle">查看任务信息，参考指导，完成个人自查。</view></view
     >
-    <view wx:if="{{loading}}" class="hint">加载中…</view>
+    <view wx:if="{{loading && !task}}" class="hint">加载中…</view>
     <view wx:elif="{{!task}}" class="hint">任务不存在或无权查看</view>
     <block wx:else>
       <view class="card">

@@ -13,6 +13,7 @@ Page(
   session.withGuard('viewStats', {
     data: {
       loading: false,
+      hasStats: false,
       month: currentMonth(),
       staffOnly: false,
       activities: null,
@@ -52,6 +53,7 @@ Page(
             : '无可统计任务';
         }
         this.setData({
+          hasStats: true,
           staffOnly,
           activities: res.activities,
           tasks: res.tasks,

@@ -5,7 +5,7 @@
       ><view class="page-title">{{activity ? activity.name : '活动详情'}}</view
       ><view class="page-subtitle">活动信息与影像需求，一目了然。</view></view
     >
-    <view wx:if="{{loading}}" class="hint">加载中…</view>
+    <view wx:if="{{loading && !activity}}" class="hint">加载中…</view>
     <view wx:elif="{{!activity}}" class="hint">活动不存在或无权查看</view>
     <view wx:else class="card">
       <view class="title">活动信息</view>

@@ -39,7 +39,7 @@
         ><view class="title">活动记录</view
         ><text class="section-count">{{activities.length}} 条</text></view
       >
-      <view wx:if="{{loading}}" class="checking">正在加载活动…</view>
+      <view wx:if="{{loading && !activities.length}}" class="checking">正在加载活动…</view>
       <view wx:elif="{{!activities.length}}" class="empty-state">
         <view class="empty-symbol" aria-hidden="true"></view>
         <view class="empty-title">还没有活动记录</view>

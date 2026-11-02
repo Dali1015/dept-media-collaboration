@@ -144,3 +144,126 @@ test('补充需求从活动跳转到完整安排页，发布人数和模式由�
   expect(tasks[0]).toMatchObject({ quota: 4, mode: 'open_claim', publishStatus: 'published' });
   expect((await store.get('activities', 'act')).closeStatus).toBe('closed');
 });
+
+test.each([
+  ['owner', ['admin/admin', 'notifications/notifications']],
+  [
+    'office',
+    ['activities/activities', 'tasks/tasks', 'notifications/notifications', 'statistics/statistics']
+  ],
+  [
+    'director',
+    ['activities/activities', 'tasks/tasks', 'notifications/notifications', 'statistics/statistics']
+  ],
+  ['staff', ['tasks/tasks', 'notifications/notifications', 'statistics/statistics']]
+])('正常切页：%s 连续切换只确认一次身份，之后不退回身份加载', async (identity, routes) => {
+  actor = identity;
+  const pages = routes.map(pageAt);
+  let previous;
+  for (let round = 0; round < 3; round++) {
+    for (const page of pages) {
+      if (previous) previous.onHide();
+      const pending = page.onShow();
+      if (previous) expect(page.data.sessionReady).toBe(true);
+      await pending;
+      expect(page.data.accessAllowed).toBe(true);
+      previous = page;
+    }
+  }
+  expect(calls.filter((action) => action === 'auth.profile')).toHaveLength(1);
+  expect(wx.reLaunch).not.toHaveBeenCalled();
+});
+
+test('新鲜缓存不绕过后端：成员权限撤回后拒绝业务调用并后台更新界面', async () => {
+  actor = 'owner';
+  const page = pageAt('admin/admin');
+  await page.onShow();
+  expect(page.data.members.length).toBeGreaterThan(0);
+  await store.update('members', 'owner', { roles: ['image_staff'] });
+  await page.onShow();
+  await page.sessionRefresh;
+  expect(page.data.accessAllowed).toBe(false);
+  expect(page.data.members).toEqual([]);
+  expect(calls.filter((action) => action === 'auth.profile')).toHaveLength(2);
+  expect(wx.reLaunch).not.toHaveBeenCalled();
+});
+
+test('业务请求发现停用时立即清理缓存及隐藏页面，不等刷新间隔', async () => {
+  actor = 'owner';
+  const admin = pageAt('admin/admin');
+  await admin.onShow();
+  admin.onHide();
+  await store.update('members', 'owner', { status: 'disabled' });
+  const notifications = pageAt('notifications/notifications');
+  await notifications.onShow();
+  expect(admin.data.members).toEqual([]);
+  expect(admin.data.accessAllowed).toBe(false);
+  expect(notifications.data.accessAllowed).toBe(false);
+  expect(wx.reLaunch).toHaveBeenCalledTimes(1);
+});
+
+test('身份确认完成、业务请求仍在等待时已显示页面；返回任务页保留表单与列表', async () => {
+  actor = 'office';
+  const page = pageAt('activities/activities');
+  await page.onShow();
+  page.setData({ name: '还没有保存的活动名称' });
+  page.onHide();
+  const request = wx.cloud.callFunction;
+  let resolve;
+  wx.cloud.callFunction = (args) =>
+    args.data.action === 'activity.list'
+      ? new Promise((done) => {
+          resolve = () => request(args).then(done);
+        })
+      : request(args);
+  const pending = page.onShow();
+  expect(page.data.sessionReady).toBe(true);
+  expect(page.data.loading).toBe(true);
+  expect(page.data.activities.length).toBeGreaterThan(0);
+  expect(page.data.name).toBe('还没有保存的活动名称');
+  resolve();
+  await pending;
+  expect(page.data.name).toBe('还没有保存的活动名称');
+});
+
+test('角色改变后迟到的旧业务响应不能覆盖新身份的任务范围', async () => {
+  actor = 'director';
+  const page = pageAt('tasks/tasks');
+  // 模拟小程序运行时已绑定页面方法，验证读取上下文仍正确隔离写回。
+  for (const key of Object.keys(page)) {
+    if (typeof page[key] === 'function') page[key] = page[key].bind(page);
+  }
+  await page.onShow();
+  const request = wx.cloud.callFunction;
+  let release, captured;
+  const snapshotReady = new Promise((done) => {
+    captured = done;
+  });
+  let delayed = true;
+  wx.cloud.callFunction = async (args) => {
+    if (args.data.action === 'task.list' && delayed) {
+      delayed = false;
+      const snapshot = await request(args);
+      captured();
+      return new Promise((done) => {
+        release = () => done(snapshot);
+      });
+    }
+    return request(args);
+  };
+  const oldLoad = page.onShow();
+  await snapshotReady;
+  await store.update('members', 'director', { roles: ['image_staff'] });
+  const { callFunction } = require('../../miniprogram/services/cloud');
+  await expect(callFunction('task', 'task.createTask', {})).rejects.toMatchObject({
+    code: 'AUTH_DENIED'
+  });
+  await page.sessionRefresh;
+  // 后台身份变化触发的业务重新加载不需要阻塞原切页。
+  for (let i = 0; i < 30; i++) await Promise.resolve();
+  release();
+  await oldLoad;
+  expect(page.data.capabilities.manageTasks).toBe(false);
+  expect(page.data.tasks.map((task) => task._id)).toEqual(['open']);
+  expect(page.data.tasks.every((task) => !task.viewer.canAssign)).toBe(true);
+});

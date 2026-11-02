@@ -13,8 +13,6 @@ App({
   },
 
   globalData: {
-    // 登录态由云函数 auth.login 判定并缓存于本地，不在此明文保存 openid
-    memberId: null,
-    roles: []
+    // 页面间业务导航参数；身份由 session-state 在本次进程内管理，不保存 openid。
   }
 });
