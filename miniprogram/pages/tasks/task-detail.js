@@ -108,6 +108,16 @@ Page(
           checkSummaries
         });
       } catch (e) {
+        if (['AUTH_DENIED', 'GEN_INVALID'].includes(e.code))
+          this.setData({
+            task: null,
+            snapshot: null,
+            frames: [],
+            checklist: [],
+            checkSummaries: [],
+            myCheck: {},
+            readOnly: true
+          });
         wx.showToast({ title: friendly(e.code), icon: 'none' });
       } finally {
         this.setData({ loading: false });

@@ -12,7 +12,7 @@
         ><text class="month-action">切换月份 ⌄</text></view
       >
     </picker>
-    <view wx:if="{{loading}}" class="checking">正在整理本月数据…</view>
+    <view wx:if="{{loading && !hasStats}}" class="checking">正在整理本月数据…</view>
     <view wx:elif="{{staffOnly}}" class="card">
       <view class="title">我的参与</view>
       <view class="personal-number"

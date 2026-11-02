@@ -36,6 +36,7 @@ Page({
         return;
       }
       // R04：未绑定微信身份展示短期绑定码，供管理员线下核验实际申请人。
+      session.remember(null);
       this.setData({ bindCode: res.bindCode || '', disabled: !!res.disabled });
     } catch (error) {
       session.remember(null);

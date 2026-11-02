@@ -71,7 +71,7 @@
         ><view class="title">成员列表</view
         ><text class="section-count">{{members.length}} 人</text></view
       >
-      <view wx:if="{{loading}}" class="checking">加载中…</view>
+      <view wx:if="{{loading && !members.length}}" class="checking">加载中…</view>
       <view wx:elif="{{!members.length}}" class="checking">暂无成员，请先建档</view>
       <view wx:else>
         <view class="member-row" wx:for="{{members}}" wx:key="_id">

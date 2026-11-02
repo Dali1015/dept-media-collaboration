@@ -132,6 +132,8 @@ test('R01 回归：按月统计的 month 参数不被丢弃', async () => {
 
 test('前端 services → cloud.js → 入口全链路：创建活动参数不丢失', async () => {
   const store = seed();
+  const app = { globalData: {} };
+  global.getApp = () => app;
   global.wx = {
     cloud: {
       callFunction: async ({ name, data }) => ({
@@ -152,4 +154,5 @@ test('前端 services → cloud.js → 入口全链路：创建活动参数不�
   const a = await store.get('activities', data.activityId);
   expect(a.name).toBe('迎新拍摄');
   delete global.wx;
+  delete global.getApp;
 });

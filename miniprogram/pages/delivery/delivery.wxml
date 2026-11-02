@@ -9,7 +9,7 @@
         ><view class="title">任务交付</view
         ><text class="section-count">{{tasks.length}} 项</text></view
       >
-      <view wx:if="{{loading}}" class="checking">加载中…</view>
+      <view wx:if="{{loading && !tasks.length}}" class="checking">加载中…</view>
       <view wx:elif="{{!tasks.length}}" class="checking">暂无已发布任务</view>
       <view wx:else>
         <view class="row" wx:for="{{tasks}}" wx:key="_id">
