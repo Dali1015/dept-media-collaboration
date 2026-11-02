@@ -1,39 +1,116 @@
-<view class="page">
-  <view class="card">
-    <view class="title">待审核活动</view>
-    <view wx:if="{{loading}}" class="checking">加载中…</view>
-    <view wx:elif="{{!pending.length}}" class="checking">暂无待审核活动</view>
-    <view wx:else>
-      <view class="row" wx:for="{{pending}}" wx:key="_id">
-        <view class="row-info">
-          <view class="row-name">{{item.name}}</view>
-          <view class="row-meta">{{item.time}} · {{item.place}}</view>
-          <view class="row-meta">需求：{{item.mediaRequirement}}</view>
-        </view>
-        <view class="row-actions">
-          <button class="mini-btn mini-btn-primary" size="mini" bindtap="onDecide" data-id="{{item._id}}" data-decision="accept">承接</button>
-          <button class="mini-btn" size="mini" bindtap="onDecide" data-id="{{item._id}}" data-decision="need_more">要求补充</button>
-          <button class="mini-btn mini-btn-danger" size="mini" bindtap="onDecide" data-id="{{item._id}}" data-decision="reject">拒绝</button>
+<block wx:if="{{sessionReady && accessAllowed}}">
+  <view class="page">
+    <view class="hero"
+      ><view class="eyebrow">融媒同频 · 审核</view><view class="page-title">审核工作台</view
+      ><view class="page-subtitle">审核活动需求，确认每一次重要调整。</view></view
+    >
+    <view class="card">
+      <view class="section-top"
+        ><view class="title">待审核活动</view
+        ><text class="section-count">{{pending.length}} 条</text></view
+      >
+      <view wx:if="{{loading}}" class="checking">加载中…</view>
+      <view wx:elif="{{!pending.length}}" class="checking">暂无待审核活动</view>
+      <view wx:else>
+        <view class="row" wx:for="{{pending}}" wx:key="_id">
+          <view class="row-info">
+            <view class="row-name">{{item.name}}</view>
+            <view class="row-meta">{{item.time}} · {{item.place}}</view>
+            <view class="row-meta">需求：{{item.mediaRequirement}}</view>
+          </view>
+          <view class="row-actions">
+            <button
+              hover-class="button-hover"
+              hover-start-time="0"
+              hover-stay-time="80"
+              class="mini-btn mini-btn-primary"
+              size="mini"
+              bindtap="onDecide"
+              data-id="{{item._id}}"
+              data-decision="accept"
+            >
+              承接
+            </button>
+            <button
+              hover-class="button-hover"
+              hover-start-time="0"
+              hover-stay-time="80"
+              class="mini-btn"
+              size="mini"
+              bindtap="onDecide"
+              data-id="{{item._id}}"
+              data-decision="need_more"
+            >
+              要求补充
+            </button>
+            <button
+              hover-class="button-hover"
+              hover-start-time="0"
+              hover-stay-time="80"
+              class="mini-btn mini-btn-danger"
+              size="mini"
+              bindtap="onDecide"
+              data-id="{{item._id}}"
+              data-decision="reject"
+            >
+              拒绝
+            </button>
+          </view>
         </view>
       </view>
     </view>
-  </view>
 
-  <view class="card">
-    <view class="title">待复核的重大变更</view>
-    <view wx:if="{{!majorPending.length}}" class="checking">暂无待复核变更</view>
-    <view wx:else>
-      <view class="row" wx:for="{{majorPending}}" wx:key="_id">
-        <view class="row-info">
-          <view class="row-name">{{item.name}}</view>
-          <view class="row-meta">{{item.majorChangeRequest.before.time || ''}} → {{item.majorChangeRequest.after.time || ''}}</view>
-          <view class="row-meta">原因：{{item.majorChangeRequest.reason}}</view>
-        </view>
-        <view class="row-actions">
-          <button class="mini-btn mini-btn-primary" size="mini" bindtap="onMajorDecide" data-id="{{item._id}}" data-decision="approved">通过</button>
-          <button class="mini-btn mini-btn-danger" size="mini" bindtap="onMajorDecide" data-id="{{item._id}}" data-decision="rejected">拒绝</button>
+    <view class="card">
+      <view class="section-top"
+        ><view class="title">重大变更复核</view
+        ><text class="section-count">{{majorPending.length}} 条</text></view
+      >
+      <view wx:if="{{!majorPending.length}}" class="checking">暂无待复核变更</view>
+      <view wx:else>
+        <view class="row" wx:for="{{majorPending}}" wx:key="_id">
+          <view class="row-info">
+            <view class="row-name">{{item.name}}</view>
+            <view class="row-meta"
+              >{{item.majorChangeRequest.before.time || ''}} → {{item.majorChangeRequest.after.time
+              || ''}}</view
+            >
+            <view class="row-meta">原因：{{item.majorChangeRequest.reason}}</view>
+          </view>
+          <view class="row-actions">
+            <button
+              hover-class="button-hover"
+              hover-start-time="0"
+              hover-stay-time="80"
+              class="mini-btn mini-btn-primary"
+              size="mini"
+              bindtap="onMajorDecide"
+              data-id="{{item._id}}"
+              data-decision="approved"
+            >
+              通过
+            </button>
+            <button
+              hover-class="button-hover"
+              hover-start-time="0"
+              hover-stay-time="80"
+              class="mini-btn mini-btn-danger"
+              size="mini"
+              bindtap="onMajorDecide"
+              data-id="{{item._id}}"
+              data-decision="rejected"
+            >
+              拒绝
+            </button>
+          </view>
         </view>
       </view>
     </view>
   </view>
-</view>
+</block>
+<view wx:elif="{{sessionReady}}" class="page"
+  ><view class="card"
+    ><view class="title">无法进入此页面</view><view class="desc">{{accessMessage}}</view
+    ><button class="btn" bindtap="goHome">返回我的工作台</button></view
+  ></view
+>
+<view wx:else class="page"><view class="checking">正在确认身份…</view></view>

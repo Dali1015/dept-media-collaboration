@@ -1,68 +1,90 @@
-.page {
-  padding: 60rpx 40rpx;
+.login-page {
+  padding-top: 64rpx;
 }
-
-.checking {
-  text-align: center;
-  color: #999;
-  margin-top: 120rpx;
-  font-size: 28rpx;
+.login-brand {
+  padding: 16rpx 12rpx 48rpx;
 }
-
-.card {
-  background: #fff;
-  border-radius: 16rpx;
-  padding: 60rpx 40rpx;
+.brand-mark {
+  width: 112rpx;
+  height: 112rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 32rpx;
+  background: var(--accent);
+  box-shadow:
+    inset 0 2rpx 0 rgba(255, 255, 255, 0.28),
+    0 12rpx 28rpx rgba(0, 102, 214, 0.16);
+  margin-bottom: 36rpx;
 }
-
-.title {
-  font-size: 40rpx;
-  font-weight: 600;
-  text-align: center;
+.brand-frame {
+  width: 54rpx;
+  height: 46rpx;
+  border: 5rpx solid var(--on-accent);
+  border-radius: 14rpx;
+  position: relative;
 }
-
-.desc {
-  font-size: 28rpx;
-  color: #888;
-  margin: 28rpx 0 48rpx;
-  text-align: center;
-  line-height: 1.6;
+.brand-frame::after {
+  content: '';
+  width: 15rpx;
+  height: 15rpx;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border: 4rpx solid var(--on-accent);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
 }
-
+.login-card {
+  padding: 40rpx 32rpx;
+}
+.login-card .title {
+  margin-bottom: 14rpx;
+}
 .bindcode {
-  background: #f5f8ff;
-  border: 1rpx solid #dbe6ff;
-  border-radius: 8rpx;
+  background: var(--surface-tinted);
+  border-radius: 24rpx;
   padding: 24rpx;
-  margin-bottom: 28rpx;
-  text-align: center;
+  margin-top: 28rpx;
 }
-
 .bindcode-label {
-  font-size: 24rpx;
-  color: #666;
+  color: var(--label);
+  font-size: 25rpx;
 }
-
-.bindcode-value {
-  font-size: 44rpx;
-  font-weight: 700;
-  letter-spacing: 6rpx;
-  color: #2f6fed;
-  margin: 12rpx 0;
-}
-
-.bindcode-tip {
+.step-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34rpx;
+  height: 34rpx;
+  margin-right: 12rpx;
+  background: var(--accent-soft);
+  color: var(--accent);
   font-size: 22rpx;
-  color: #999;
+  font-weight: 600;
+  border-radius: 50%;
 }
-
-.input {
-  border: 1rpx solid #e5e5e5;
-  border-radius: 8rpx;
-  padding: 20rpx 24rpx;
-  font-size: 30rpx;
+.bindcode-value {
+  font-size: 48rpx;
+  font-weight: 700;
+  letter-spacing: 5rpx;
+  color: var(--accent);
+  margin: 20rpx 0 12rpx;
+  word-break: break-all;
+  font-variant-numeric: tabular-nums;
 }
-
-.btn {
-  margin-top: 36rpx;
+.bindcode-tip {
+  color: var(--label-secondary);
+  font-size: 23rpx;
+  line-height: 1.7;
+}
+.login-footer {
+  text-align: center;
+  padding-top: 16rpx;
+  color: var(--label-secondary);
+  font-size: 23rpx;
+}
+.disabled-note {
+  background: var(--danger-soft);
+  color: var(--danger);
 }

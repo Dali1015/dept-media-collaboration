@@ -60,6 +60,7 @@ function seed(over = {}) {
       {},
       {
         members,
+        configs: [{ _id: 'firstAdminInitialized', value: { memberId: 'admin' } }],
         wechatBindings,
         notifications: [],
         auditLogs: [],

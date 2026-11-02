@@ -25,4 +25,8 @@ function revokeInvitation(invitationId, reason) {
   return callFunction('auth', 'auth.revokeInvitation', { invitationId, reason });
 }
 
-module.exports = { login, bindInvitation, issueInvitation, revokeInvitation };
+function profile() {
+  return callFunction('auth', 'auth.profile');
+}
+
+module.exports = { login, profile, bindInvitation, issueInvitation, revokeInvitation };

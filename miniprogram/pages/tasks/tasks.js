@@ -1,7 +1,11 @@
+const session = require('../../utils/session');
 const taskSvc = require('../../services/task');
 const activitySvc = require('../../services/activity');
 const claimSvc = require('../../services/claim');
 const memberSvc = require('../../services/member');
+const guidanceSvc = require('../../services/guidance');
+const supplementSvc = require('../../services/supplement');
+const { callFunction } = require('../../services/cloud');
 
 const PUBLISH_LABELS = { draft: '草稿', published: '已发布', removed_from_scope: '已移出' };
 const CATEGORIES = [
@@ -29,6 +33,7 @@ function friendly(code) {
     CLAIM_DUP: '您已认领该任务',
     CLAIM_ALREADY_PENDING: '已有待审批的退出申请',
     CLAIM_ENDED: '该退出申请已结束',
+    GUIDE_BAD_STATE: '所选模板已停用或变更，请重新选择',
     GEN_INTERNAL: '操作失败，请重试'
   };
   return map[code] || '操作失败，请重试';
@@ -38,401 +43,349 @@ function currentActivity(data) {
   return data.activities[data.activityIndex];
 }
 
-Page({
-  data: {
-    loading: false,
-    saving: false,
-    activities: [],
-    activityIndex: -1,
-    tasks: [],
-    staffMembers: [],
-    categories: CATEGORIES,
-    modes: MODES,
-    // 创建任务表单
-    name: '',
-    categoryIndex: 0,
-    deliverables: '',
-    modeIndex: 0,
-    quota: ''
-  },
+Page(
+  session.withGuard('viewTasks', {
+    data: {
+      loading: false,
+      saving: false,
+      activities: [],
+      activityIndex: -1,
+      tasks: [],
+      staffMembers: [],
+      guidanceChoices: [],
+      guidanceIndex: 0,
+      guidanceSaving: false,
+      selectedActivity: null,
+      categories: CATEGORIES,
+      modes: MODES,
+      // 创建任务表单
+      name: '',
+      categoryIndex: 0,
+      deliverables: '',
+      modeIndex: 0,
+      quota: ''
+    },
 
-  onShow() {
-    this.load();
-  },
+    onShow() {
+      return this.load();
+    },
 
-  async load() {
-    this.setData({ loading: true });
-    try {
-      // R06：纯干事无权读取活动列表，不能因 activity.list 失败而丢失本人任务。
-      let acts = { activities: [] };
+    async load() {
+      this.setData({ loading: true });
       try {
-        acts = await activitySvc.listActivities();
-      } catch (e) {
-        if (e.code !== 'AUTH_DENIED') throw e;
+        const res = await taskSvc.listTasks();
+        const tasks = (res.tasks || []).map((t) => ({
+          ...t,
+          publishLabel: PUBLISH_LABELS[t.publishStatus] || t.publishStatus
+        }));
+        let activities = [],
+          staffMembers = [],
+          guidanceChoices = [{ _id: null, label: '不使用拍摄模板' }];
+        if (this.data.capabilities.manageTasks) {
+          const [acts, members, types, templates] = await Promise.all([
+            activitySvc.listActivities(),
+            memberSvc.listMembers(),
+            guidanceSvc.listTypes(),
+            guidanceSvc.listTemplates()
+          ]);
+          activities = (acts.activities || []).filter(
+            (a) =>
+              a.closeStatus === 'open' &&
+              (a.reviewStatus === 'accepted' ||
+                (a.type === 'supplement' && a.reviewStatus === 'pending_review'))
+          );
+          staffMembers = (members.members || []).filter(
+            (m) => m.status === 'active' && (m.roles || []).indexOf('image_staff') >= 0
+          );
+          guidanceChoices = guidanceChoices.concat(
+            (templates.templates || [])
+              .filter(
+                (t) =>
+                  t.status === 'enabled' &&
+                  (types.types || []).some(
+                    (type) => type._id === t.typeId && type.status === 'active'
+                  )
+              )
+              .map((t) => ({
+                _id: t._id,
+                label:
+                  ((types.types || []).find((type) => type._id === t.typeId) || {}).name +
+                  ' · ' +
+                  t.name
+              }))
+          );
+        }
+        const app = getApp();
+        const targetId =
+          app.globalData.pendingTaskActivityId ||
+          (this.data.selectedActivity && this.data.selectedActivity._id);
+        delete app.globalData.pendingTaskActivityId;
+        const activityIndex = activities.findIndex((a) => a._id === targetId);
+        this.setData({ activities, tasks, staffMembers, guidanceChoices, activityIndex });
+        this.selectActivity(activityIndex);
+      } catch (error) {
+        wx.showToast({ title: friendly(error.code), icon: 'none' });
+      } finally {
+        this.setData({ loading: false });
       }
-      const tks = await taskSvc.listTasks();
-      const activities = (acts.activities || []).filter(
-        (a) => a.reviewStatus === 'accepted' && a.closeStatus === 'open'
+    },
+
+    selectActivity(index) {
+      const activity = this.data.activities[index] || null;
+      const selectedId = activity && activity.guidanceTemplateId;
+      const choiceIndex = this.data.guidanceChoices.findIndex(
+        (t) => t._id === (selectedId || null)
       );
-      const tasks = (tks.tasks || []).map((t) => ({
-        ...t,
-        publishLabel: PUBLISH_LABELS[t.publishStatus] || t.publishStatus
-      }));
+      const legacyLabel =
+        activity && activity.guidanceTypeId && !selectedId
+          ? '沿用原活动类型匹配；可在此重新选择'
+          : '';
+      this.setData({
+        activityIndex: index,
+        selectedActivity: activity,
+        guidanceIndex: choiceIndex < 0 ? 0 : choiceIndex,
+        guidanceLabel:
+          choiceIndex < 0
+            ? '原选模板已失效，请重新选择'
+            : legacyLabel || this.data.guidanceChoices[choiceIndex].label
+      });
+    },
 
-      // R17：负责人按姓名选择执行成员，不再要求手工输入内部 memberId。
-      let staffMembers = [];
+    onPickActivity(e) {
+      this.selectActivity(Number(e.detail.value));
+    },
+
+    async onPickGuidance(e) {
+      const activity = currentActivity(this.data);
+      const choice = this.data.guidanceChoices[Number(e.detail.value)];
+      if (!activity || !choice || this.data.guidanceSaving) return;
+      this.setData({ guidanceSaving: true });
       try {
-        const mem = await memberSvc.listMembers();
-        staffMembers = (mem.members || []).filter(
-          (m) => m.status === 'active' && (m.roles || []).indexOf('image_staff') >= 0
+        const patch = await callFunction('activity', 'activity.selectGuidanceTemplate', {
+          activityId: activity._id,
+          templateId: choice._id
+        });
+        const activities = this.data.activities.map((a) =>
+          a._id === activity._id ? { ...a, ...patch } : a
         );
+        this.setData({ activities });
+        this.selectActivity(this.data.activityIndex);
+        wx.showToast({ title: '模板选择已保存', icon: 'success' });
+      } catch (error) {
+        wx.showToast({ title: friendly(error.code), icon: 'none' });
+      } finally {
+        this.setData({ guidanceSaving: false });
+      }
+    },
+
+    onPickCategory(e) {
+      this.setData({ categoryIndex: Number(e.detail.value) });
+    },
+    onPickMode(e) {
+      this.setData({ modeIndex: Number(e.detail.value) });
+    },
+    onInput(e) {
+      const field = e.currentTarget.dataset.field;
+      this.setData({ [field]: e.detail.value });
+    },
+
+    resetForm() {
+      this.setData({ name: '', categoryIndex: 0, deliverables: '', modeIndex: 0, quota: '' });
+    },
+
+    async onSave() {
+      const d = this.data;
+      const act = currentActivity(d);
+      if (!act) {
+        wx.showToast({ title: '请先选择已承接活动', icon: 'none' });
+        return;
+      }
+      if (!d.name) {
+        wx.showToast({ title: '请填写任务名', icon: 'none' });
+        return;
+      }
+      const deliverables = d.deliverables
+        .split(/[,，\s]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (!deliverables.length) {
+        wx.showToast({ title: '请填写交付物（逗号分隔）', icon: 'none' });
+        return;
+      }
+      const quota = Number(d.quota);
+      if (!Number.isInteger(quota) || quota < 1) {
+        wx.showToast({ title: '名额至少为 1', icon: 'none' });
+        return;
+      }
+      const payload = {
+        activityId: act._id,
+        name: d.name,
+        category: CATEGORIES[d.categoryIndex].value,
+        deliverables,
+        mode: MODES[d.modeIndex].value,
+        quota
+      };
+      this.setData({ saving: true });
+      try {
+        const pendingSupplement =
+          act.type === 'supplement' && act.reviewStatus === 'pending_review';
+        if (pendingSupplement) await supplementSvc.acceptSupplement(act._id, payload);
+        else await taskSvc.createTask(payload);
+        wx.showToast({
+          title: pendingSupplement ? '已承接并发布补充任务' : '已创建任务',
+          icon: 'success'
+        });
+        this.resetForm();
+        this.load();
       } catch (e) {
-        if (e.code !== 'AUTH_DENIED') throw e;
+        wx.showToast({ title: friendly(e.code), icon: 'none' });
+      } finally {
+        this.setData({ saving: false });
       }
+    },
 
-      this.setData({ activities, tasks, staffMembers });
-    } catch (e) {
-      wx.showToast({ title: friendly(e.code), icon: 'none' });
-    } finally {
-      this.setData({ loading: false });
-    }
-  },
-
-  onPickActivity(e) {
-    this.setData({ activityIndex: Number(e.detail.value) });
-  },
-  onPickCategory(e) {
-    this.setData({ categoryIndex: Number(e.detail.value) });
-  },
-  onPickMode(e) {
-    this.setData({ modeIndex: Number(e.detail.value) });
-  },
-  onInput(e) {
-    const field = e.currentTarget.dataset.field;
-    this.setData({ [field]: e.detail.value });
-  },
-
-  resetForm() {
-    this.setData({ name: '', categoryIndex: 0, deliverables: '', modeIndex: 0, quota: '' });
-  },
-
-  async onSave() {
-    const d = this.data;
-    const act = currentActivity(d);
-    if (!act) {
-      wx.showToast({ title: '请先选择已承接活动', icon: 'none' });
-      return;
-    }
-    if (!d.name) {
-      wx.showToast({ title: '请填写任务名', icon: 'none' });
-      return;
-    }
-    const deliverables = d.deliverables
-      .split(/[,，\s]+/)
-      .map((s) => s.trim())
-      .filter(Boolean);
-    if (!deliverables.length) {
-      wx.showToast({ title: '请填写交付物（逗号分隔）', icon: 'none' });
-      return;
-    }
-    const quota = parseInt(d.quota, 10);
-    if (!quota || quota < 1) {
-      wx.showToast({ title: '名额至少为 1', icon: 'none' });
-      return;
-    }
-    const payload = {
-      activityId: act._id,
-      name: d.name,
-      category: CATEGORIES[d.categoryIndex].value,
-      deliverables,
-      mode: MODES[d.modeIndex].value,
-      quota
-    };
-    this.setData({ saving: true });
-    try {
-      await taskSvc.createTask(payload);
-      wx.showToast({ title: '已创建任务', icon: 'success' });
-      this.resetForm();
-      this.load();
-    } catch (e) {
-      wx.showToast({ title: friendly(e.code), icon: 'none' });
-    } finally {
-      this.setData({ saving: false });
-    }
-  },
-
-  // 首次完整发布：一次性发布选中活动的全部草稿任务（CLOSE-004）。
-  async onPublishAll() {
-    const d = this.data;
-    const act = currentActivity(d);
-    if (!act) {
-      wx.showToast({ title: '请选择已承接活动', icon: 'none' });
-      return;
-    }
-    const draftIds = d.tasks
-      .filter((t) => t.activityId === act._id && t.publishStatus === 'draft')
-      .map((t) => t._id);
-    if (!draftIds.length) {
-      wx.showToast({ title: '该活动没有草稿任务', icon: 'none' });
-      return;
-    }
-    try {
-      await taskSvc.publishFirstFullSet(act._id, draftIds);
-      wx.showToast({ title: '已首次完整发布', icon: 'success' });
-      this.load();
-    } catch (e) {
-      wx.showToast({ title: friendly(e.code), icon: 'none' });
-    }
-  },
-
-  // 范围新增：活动已首次发布后，将单个草稿任务纳入范围（changeScope added）。
-  onAddToScope(e) {
-    const taskId = e.currentTarget.dataset.id;
-    const t = this.data.tasks.find((x) => x._id === taskId);
-    if (!t) return;
-    const that = this;
-    wx.showModal({
-      title: '纳入范围',
-      content: '把「' + t.name + '」纳入必要范围，整体生效',
-      editable: true,
-      placeholderText: '请填写变更原因',
-      success: async (r) => {
-        if (!r.confirm) return;
-        const reason = (r.content || '').trim();
-        if (!reason) {
-          wx.showToast({ title: '请填写原因', icon: 'none' });
-          return;
-        }
-        try {
-          await taskSvc.changeScope(t.activityId, [taskId], [], reason);
-          wx.showToast({ title: '已纳入范围', icon: 'success' });
-          that.load();
-        } catch (err) {
-          wx.showToast({ title: friendly(err.code), icon: 'none' });
-        }
+    // 首次完整发布：一次性发布选中活动的全部草稿任务（CLOSE-004）。
+    async onPublishAll() {
+      const d = this.data;
+      const act = currentActivity(d);
+      if (!act) {
+        wx.showToast({ title: '请选择已承接活动', icon: 'none' });
+        return;
       }
-    });
-  },
-
-  // 范围移除：将已发布任务移出范围（changeScope removed），历史不删。
-  onRemoveScope(e) {
-    const taskId = e.currentTarget.dataset.id;
-    const t = this.data.tasks.find((x) => x._id === taskId);
-    if (!t) return;
-    const that = this;
-    wx.showModal({
-      title: '移出范围',
-      content: '把「' + t.name + '」移出必要范围，历史保留',
-      editable: true,
-      placeholderText: '请填写变更原因',
-      success: async (r) => {
-        if (!r.confirm) return;
-        const reason = (r.content || '').trim();
-        if (!reason) {
-          wx.showToast({ title: '请填写原因', icon: 'none' });
-          return;
-        }
-        try {
-          await taskSvc.changeScope(t.activityId, [], [taskId], reason);
-          wx.showToast({ title: '已移出范围', icon: 'success' });
-          that.load();
-        } catch (err) {
-          wx.showToast({ title: friendly(err.code), icon: 'none' });
-        }
+      const draftIds = d.tasks
+        .filter((t) => t.activityId === act._id && t.publishStatus === 'draft')
+        .map((t) => t._id);
+      if (!draftIds.length) {
+        wx.showToast({ title: '该活动没有草稿任务', icon: 'none' });
+        return;
       }
-    });
-  },
+      try {
+        await taskSvc.publishFirstFullSet(act._id, draftIds);
+        wx.showToast({ title: '已首次完整发布', icon: 'success' });
+        this.load();
+      } catch (e) {
+        wx.showToast({ title: friendly(e.code), icon: 'none' });
+      }
+    },
 
-  // R17：直接分派改为按姓名选择干事，立即生效并作为交付责任人。
-  onAssign(e) {
-    const taskId = e.currentTarget.dataset.id;
-    const staff = this.data.staffMembers;
-    if (!staff.length) {
-      wx.showToast({ title: '暂无可分派的干事', icon: 'none' });
-      return;
-    }
-    const that = this;
-    wx.showActionSheet({
-      itemList: staff.map((m) => m.name),
-      success: (r) => {
-        const m = staff[r.tapIndex];
-        if (!m) return;
-        wx.showModal({
-          title: '直接分派',
-          content: '将「' + m.name + '」分派为交付责任人？',
-          success: async (c) => {
-            if (!c.confirm) return;
-            try {
-              await taskSvc.assignParticipant(taskId, m._id, true);
-              wx.showToast({ title: '已分派', icon: 'success' });
-              that.load();
-            } catch (err) {
-              wx.showToast({ title: friendly(err.code), icon: 'none' });
-            }
+    // 范围新增：活动已首次发布后，将单个草稿任务纳入范围（changeScope added）。
+    onAddToScope(e) {
+      const taskId = e.currentTarget.dataset.id;
+      const t = this.data.tasks.find((x) => x._id === taskId);
+      if (!t) return;
+      const that = this;
+      wx.showModal({
+        title: '纳入范围',
+        content: '把「' + t.name + '」纳入必要范围，整体生效',
+        editable: true,
+        placeholderText: '请填写变更原因',
+        success: async (r) => {
+          if (!r.confirm) return;
+          const reason = (r.content || '').trim();
+          if (!reason) {
+            wx.showToast({ title: '请填写原因', icon: 'none' });
+            return;
           }
-        });
-      }
-    });
-  },
-
-  // R17：移出成员改为按姓名选择，调整留痕（CL-003）。
-  onRemoveMember(e) {
-    const taskId = e.currentTarget.dataset.id;
-    const staff = this.data.staffMembers;
-    if (!staff.length) {
-      wx.showToast({ title: '暂无可选的干事', icon: 'none' });
-      return;
-    }
-    const that = this;
-    wx.showActionSheet({
-      itemList: staff.map((m) => m.name),
-      success: (pick) => {
-        const m = staff[pick.tapIndex];
-        if (!m) return;
-        wx.showModal({
-          title: '调整原因',
-          editable: true,
-          placeholderText: '请填写调整原因',
-          success: async (r2) => {
-            if (!r2.confirm) return;
-            const reason = (r2.content || '').trim();
-            if (!reason) {
-              wx.showToast({ title: '请填写原因', icon: 'none' });
-              return;
-            }
-            try {
-              await taskSvc.adjustParticipant(taskId, { removeMemberId: m._id, reason });
-              wx.showToast({ title: '已移出成员', icon: 'success' });
-              that.load();
-            } catch (err) {
-              wx.showToast({ title: friendly(err.code), icon: 'none' });
-            }
+          try {
+            await taskSvc.changeScope(t.activityId, [taskId], [], reason);
+            wx.showToast({ title: '已纳入范围', icon: 'success' });
+            that.load();
+          } catch (err) {
+            wx.showToast({ title: friendly(err.code), icon: 'none' });
           }
-        });
-      }
-    });
-  },
-
-  goDelivery() {
-    wx.navigateTo({ url: '/pages/delivery/delivery' });
-  },
-
-  goGuidance() {
-    wx.navigateTo({ url: '/pages/guidance/guidance' });
-  },
-
-  goTaskDetail(e) {
-    const id = e.currentTarget.dataset.id;
-    if (!id) return;
-    wx.navigateTo({ url: '/pages/tasks/task-detail?id=' + id });
-  },
-
-  // 认领开放任务：先到先得，名额在云端事务内分配（CL-017、NFR-003）。
-  onClaim(e) {
-    const taskId = e.currentTarget.dataset.id;
-    const t = this.data.tasks.find((x) => x._id === taskId);
-    if (!t) return;
-    const that = this;
-    wx.showModal({
-      title: '认领任务',
-      content: '确认认领「' + t.name + '」？先到先得，名额有限',
-      success: async (r) => {
-        if (!r.confirm) return;
-        try {
-          await claimSvc.claimTask(taskId);
-          wx.showToast({ title: '认领成功', icon: 'success' });
-          that.load();
-        } catch (err) {
-          wx.showToast({ title: friendly(err.code), icon: 'none' });
         }
-      }
-    });
-  },
+      });
+    },
 
-  // 申请退出：占用名额直到审批决定（TASK-007、CL-003）。
-  onRequestExit(e) {
-    const taskId = e.currentTarget.dataset.id;
-    const that = this;
-    wx.showModal({
-      title: '申请退出',
-      editable: true,
-      placeholderText: '请填写退出原因',
-      success: async (r) => {
-        if (!r.confirm) return;
-        const reason = (r.content || '').trim();
-        if (!reason) {
-          wx.showToast({ title: '请填写原因', icon: 'none' });
-          return;
-        }
-        try {
-          await claimSvc.requestExit(taskId, reason);
-          wx.showToast({ title: '已提交退出申请', icon: 'success' });
-          that.load();
-        } catch (err) {
-          wx.showToast({ title: friendly(err.code), icon: 'none' });
-        }
-      }
-    });
-  },
-
-  // R10：负责人从待批列表选择退出申请审批，批准仅释放一次名额（TASK-008、CL-003/006）。
-  onReviewExit() {
-    const that = this;
-    claimSvc
-      .listExitRequests({ status: 'pending' })
-      .then((res) => {
-        const list = res.exitRequests || [];
-        if (!list.length) {
-          wx.showToast({ title: '暂无待审批退出申请', icon: 'none' });
-          return;
-        }
-        wx.showActionSheet({
-          itemList: list.map((r) => (r.taskName || r.taskId) + ' · ' + r.memberId),
-          success: (pick) => {
-            const req = list[pick.tapIndex];
-            if (req) that.decideExit(req._id);
+    // 范围移除：将已发布任务移出范围（changeScope removed），历史不删。
+    onRemoveScope(e) {
+      const taskId = e.currentTarget.dataset.id;
+      const t = this.data.tasks.find((x) => x._id === taskId);
+      if (!t) return;
+      const that = this;
+      wx.showModal({
+        title: '移出范围',
+        content: '把「' + t.name + '」移出必要范围，历史保留',
+        editable: true,
+        placeholderText: '请填写变更原因',
+        success: async (r) => {
+          if (!r.confirm) return;
+          const reason = (r.content || '').trim();
+          if (!reason) {
+            wx.showToast({ title: '请填写原因', icon: 'none' });
+            return;
           }
-        });
-      })
-      .catch((err) => wx.showToast({ title: friendly(err.code), icon: 'none' }));
-  },
+          try {
+            await taskSvc.changeScope(t.activityId, [], [taskId], reason);
+            wx.showToast({ title: '已移出范围', icon: 'success' });
+            that.load();
+          } catch (err) {
+            wx.showToast({ title: friendly(err.code), icon: 'none' });
+          }
+        }
+      });
+    },
 
-  decideExit(exitRequestId) {
-    const that = this;
-    wx.showActionSheet({
-      itemList: ['批准退出', '拒绝退出'],
-      success: (r2) => {
-        const approve = r2.tapIndex === 0;
-        if (approve) {
+    // R17：直接分派改为按姓名选择干事，立即生效并作为交付责任人。
+    onAssign(e) {
+      const taskId = e.currentTarget.dataset.id;
+      const staff = this.data.staffMembers;
+      if (!staff.length) {
+        wx.showToast({ title: '暂无可分派的干事', icon: 'none' });
+        return;
+      }
+      const that = this;
+      wx.showActionSheet({
+        itemList: staff.map((m) => m.name),
+        success: (r) => {
+          const m = staff[r.tapIndex];
+          if (!m) return;
           wx.showModal({
-            title: '确认批准',
-            content: '批准后名额将释放一次，可补员',
-            success: async (r3) => {
-              if (!r3.confirm) return;
+            title: '直接分派',
+            content: '将「' + m.name + '」分派为交付责任人？',
+            success: async (c) => {
+              if (!c.confirm) return;
               try {
-                await claimSvc.reviewExit(exitRequestId, 'approved', '');
-                wx.showToast({ title: '已批准退出', icon: 'success' });
+                await taskSvc.assignParticipant(taskId, m._id, true);
+                wx.showToast({ title: '已分派', icon: 'success' });
                 that.load();
               } catch (err) {
                 wx.showToast({ title: friendly(err.code), icon: 'none' });
               }
             }
           });
-        } else {
+        }
+      });
+    },
+
+    // R17：移出成员改为按姓名选择，调整留痕（CL-003）。
+    onRemoveMember(e) {
+      const taskId = e.currentTarget.dataset.id;
+      const staff = this.data.staffMembers;
+      if (!staff.length) {
+        wx.showToast({ title: '暂无可选的干事', icon: 'none' });
+        return;
+      }
+      const that = this;
+      wx.showActionSheet({
+        itemList: staff.map((m) => m.name),
+        success: (pick) => {
+          const m = staff[pick.tapIndex];
+          if (!m) return;
           wx.showModal({
-            title: '拒绝原因',
+            title: '调整原因',
             editable: true,
-            placeholderText: '请填写拒绝原因',
-            success: async (r3) => {
-              if (!r3.confirm) return;
-              const reason = (r3.content || '').trim();
+            placeholderText: '请填写调整原因',
+            success: async (r2) => {
+              if (!r2.confirm) return;
+              const reason = (r2.content || '').trim();
               if (!reason) {
                 wx.showToast({ title: '请填写原因', icon: 'none' });
                 return;
               }
               try {
-                await claimSvc.reviewExit(exitRequestId, 'rejected', reason);
-                wx.showToast({ title: '已拒绝退出', icon: 'success' });
+                await taskSvc.adjustParticipant(taskId, { removeMemberId: m._id, reason });
+                wx.showToast({ title: '已移出成员', icon: 'success' });
                 that.load();
               } catch (err) {
                 wx.showToast({ title: friendly(err.code), icon: 'none' });
@@ -440,7 +393,138 @@ Page({
             }
           });
         }
-      }
-    });
-  }
-});
+      });
+    },
+
+    goDelivery() {
+      wx.navigateTo({ url: '/pages/delivery/delivery' });
+    },
+
+    goGuidance() {
+      wx.navigateTo({ url: '/pages/guidance/guidance' });
+    },
+
+    goTaskDetail(e) {
+      const id = e.currentTarget.dataset.id;
+      if (!id) return;
+      wx.navigateTo({ url: '/pages/tasks/task-detail?id=' + id });
+    },
+
+    // 认领开放任务：先到先得，名额在云端事务内分配（CL-017、NFR-003）。
+    onClaim(e) {
+      const taskId = e.currentTarget.dataset.id;
+      const t = this.data.tasks.find((x) => x._id === taskId);
+      if (!t) return;
+      const that = this;
+      wx.showModal({
+        title: '认领任务',
+        content: '确认认领「' + t.name + '」？先到先得，名额有限',
+        success: async (r) => {
+          if (!r.confirm) return;
+          try {
+            await claimSvc.claimTask(taskId);
+            wx.showToast({ title: '认领成功', icon: 'success' });
+            that.load();
+          } catch (err) {
+            wx.showToast({ title: friendly(err.code), icon: 'none' });
+          }
+        }
+      });
+    },
+
+    // 申请退出：占用名额直到审批决定（TASK-007、CL-003）。
+    onRequestExit(e) {
+      const taskId = e.currentTarget.dataset.id;
+      const that = this;
+      wx.showModal({
+        title: '申请退出',
+        editable: true,
+        placeholderText: '请填写退出原因',
+        success: async (r) => {
+          if (!r.confirm) return;
+          const reason = (r.content || '').trim();
+          if (!reason) {
+            wx.showToast({ title: '请填写原因', icon: 'none' });
+            return;
+          }
+          try {
+            await claimSvc.requestExit(taskId, reason);
+            wx.showToast({ title: '已提交退出申请', icon: 'success' });
+            that.load();
+          } catch (err) {
+            wx.showToast({ title: friendly(err.code), icon: 'none' });
+          }
+        }
+      });
+    },
+
+    // R10：负责人从待批列表选择退出申请审批，批准仅释放一次名额（TASK-008、CL-003/006）。
+    onReviewExit() {
+      const that = this;
+      claimSvc
+        .listExitRequests({ status: 'pending' })
+        .then((res) => {
+          const list = res.exitRequests || [];
+          if (!list.length) {
+            wx.showToast({ title: '暂无待审批退出申请', icon: 'none' });
+            return;
+          }
+          wx.showActionSheet({
+            itemList: list.map((r) => (r.taskName || r.taskId) + ' · ' + r.memberId),
+            success: (pick) => {
+              const req = list[pick.tapIndex];
+              if (req) that.decideExit(req._id);
+            }
+          });
+        })
+        .catch((err) => wx.showToast({ title: friendly(err.code), icon: 'none' }));
+    },
+
+    decideExit(exitRequestId) {
+      const that = this;
+      wx.showActionSheet({
+        itemList: ['批准退出', '拒绝退出'],
+        success: (r2) => {
+          const approve = r2.tapIndex === 0;
+          if (approve) {
+            wx.showModal({
+              title: '确认批准',
+              content: '批准后名额将释放一次，可补员',
+              success: async (r3) => {
+                if (!r3.confirm) return;
+                try {
+                  await claimSvc.reviewExit(exitRequestId, 'approved', '');
+                  wx.showToast({ title: '已批准退出', icon: 'success' });
+                  that.load();
+                } catch (err) {
+                  wx.showToast({ title: friendly(err.code), icon: 'none' });
+                }
+              }
+            });
+          } else {
+            wx.showModal({
+              title: '拒绝原因',
+              editable: true,
+              placeholderText: '请填写拒绝原因',
+              success: async (r3) => {
+                if (!r3.confirm) return;
+                const reason = (r3.content || '').trim();
+                if (!reason) {
+                  wx.showToast({ title: '请填写原因', icon: 'none' });
+                  return;
+                }
+                try {
+                  await claimSvc.reviewExit(exitRequestId, 'rejected', reason);
+                  wx.showToast({ title: '已拒绝退出', icon: 'success' });
+                  that.load();
+                } catch (err) {
+                  wx.showToast({ title: friendly(err.code), icon: 'none' });
+                }
+              }
+            });
+          }
+        }
+      });
+    }
+  })
+);

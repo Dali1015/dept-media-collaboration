@@ -1,55 +1,277 @@
-<view class="page">
-  <view class="toolbar">
-    <button class="nav-btn" size="mini" bindtap="goGuidance">指导维护</button>
-    <button class="nav-btn" size="mini" bindtap="goDelivery">交付入口</button>
-  </view>
-
-  <!-- 选择活动 + 首次完整发布 -->
-  <view class="card">
-    <view class="title">选择已承接活动</view>
-    <picker class="picker" mode="selector" range="{{activities}}" range-key="name" value="{{activityIndex}}" bindchange="onPickActivity">
-      <view class="picker-value">{{activityIndex >= 0 ? activities[activityIndex].name : '请选择活动'}}</view>
-    </picker>
-    <button class="btn" type="primary" bindtap="onPublishAll">首次完整发布全部草稿</button>
-  </view>
-
-  <!-- 新建任务表单 -->
-  <view class="card">
-    <view class="title">新建任务</view>
-    <input class="input" placeholder="任务名（必填）" value="{{name}}" data-field="name" bindinput="onInput" />
-    <picker class="picker" mode="selector" range="{{categories}}" range-key="label" value="{{categoryIndex}}" bindchange="onPickCategory">
-      <view class="picker-value">类别：{{categories[categoryIndex].label}}</view>
-    </picker>
-    <input class="input" placeholder="交付物（逗号分隔，如 photo,raw_video）" value="{{deliverables}}" data-field="deliverables" bindinput="onInput" />
-    <picker class="picker" mode="selector" range="{{modes}}" range-key="label" value="{{modeIndex}}" bindchange="onPickMode">
-      <view class="picker-value">分派模式：{{modes[modeIndex].label}}</view>
-    </picker>
-    <input class="input" type="number" placeholder="名额（必填）" value="{{quota}}" data-field="quota" bindinput="onInput" />
-    <button class="btn" type="primary" loading="{{saving}}" bindtap="onSave">创建任务</button>
-  </view>
-
-  <!-- 任务列表 -->
-  <view class="card">
-    <view class="title">任务列表</view>
-    <view wx:if="{{loading}}" class="checking">加载中…</view>
-    <view wx:elif="{{!tasks.length}}" class="checking">暂无任务</view>
-    <view wx:else>
-      <view class="row" wx:for="{{tasks}}" wx:key="_id">
-        <view class="row-info" bindtap="goTaskDetail" data-id="{{item._id}}">
-          <view class="row-name">{{item.name}}</view>
-          <view class="row-meta">{{item.category}} · {{item.mode}} · 名额 {{item.quota}}</view>
-          <view class="row-status">{{item.publishLabel}} · 责任人 {{item.deliverOwnerId || '待定'}}</view>
-        </view>
-        <view class="row-actions">
-          <button wx:if="{{item.publishStatus === 'draft'}}" class="mini-btn mini-btn-primary" size="mini" bindtap="onAddToScope" data-id="{{item._id}}">纳入范围</button>
-          <button wx:if="{{item.publishStatus === 'published'}}" class="mini-btn" size="mini" bindtap="onRemoveScope" data-id="{{item._id}}">移出范围</button>
-          <button wx:if="{{item.publishStatus === 'published'}}" class="mini-btn" size="mini" bindtap="onAssign" data-id="{{item._id}}">分派</button>
-          <button wx:if="{{item.publishStatus === 'published'}}" class="mini-btn" size="mini" bindtap="onRemoveMember" data-id="{{item._id}}">移出成员</button>
-          <button wx:if="{{item.publishStatus === 'published' && item.mode === 'open_claim'}}" class="mini-btn mini-btn-primary" size="mini" bindtap="onClaim" data-id="{{item._id}}">认领</button>
-          <button wx:if="{{item.publishStatus === 'published'}}" class="mini-btn" size="mini" bindtap="onRequestExit" data-id="{{item._id}}">申请退出</button>
-          <button wx:if="{{item.publishStatus === 'published'}}" class="mini-btn" size="mini" bindtap="onReviewExit" data-id="{{item._id}}">审批退出</button>
+<block wx:if="{{sessionReady && accessAllowed}}">
+  <view class="page">
+    <view class="hero">
+      <view class="eyebrow">融媒同频 · 影像协作</view>
+      <view class="page-title">任务工作台</view>
+      <view class="page-subtitle">从人员安排，到每一份成果的交付。</view>
+    </view>
+    <view class="toolbar">
+      <button
+        hover-class="button-hover"
+        hover-start-time="0"
+        hover-stay-time="80"
+        class="nav-btn"
+        size="mini"
+        wx:if="{{capabilities.maintainGuidance}}"
+        bindtap="goGuidance"
+      >
+        <image class="nav-icon" src="/assets/icons/guide.png" />拍摄指导<text class="nav-arrow"
+          >›</text
+        >
+      </button>
+      <button
+        hover-class="button-hover"
+        hover-start-time="0"
+        hover-stay-time="80"
+        class="nav-btn"
+        size="mini"
+        wx:if="{{capabilities.viewDelivery}}"
+        bindtap="goDelivery"
+      >
+        <image class="nav-icon" src="/assets/icons/delivery.png" />成果交付<text class="nav-arrow"
+          >›</text
+        >
+      </button>
+    </view>
+    <view class="card">
+      <view class="section-top"
+        ><view class="title">任务记录</view
+        ><text class="section-count">{{tasks.length}} 项</text></view
+      >
+      <view wx:if="{{loading}}" class="checking">正在加载任务…</view>
+      <view wx:elif="{{!tasks.length}}" class="empty-state">
+        <view class="empty-symbol" aria-hidden="true"></view
+        ><view class="empty-title">暂时没有任务</view>
+        <view class="empty-note">任务创建或发布后，会显示在这里。</view>
+      </view>
+      <view wx:else>
+        <view class="row" wx:for="{{tasks}}" wx:key="_id">
+          <view class="row-info" bindtap="goTaskDetail" data-id="{{item._id}}">
+            <view class="row-heading">
+              <view class="row-name">{{item.name}}</view>
+              <text class="badge badge-{{item.publishStatus}}">{{item.publishLabel}}</text>
+            </view>
+            <view class="row-meta"
+              >{{item.activityName}} · {{item.category === 'photo' ? '摄影' : item.category ===
+              'video' ? '摄像' : item.category === 'editing' ? '剪辑' : item.category ===
+              'composite' ? '整体小组' : item.category}} · {{item.mode === 'open_claim' ? '开放认领'
+              : item.mode === 'assigned' ? '直接分派' : item.mode}} · {{item.quota}} 个名额</view
+            >
+            <view class="owner-note"
+              ><text class="owner-dot"></text>{{item.deliverOwnerId ? '已指定交付责任人' :
+              '待指定交付责任人'}}<text class="detail-link">查看详情 ›</text></view
+            >
+          </view>
+          <view class="row-actions">
+            <button
+              hover-class="button-hover"
+              hover-start-time="0"
+              hover-stay-time="80"
+              wx:if="{{item.viewer.canAddToScope}}"
+              class="mini-btn mini-btn-primary"
+              size="mini"
+              bindtap="onAddToScope"
+              data-id="{{item._id}}"
+            >
+              纳入范围
+            </button>
+            <button
+              hover-class="button-hover"
+              hover-start-time="0"
+              hover-stay-time="80"
+              wx:if="{{item.viewer.canRemoveScope}}"
+              class="mini-btn"
+              size="mini"
+              bindtap="onRemoveScope"
+              data-id="{{item._id}}"
+            >
+              移出范围
+            </button>
+            <button
+              hover-class="button-hover"
+              hover-start-time="0"
+              hover-stay-time="80"
+              wx:if="{{item.viewer.canAssign}}"
+              class="mini-btn"
+              size="mini"
+              bindtap="onAssign"
+              data-id="{{item._id}}"
+            >
+              分派
+            </button>
+            <button
+              hover-class="button-hover"
+              hover-start-time="0"
+              hover-stay-time="80"
+              wx:if="{{item.viewer.canAssign}}"
+              class="mini-btn"
+              size="mini"
+              bindtap="onRemoveMember"
+              data-id="{{item._id}}"
+            >
+              移出成员
+            </button>
+            <button
+              hover-class="button-hover"
+              hover-start-time="0"
+              hover-stay-time="80"
+              wx:if="{{item.viewer.canClaim}}"
+              class="mini-btn mini-btn-primary"
+              size="mini"
+              bindtap="onClaim"
+              data-id="{{item._id}}"
+            >
+              报名认领
+            </button>
+            <button
+              hover-class="button-hover"
+              hover-start-time="0"
+              hover-stay-time="80"
+              wx:if="{{item.viewer.canRequestExit}}"
+              class="mini-btn"
+              size="mini"
+              bindtap="onRequestExit"
+              data-id="{{item._id}}"
+            >
+              申请退出
+            </button>
+            <button
+              hover-class="button-hover"
+              hover-start-time="0"
+              hover-stay-time="80"
+              wx:if="{{item.viewer.canReviewExit}}"
+              class="mini-btn"
+              size="mini"
+              bindtap="onReviewExit"
+              data-id="{{item._id}}"
+            >
+              审批退出
+            </button>
+          </view>
         </view>
       </view>
     </view>
+
+    <view class="card" wx:if="{{capabilities.manageTasks}}">
+      <view class="title">任务发布</view>
+      <view class="section-caption">先选择已承接活动，再创建任务并完整发布。</view>
+      <view class="field"
+        ><view class="field-label">关联活动</view>
+        <picker
+          class="picker"
+          mode="selector"
+          range="{{activities}}"
+          range-key="name"
+          value="{{activityIndex}}"
+          bindchange="onPickActivity"
+          ><view class="picker-value"
+            >{{activityIndex >= 0 ? activities[activityIndex].name : '请选择已承接活动'}}</view
+          ></picker
+        >
+      </view>
+      <view class="field" wx:if="{{selectedActivity}}">
+        <view class="field-label">拍摄模板<text class="field-note">由影像负责人选择</text></view>
+        <picker
+          range="{{guidanceChoices}}"
+          range-key="label"
+          value="{{guidanceIndex}}"
+          disabled="{{guidanceSaving}}"
+          bindchange="onPickGuidance"
+          ><view class="picker-value"
+            >{{guidanceSaving ? '正在保存…' : guidanceLabel}}</view
+          ></picker
+        >
+        <view class="section-caption">用于之后发布的摄影任务；已发布任务保留原指导。</view>
+      </view>
+      <button
+        hover-class="button-hover"
+        hover-start-time="0"
+        hover-stay-time="80"
+        wx:if="{{selectedActivity && !selectedActivity.firstPublishedAt && selectedActivity.reviewStatus === 'accepted'}}"
+        disabled="{{guidanceSaving}}"
+        class="btn"
+        type="primary"
+        bindtap="onPublishAll"
+      >
+        首次完整发布全部草稿
+      </button>
+    </view>
+
+    <view class="card" wx:if="{{capabilities.manageTasks}}">
+      <view class="title">新建任务</view>
+      <view class="section-caption">为上方选中的活动安排影像工作。</view>
+      <view class="field"
+        ><view class="field-label">任务名称<text class="field-note">必填</text></view
+        ><input
+          class="input"
+          placeholder="填写任务名称"
+          value="{{name}}"
+          data-field="name"
+          bindinput="onInput"
+      /></view>
+      <view class="field"
+        ><view class="field-label">任务类别</view
+        ><picker
+          class="picker"
+          mode="selector"
+          range="{{categories}}"
+          range-key="label"
+          value="{{categoryIndex}}"
+          bindchange="onPickCategory"
+          ><view class="picker-value">{{categories[categoryIndex].label}}</view></picker
+        ></view
+      >
+      <view class="field"
+        ><view class="field-label">交付物<text class="field-note">必填</text></view
+        ><input
+          class="input"
+          placeholder="逗号分隔，例如 photo,raw_video"
+          value="{{deliverables}}"
+          data-field="deliverables"
+          bindinput="onInput"
+      /></view>
+      <view class="field"
+        ><view class="field-label">分派方式</view
+        ><picker
+          class="picker"
+          mode="selector"
+          range="{{modes}}"
+          range-key="label"
+          value="{{modeIndex}}"
+          bindchange="onPickMode"
+          ><view class="picker-value">{{modes[modeIndex].label}}</view></picker
+        ></view
+      >
+      <view class="field"
+        ><view class="field-label">人员名额<text class="field-note">必填</text></view
+        ><input
+          class="input"
+          type="number"
+          placeholder="填写所需人数"
+          value="{{quota}}"
+          data-field="quota"
+          bindinput="onInput"
+      /></view>
+      <button
+        hover-class="button-hover"
+        hover-start-time="0"
+        hover-stay-time="80"
+        class="btn"
+        type="primary"
+        loading="{{saving}}"
+        disabled="{{guidanceSaving}}"
+        bindtap="onSave"
+      >
+        {{selectedActivity && selectedActivity.type === 'supplement' &&
+        selectedActivity.reviewStatus === 'pending_review' ? '承接并发布补充任务' : '创建任务'}}
+      </button>
+    </view>
   </view>
-</view>
+</block>
+<view wx:elif="{{sessionReady}}" class="page"
+  ><view class="card"
+    ><view class="title">无法进入此页面</view><view class="desc">{{accessMessage}}</view
+    ><button class="btn" bindtap="goHome">返回我的工作台</button></view
+  ></view
+>
+<view wx:else class="page"><view class="checking">正在确认身份…</view></view>

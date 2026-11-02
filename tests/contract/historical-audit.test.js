@@ -56,7 +56,7 @@ function seed(over = {}) {
   );
 }
 
-test('R12：取消后可由行政登记历史贡献，任务与活动终态不变', async () => {
+test('R12：取消后可由负责人登记历史贡献，任务与活动终态不变', async () => {
   const store = seed({
     activities: [
       {
@@ -98,7 +98,7 @@ test('R12：取消后可由行政登记历史贡献，任务与活动终态不�
   const res = await runAction(
     deliveryActions,
     store,
-    'office-openid',
+    'director-openid',
     'delivery.appendHistoricalContribution',
     {
       taskId: 't1',
@@ -156,7 +156,7 @@ test('R12：活动未终止时不得登记历史贡献', async () => {
   });
 
   await expect(
-    runAction(deliveryActions, store, 'office-openid', 'delivery.appendHistoricalContribution', {
+    runAction(deliveryActions, store, 'director-openid', 'delivery.appendHistoricalContribution', {
       taskId: 't1',
       contributorId: 'staff',
       content: { note: '提前追加' }

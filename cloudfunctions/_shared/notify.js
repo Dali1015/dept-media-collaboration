@@ -6,6 +6,14 @@
 
 const { hashToken } = require('./token');
 
+/** Resolve role recipients before entering a document-only transaction. */
+async function roleRecipients(store, roles) {
+  const members = await store.find('members', { status: 'active' });
+  return members
+    .filter((member) => (member.roles || []).some((role) => roles.indexOf(role) >= 0))
+    .map((member) => member._id);
+}
+
 function notifyId(eventId, recipientId) {
   return hashToken('notify:' + eventId + ':' + recipientId).slice(0, 32);
 }
@@ -29,4 +37,4 @@ async function writeNotify(store, { eventId, recipients, type, summary }) {
   return created;
 }
 
-module.exports = { writeNotify, notifyId };
+module.exports = { writeNotify, notifyId, roleRecipients };

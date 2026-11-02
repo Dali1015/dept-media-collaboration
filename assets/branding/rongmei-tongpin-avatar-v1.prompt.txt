@@ -1,0 +1,8 @@
+Use case: logo-brand.
+Asset type: a finished square WeChat mini-program avatar icon, one single usable image, 1024 by 1024 composition.
+Brand concept: “融媒同频”, a practical, friendly internal collaboration tool for a media center. It connects administrative activity coordination with photography teams, task progress, and work handoffs. The icon should communicate connection and coordinated motion, with a subtle media framing reference.
+Design: create one original, exceptionally clean geometric symbol: two substantial softly rounded bands, one warm white and one fresh turquoise, interlock into a compact coherent abstract M-like frame. The two parts should feel like cooperating teams joining, with a precise central negative space suggesting a viewfinder. Make the topology readable and deliberate, with a striking simple silhouette. Aim for restrained, contemporary editorial brand identity rather than a generic chain-link or social-chat icon.
+Background: solid deep midnight navy, edge to edge, opaque. Flat colors, crisp vector-like contours, no gradients, no 3D, no lighting, no textures.
+Composition: perfectly centered, balanced, symbol occupies about 62 percent of the full square width; generous even safe margins so the complete symbol fits in a circular crop and remains clear at 48 pixels.
+Text: absolutely no letters, Chinese characters, words, numbers, slogans or watermarks.
+Output: only the finished avatar artwork. No mockup, phone, layout sheet, multiple options, border, outer rounded-square tile, shadow, or extra decorative elements. Do not imitate existing brand logos.

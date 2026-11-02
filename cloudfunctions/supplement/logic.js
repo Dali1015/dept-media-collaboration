@@ -18,7 +18,7 @@ const {
   TASK_EXEC
 } = require('./shared/constants');
 const { writeAudit } = require('./shared/audit');
-const { writeNotify } = require('./shared/notify');
+const { writeNotify, roleRecipients } = require('./shared/notify');
 const { buildForTask } = require('./shared/guidanceSnapshot');
 
 function validCategory(c) {
@@ -35,7 +35,7 @@ function validMode(m) {
   return Object.values(TASK_MODE).indexOf(m) >= 0;
 }
 function validQuota(q) {
-  return typeof q === 'number' && q >= 1;
+  return Number.isInteger(q) && q >= 1;
 }
 
 /** 补充分派任务字段（与 task.createTask 的最小可发布子集一致）。 */
@@ -55,45 +55,60 @@ function parseTaskSpec(taskSpec) {
 const actions = {
   /** SUP-001/003：行政录入补充需求，独立关联已关闭原活动，不重开原活动。 */
   'supplement.create': async (store, ctx, args) => {
-    const { originActivityId, requirement, guidanceTypeId } = args || {};
-    if (!originActivityId) fail(CODES.GEN_INVALID, 'originActivityId required');
-    if (!requirement) fail(CODES.GEN_INVALID, 'requirement required');
+    const directors = await roleRecipients(store, ['image_director']);
+    return store.runTransaction(async (tx) => {
+      const { originActivityId, requirement } = args || {};
+      if (
+        ['guidanceTypeId', 'guidanceTemplateId', 'guidanceSelectedBy', 'guidanceSelectedAt'].some(
+          (key) => Object.prototype.hasOwnProperty.call(args || {}, key)
+        )
+      )
+        fail(CODES.AUTH_DENIED, 'shooting guidance is managed by the image director');
+      if (!originActivityId) fail(CODES.GEN_INVALID, 'originActivityId required');
+      if (!requirement) fail(CODES.GEN_INVALID, 'requirement required');
 
-    const origin = await store.get('activities', originActivityId);
-    if (!origin) fail(CODES.GEN_INVALID, 'origin activity not found');
-    if (origin.closeStatus !== ACTIVITY_CLOSE.CLOSED) {
-      fail(CODES.ACT_NOT_CLOSED, 'origin activity must be closed');
-    }
+      const origin = await tx.get('activities', originActivityId);
+      if (!origin) fail(CODES.GEN_INVALID, 'origin activity not found');
+      if (origin.closeStatus !== ACTIVITY_CLOSE.CLOSED) {
+        fail(CODES.ACT_NOT_CLOSED, 'origin activity must be closed');
+      }
 
-    // CR001-FR-006/025：补充默认沿用原活动类型，也可在录入时调整；不改原活动。
-    const gType = guidanceTypeId || origin.guidanceTypeId || null;
-    if (gType) {
-      const type = await store.get('guidanceTypes', gType);
-      if (!type) fail(CODES.GUIDE_TYPE_INVALID, 'guidance type not found');
-    }
+      // 保留旧活动类型作为兼容值；由负责人安排时选择模板，不改原活动。
+      const gType = origin.guidanceTypeId || null;
+      if (gType) {
+        const type = await tx.get('guidanceTypes', gType);
+        if (!type) fail(CODES.GUIDE_TYPE_INVALID, 'guidance type not found');
+      }
 
-    const a = await store.insert('activities', {
-      type: ACTIVITY_TYPE.SUPPLEMENT,
-      originActivityId,
-      name: origin.name || null,
-      mediaRequirement: requirement,
-      guidanceTypeId: gType,
-      reviewStatus: ACTIVITY_REVIEW.PENDING_REVIEW, // 待负责人承接（未承接不发布，US09-AC02）
-      majorChangeStatus: MAJOR_CHANGE.NONE,
-      closeStatus: ACTIVITY_CLOSE.OPEN,
-      createdBy: ctx.memberId
+      const a = await tx.insert('activities', {
+        type: ACTIVITY_TYPE.SUPPLEMENT,
+        originActivityId,
+        name: origin.name || null,
+        mediaRequirement: requirement,
+        guidanceTypeId: gType,
+        reviewStatus: ACTIVITY_REVIEW.PENDING_REVIEW, // 待负责人承接（未承接不发布，US09-AC02）
+        majorChangeStatus: MAJOR_CHANGE.NONE,
+        closeStatus: ACTIVITY_CLOSE.OPEN,
+        createdBy: ctx.memberId
+      });
+
+      await writeAudit(tx, {
+        actorId: ctx.memberId,
+        roleAtOp: ctx.roles,
+        type: 'supplement_create',
+        objectType: 'activity',
+        objectId: a._id,
+        result: 'success',
+        after: { type: ACTIVITY_TYPE.SUPPLEMENT, originActivityId, requirement }
+      });
+      await writeNotify(tx, {
+        eventId: 'supplement-create:' + a._id,
+        recipients: directors,
+        type: 'supplement_created',
+        summary: { activityId: a._id, activityName: a.name }
+      });
+      return { supplementActivityId: a._id };
     });
-
-    await writeAudit(store, {
-      actorId: ctx.memberId,
-      roleAtOp: ctx.roles,
-      type: 'supplement_create',
-      objectType: 'activity',
-      objectId: a._id,
-      result: 'success',
-      after: { type: ACTIVITY_TYPE.SUPPLEMENT, originActivityId, requirement }
-    });
-    return { supplementActivityId: a._id };
   },
 
   /** SUP-003/004：负责人承接并按 taskSpec 创建任务后立即发布；原活动须保持已关闭不构成障碍。 */
@@ -105,6 +120,8 @@ const actions = {
       const a = await tx.get('activities', supplementActivityId);
       if (!a) fail(CODES.GEN_INVALID, 'supplement activity not found');
       if (a.type !== ACTIVITY_TYPE.SUPPLEMENT) fail(CODES.GEN_INVALID, 'not a supplement activity');
+      if (a.closeStatus !== ACTIVITY_CLOSE.OPEN)
+        fail(CODES.ACT_NOT_EDITABLE, 'supplement activity ended');
       if (a.reviewStatus !== ACTIVITY_REVIEW.PENDING_REVIEW) {
         fail(CODES.ACT_BAD_STATE, 'supplement not awaiting accept');
       }

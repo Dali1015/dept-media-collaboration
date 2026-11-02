@@ -1,18 +1,44 @@
-<view class="page">
+<view class="page login-page">
+  <view class="login-brand">
+    <view class="brand-mark" aria-hidden="true"><view class="brand-frame"></view></view>
+    <view class="eyebrow">融媒体中心 · 内部协作</view>
+    <view class="page-title">融媒同频</view>
+    <view class="page-subtitle">连接每一次对接，协作每一份影像。</view>
+  </view>
   <view class="checking" wx:if="{{checking}}">正在检查登录状态…</view>
-
-  <view class="card" wx:else>
-    <view class="title">内部成员登录</view>
-    <view wx:if="{{disabled}}" class="desc">该成员已停用，请联系管理员。</view>
+  <view class="card login-card" wx:else>
+    <view class="title">欢迎加入协作</view>
+    <view wx:if="{{disabled}}" class="note-panel disabled-note">该成员已停用，请联系管理员。</view>
+    <view wx:elif="{{noRole}}" class="note-panel">当前账号暂无可用身份，请联系管理员。</view>
     <block wx:else>
-      <view class="desc">请输入管理员发放的一次性邀请凭证，完成微信身份绑定。</view>
+      <view class="desc">使用管理员发放的一次性邀请凭证，完成微信身份绑定。</view>
       <view wx:if="{{bindCode}}" class="bindcode">
-        <view class="bindcode-label">我的绑定码（请告诉管理员，用于核验本人身份）</view>
-        <view class="bindcode-value">{{bindCode}}</view>
-        <view class="bindcode-tip">15 分钟内有效；过期请重新进入本页刷新</view>
+        <view class="bindcode-label"><text class="step-number">1</text>将我的绑定码告诉管理员</view>
+        <view class="bindcode-value" selectable="true">{{bindCode}}</view>
+        <view class="bindcode-tip">用于核验本人身份 · 15 分钟内有效</view>
+        <view class="bindcode-tip">过期请重新进入本页刷新</view>
       </view>
-      <input class="input" placeholder="粘贴邀请凭证" value="{{token}}" bindinput="onTokenInput" />
-      <button class="btn" type="primary" loading="{{loading}}" bindtap="onBind">绑定并登录</button>
+      <view class="field">
+        <view class="field-label"><text class="step-number">2</text>输入邀请凭证</view>
+        <input
+          class="input"
+          placeholder="粘贴管理员发放的凭证"
+          value="{{token}}"
+          bindinput="onTokenInput"
+        />
+      </view>
+      <button
+        hover-class="button-hover"
+        hover-start-time="0"
+        hover-stay-time="80"
+        class="btn"
+        type="primary"
+        loading="{{loading}}"
+        bindtap="onBind"
+      >
+        绑定并登录
+      </button>
     </block>
   </view>
+  <view class="login-footer">仅限内部授权成员使用</view>
 </view>

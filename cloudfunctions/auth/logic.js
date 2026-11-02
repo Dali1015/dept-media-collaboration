@@ -8,6 +8,8 @@ const { hashToken, newToken } = require('./shared/token');
 const { bindingId, invitationId, bindCodeId } = require('./shared/ids');
 const { INVITATION_STATUS, BINDING_STATUS, MEMBER_STATUS } = require('./shared/constants');
 const { writeAudit } = require('./shared/audit');
+const { resolveContext } = require('./shared/auth');
+const { toProfile } = require('./shared/profile');
 
 // 绑定码有效期：管理员须在此时间内完成线下核验与凭证发放（R04）。
 const BIND_CODE_TTL_MS = 15 * 60 * 1000;
@@ -38,8 +40,11 @@ const actions = {
     }
     const member = await store.get('members', bindings[0].memberId);
     if (!member || member.status !== MEMBER_STATUS.ACTIVE) return { bound: false, disabled: true };
-    return { bound: true, memberId: member._id };
+    const current = await resolveContext(store, openid);
+    return Object.assign({ bound: true }, toProfile(current.member, current.roles));
   },
+
+  'auth.profile': async (store, ctx) => toProfile(ctx.member, ctx.roles),
 
   /** AUTH-002：管理员发放一次性邀请凭证；token 仅返回给管理员一次（线下交付）。 */
   'auth.issueInvitation': async (store, ctx, args) => {
@@ -136,6 +141,11 @@ const actions = {
         const member = await t.get('members', memberId);
         if (!member) fail(CODES.GEN_INVALID, 'member missing');
         if (member.status !== MEMBER_STATUS.ACTIVE) fail(CODES.AUTH_DISABLED, 'member disabled');
+
+        const activeBinding = await t.get('wechatBindings', bindingId(openid));
+        if (activeBinding && activeBinding.status === BINDING_STATUS.ACTIVE) {
+          fail(CODES.INV_ALREADY_BOUND, 'openid already bound');
+        }
 
         for (const b of memberBindings) {
           const fresh = await t.get('wechatBindings', b._id);
@@ -235,6 +245,10 @@ const actions = {
     return store.runTransaction(async (t) => {
       const member = await t.get('members', memberId);
       if (!member) fail(CODES.GEN_INVALID, 'member not found');
+      const activeBinding = await t.get('wechatBindings', bindingId(newOpenid));
+      if (activeBinding && activeBinding.status === BINDING_STATUS.ACTIVE) {
+        fail(CODES.INV_ALREADY_BOUND, 'openid already bound');
+      }
       for (const b of openidBindings) {
         const fresh = await t.get('wechatBindings', b._id);
         if (fresh && fresh.status === BINDING_STATUS.ACTIVE)

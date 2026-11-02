@@ -20,7 +20,7 @@ const {
 } = require('./shared/constants');
 const { participantId, submissionId } = require('./shared/ids');
 const { writeAudit } = require('./shared/audit');
-const { writeNotify } = require('./shared/notify');
+const { writeNotify, roleRecipients } = require('./shared/notify');
 const { OBJECTS, cropDoc } = require('./shared/permission');
 const { judgeAndClose, collectTaskIds } = require('./shared/autoClose');
 
@@ -63,6 +63,17 @@ function assertActivityActive(a) {
 /** 任务必须仍在有效必要范围内（R08：移出/取消后旧提交不可审核）。 */
 function assertTaskInScope(t) {
   if (t.publishStatus !== TASK_PUBLISH.PUBLISHED) fail(CODES.DEL_BAD_STATE, 'task not in scope');
+}
+
+async function reviewRecipients(tx, task, preview, directors) {
+  if (Array.isArray(task.activeParticipantMemberIds))
+    return task.activeParticipantMemberIds.concat(directors);
+  const members = [];
+  for (const p of preview) {
+    const current = await tx.get('taskParticipants', p._id);
+    if (current && current.state === PARTICIPANT_STATE.ACTIVE) members.push(current.memberId);
+  }
+  return members.concat(directors);
 }
 
 const actions = {
@@ -387,6 +398,11 @@ const actions = {
     if (!taskPreview) fail(CODES.GEN_INVALID, 'task not found');
     const participantsPreview = await store.find('taskParticipants', { taskId: taskPreview._id });
     const subsPreview = await store.find('submissions', { taskId: taskPreview._id });
+    const directors = await roleRecipients(store, ['image_director']);
+    const activePreview = await store.find('taskParticipants', {
+      taskId: taskPreview._id,
+      state: PARTICIPANT_STATE.ACTIVE
+    });
     const taskIds = await collectTaskIds(store, taskPreview.activityId);
     const currentFinalPreview =
       taskPreview.currentFinalSubmissionId ||
@@ -461,7 +477,9 @@ const actions = {
 
       await writeNotify(tx, {
         eventId: 'deliverable-review:' + subId,
-        recipients: [s.submittedById],
+        recipients: [s.submittedById].concat(
+          await reviewRecipients(tx, t, activePreview, directors)
+        ),
         type: 'deliverable_reviewed',
         summary: { taskId: t._id, result }
       });
@@ -496,6 +514,11 @@ const actions = {
     const taskPreview = await store.get('tasks', subPreview.taskId);
     if (!taskPreview) fail(CODES.GEN_INVALID, 'task not found');
     const subsPreview = await store.find('submissions', { taskId: taskPreview._id });
+    const directors = await roleRecipients(store, ['image_director']);
+    const activePreview = await store.find('taskParticipants', {
+      taskId: taskPreview._id,
+      state: PARTICIPANT_STATE.ACTIVE
+    });
     const taskIds = await collectTaskIds(store, taskPreview.activityId);
     const currentFinalPreview =
       taskPreview.currentFinalSubmissionId ||
@@ -544,7 +567,9 @@ const actions = {
 
       await writeNotify(tx, {
         eventId: 'teacher-review:' + subId,
-        recipients: [s.submittedById],
+        recipients: [s.submittedById].concat(
+          await reviewRecipients(tx, t, activePreview, directors)
+        ),
         type: 'teacher_reviewed',
         summary: { taskId: t._id, conclusion }
       });

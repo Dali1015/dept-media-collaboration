@@ -10,6 +10,7 @@ const {
   GUIDANCE_TEMPLATE_STATUS,
   GUIDANCE_MATCH_REASON
 } = require('./constants');
+const { CODES, fail } = require('./errors');
 
 /** 摄影任务及明确包含摄影工作的整体/混合任务适用摄影指导（CR001-FR-007）。 */
 function isApplicable(task) {
@@ -49,6 +50,23 @@ async function save(tx, snapshot) {
  */
 async function buildForTask(tx, { task, activity, actorId, publishAction }) {
   if (!isApplicable(task)) return null;
+
+  if (activity.guidanceTemplateId) {
+    const selected = await tx.get('guidanceTemplates', activity.guidanceTemplateId);
+    const type = await tx.get('guidanceTypes', activity.guidanceTypeId);
+    const enabled = await tx.get('guidanceEnabled', activity.guidanceTypeId);
+    if (
+      !selected ||
+      selected.status !== GUIDANCE_TEMPLATE_STATUS.ENABLED ||
+      selected.typeId !== activity.guidanceTypeId ||
+      !type ||
+      type.status !== GUIDANCE_TYPE_STATUS.ACTIVE ||
+      !enabled ||
+      enabled.templateId !== selected._id
+    ) {
+      fail(CODES.GUIDE_BAD_STATE, 'selected guidance template is no longer enabled; select again');
+    }
+  }
 
   const snapshot = {
     taskId: task._id,

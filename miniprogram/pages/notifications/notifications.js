@@ -1,6 +1,15 @@
+const session = require('../../utils/session');
 const notificationSvc = require('../../services/notification');
 
 const TYPE_LABELS = {
+  activity_submitted: '活动待审核',
+  activity_reviewed: '活动审核结果',
+  major_change_requested: '活动变更待复核',
+  major_change_reviewed: '活动变更结果',
+  exit_requested: '任务退出待审批',
+  task_adjusted: '人员安排调整',
+  supplement_created: '补充需求待承接',
+  supplement_accepted: '补充需求已承接',
   task_assigned: '任务分派',
   task_claimed: '任务认领',
   exit_reviewed: '退出审批结果',
@@ -32,42 +41,56 @@ function formatTime(d) {
 
 function summarize(s) {
   if (!s || typeof s !== 'object') return '';
-  const keys = ['taskId', 'activityId', 'reason', 'result', 'conclusion', 'anomaly', 'memberId'];
-  return keys
-    .filter((k) => s[k] !== undefined && s[k] !== null && s[k] !== '')
-    .map((k) => k + ':' + s[k])
-    .join('，');
+  const labels = {
+    accept: '已承接',
+    reject: '未通过',
+    need_more: '请补充信息',
+    approve: '已通过',
+    approved: '已批准',
+    rejected: '未通过'
+  };
+  return [
+    s.taskName || s.activityName || (s.taskId ? '相关任务' : s.activityId ? '相关活动' : ''),
+    s.memberName,
+    labels[s.decision || s.result || s.conclusion] || '',
+    s.reason,
+    s.anomaly
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }
 
-Page({
-  data: {
-    loading: false,
-    items: []
-  },
+Page(
+  session.withGuard('viewNotifications', {
+    data: {
+      loading: false,
+      items: []
+    },
 
-  onShow() {
-    this.load();
-  },
+    onShow() {
+      return this.load();
+    },
 
-  onPullDownRefresh() {
-    this.load().finally(() => wx.stopPullDownRefresh());
-  },
+    onPullDownRefresh() {
+      this.load().finally(() => wx.stopPullDownRefresh());
+    },
 
-  async load() {
-    this.setData({ loading: true });
-    try {
-      const res = await notificationSvc.listNotifications();
-      const items = (res.items || []).map((n) => ({
-        ...n,
-        typeLabel: TYPE_LABELS[n.type] || n.type,
-        timeLabel: formatTime(n.createdAt),
-        summaryText: summarize(n.summary)
-      }));
-      this.setData({ items });
-    } catch (e) {
-      wx.showToast({ title: '加载失败，请重试', icon: 'none' });
-    } finally {
-      this.setData({ loading: false });
+    async load() {
+      this.setData({ loading: true });
+      try {
+        const res = await notificationSvc.listNotifications();
+        const items = (res.items || []).map((n) => ({
+          ...n,
+          typeLabel: TYPE_LABELS[n.type] || n.type,
+          timeLabel: formatTime(n.createdAt),
+          summaryText: summarize(n.summary)
+        }));
+        this.setData({ items });
+      } catch (e) {
+        wx.showToast({ title: '加载失败，请重试', icon: 'none' });
+      } finally {
+        this.setData({ loading: false });
+      }
     }
-  }
-});
+  })
+);

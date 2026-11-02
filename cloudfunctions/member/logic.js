@@ -15,6 +15,7 @@ const { OBJECTS, cropDoc } = require('./shared/permission');
 
 function assertValidRoles(roles) {
   if (!Array.isArray(roles) || roles.length === 0) fail(CODES.CONF_BAD_ROLE, 'roles required');
+  if (roles.indexOf('admin') >= 0) fail(CODES.AUTH_DENIED, 'administrator is bootstrap-only');
   for (const r of roles) {
     if (ROLES_LIST.indexOf(r) < 0) fail(CODES.CONF_BAD_ROLE, 'invalid role: ' + r);
   }

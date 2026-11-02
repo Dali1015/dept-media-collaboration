@@ -107,6 +107,7 @@ test('R04：凭证只允许申请人本人微信身份绑定，转发给他人�
     wechatBindings: [
       { _id: 'b-admin', memberId: 'admin', openid: 'admin-openid', status: 'active' }
     ],
+    configs: [{ _id: 'firstAdminInitialized', value: { memberId: 'admin' } }],
     invitations: [],
     bindCodes: []
   });
@@ -146,6 +147,7 @@ test('R04：缺少或使用过期的申请人绑定码不得发放凭证', async
     wechatBindings: [
       { _id: 'b-admin', memberId: 'admin', openid: 'admin-openid', status: 'active' }
     ],
+    configs: [{ _id: 'firstAdminInitialized', value: { memberId: 'admin' } }],
     invitations: [],
     bindCodes: []
   });

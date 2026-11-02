@@ -1,3 +1,5 @@
+const session = require('../../utils/session');
+const { homePath } = require('../../utils/navigation');
 const auth = require('../../services/auth');
 
 function friendly(code) {
@@ -18,18 +20,26 @@ Page({
     loading: false,
     checking: true,
     bindCode: '',
-    disabled: false
+    disabled: false,
+    noRole: false
   },
 
   async onShow() {
+    this.setData({ checking: true, noRole: false, bindCode: '', token: '', disabled: false });
     try {
       const res = await auth.login();
       if (res.bound) {
-        wx.switchTab({ url: '/pages/activities/activities' });
+        session.remember(res);
+        const url = homePath(res);
+        if (url) wx.switchTab({ url });
+        else this.setData({ noRole: true });
         return;
       }
       // R04：未绑定微信身份展示短期绑定码，供管理员线下核验实际申请人。
       this.setData({ bindCode: res.bindCode || '', disabled: !!res.disabled });
+    } catch (error) {
+      session.remember(null);
+      wx.showToast({ title: '身份确认失败，请稍后重试', icon: 'none' });
     } finally {
       this.setData({ checking: false });
     }
@@ -49,7 +59,11 @@ Page({
     try {
       await auth.bindInvitation(token);
       wx.showToast({ title: '绑定成功', icon: 'success' });
-      setTimeout(() => wx.switchTab({ url: '/pages/activities/activities' }), 600);
+      const profile = await auth.profile();
+      session.remember(profile);
+      const url = homePath(profile);
+      if (url) wx.switchTab({ url });
+      else this.setData({ noRole: true });
     } catch (e) {
       wx.showToast({ title: friendly(e.code), icon: 'none' });
     } finally {

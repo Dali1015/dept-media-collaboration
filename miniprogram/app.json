@@ -13,22 +13,53 @@
     "pages/admin/admin"
   ],
   "window": {
-    "backgroundTextStyle": "light",
-    "navigationBarBackgroundColor": "#ffffff",
+    "backgroundTextStyle": "@backgroundTextStyle",
+    "navigationBarBackgroundColor": "@navigationBarBackgroundColor",
     "navigationBarTitleText": "部门对接协作",
-    "navigationBarTextStyle": "black"
+    "navigationBarTextStyle": "@navigationBarTextStyle",
+    "backgroundColor": "@backgroundColor"
   },
   "tabBar": {
-    "color": "#7a7e83",
-    "selectedColor": "#2f6fed",
-    "backgroundColor": "#ffffff",
+    "color": "@tabBarColor",
+    "selectedColor": "@tabBarSelectedColor",
+    "backgroundColor": "@tabBarBackgroundColor",
     "list": [
-      { "pagePath": "pages/activities/activities", "text": "活动" },
-      { "pagePath": "pages/tasks/tasks", "text": "任务" },
-      { "pagePath": "pages/notifications/notifications", "text": "通知" },
-      { "pagePath": "pages/statistics/statistics", "text": "统计" }
-    ]
+      {
+        "pagePath": "pages/activities/activities",
+        "text": "活动",
+        "iconPath": "assets/icons/activities.png",
+        "selectedIconPath": "assets/icons/activities-active.png"
+      },
+      {
+        "pagePath": "pages/tasks/tasks",
+        "text": "任务",
+        "iconPath": "assets/icons/tasks.png",
+        "selectedIconPath": "assets/icons/tasks-active.png"
+      },
+      {
+        "pagePath": "pages/notifications/notifications",
+        "text": "通知",
+        "iconPath": "assets/icons/notifications.png",
+        "selectedIconPath": "assets/icons/notifications-active.png"
+      },
+      {
+        "pagePath": "pages/statistics/statistics",
+        "text": "统计",
+        "iconPath": "assets/icons/statistics.png",
+        "selectedIconPath": "assets/icons/statistics-active.png"
+      },
+      {
+        "pagePath": "pages/admin/admin",
+        "text": "成员",
+        "iconPath": "assets/icons/members.png",
+        "selectedIconPath": "assets/icons/members.png"
+      }
+    ],
+    "borderStyle": "@tabBarBorderStyle",
+    "custom": true
   },
   "style": "v2",
-  "sitemapLocation": "sitemap.json"
+  "sitemapLocation": "sitemap.json",
+  "darkmode": true,
+  "themeLocation": "theme.json"
 }

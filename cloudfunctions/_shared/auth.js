@@ -5,6 +5,7 @@
 
 const { BizError, CODES } = require('./errors');
 const { MEMBER_STATUS, BINDING_STATUS } = require('./constants');
+const { effectiveRoles } = require('./profile');
 
 /** 依据 openid 解析当前上下文（纯函数，依赖注入 store，便于测试）。 */
 async function resolveContext(store, openid) {
@@ -20,7 +21,7 @@ async function resolveContext(store, openid) {
     openid,
     memberId: member._id,
     member,
-    roles: member.roles || [],
+    roles: await effectiveRoles(store, member),
     binding
   };
 }
