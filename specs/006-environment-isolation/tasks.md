@@ -59,7 +59,7 @@
 ## Phase 6 — US5 生产保护、恢复与发布门禁（P1）
 
 - [x] T028 [US5] NC-01 已简化（Nywa 11-03）：上线前导出一次数据库，不另定 RPO/RTO，已记入 research.md。原要求：在 specs/006-environment-isolation/research.md 取得NC-01（已简化（Nywa 11-03））的保留期、RPO/RTO、责任人和专用恢复空间批准，未批准不填默认值（已由上述决定取代）
-- [ ] T029 [US5] 在 tests/environment/recovery.test.js、docs/environment-isolation.md 先以合成数据验证备份清单、加密/校验、文件引用映射、同环境代码回退和失败处理
+- [ ] T029 [US5] 不适用：NC-01 已简化（Nywa 11-03）：上线前导出一次数据库，不另定 RPO/RTO，恢复演练不作为上线前提；同环境代码回退按 release.md 第 8 步。原要求：在 tests/environment/recovery.test.js、docs/environment-isolation.md 先以合成数据验证备份清单、加密/校验、文件引用映射、同环境代码回退和失败处理（已由上述决定取代）
 - [ ] T030 [US5] 在 docs/environment-isolation.md 经单独批准记录Production只读基线及受控备份证据，关闭TV-08的版本/归属部分；不导出秘密值，不把main推定为线上版本（不适用，见 README）
 - [ ] T031 [US5] 不适用：NC-01 已简化（Nywa 11-03）：上线前导出一次数据库，不另定 RPO/RTO，不做恢复空间演练；Nywa 11-03 决定：不建 Test 环境，上线前做一次数据导出后直接发布到现有正式环境。原要求：在 verification.md 经另行批准使用专用受限恢复空间验证真实备份恢复与NC-01（已简化（Nywa 11-03））目标，关闭TV-06；禁止Production回档或导入日常Test，能力不足即阻塞（不适用，见 README）（已由上述决定取代）
 - [ ] T032 [US5] 在 decisions.md 结合微信审核流程关闭TV-07，经用户批准确定候选包通道方案，再在 tests/environment/channel.test.js 验证；不得临时放行生产（不适用，见 README）
@@ -79,7 +79,7 @@
 ## Phase 8 — 收敛与交付
 
 - [ ] T038 在 specs/006-environment-isolation/verification.md 汇总V001～V028实际目标/版本/证据与未执行项，复核秘密未进入产物或日志
-- [ ] T039 在 specs/006-environment-isolation/checklists/requirements.md 和 README.md 复核全部TV/NC/门禁及规格-方案-任务一致性，未关闭不得宣布实现/上线完成
+- [ ] T039 在 specs/006-environment-isolation/checklists/requirements.md 和 README.md 复核规格-方案-任务一致性；TV 系列与 Test 门禁不适用（见 README），NC-01 已简化（Nywa 11-03）：上线前导出一次数据库，不另定 RPO/RTO，均不再作为宣布上线完成的前提。原要求：在 specs/006-environment-isolation/checklists/requirements.md 和 README.md 复核全部TV/NC/门禁及规格-方案-任务一致性，未关闭不得宣布实现/上线完成（已由上述决定取代）
 - [ ] T040 在 docs/handover.md 记录用户获准范围内的Git交付、云端真实版本和回退位置；未授权提交/推送或部署则只交付待审结果
 
 ## Dependencies & Execution Order
