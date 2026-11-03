@@ -101,7 +101,14 @@ Page(
           memberSvc.listMembers(),
           authSvc.listJoinApplications()
         ]);
-        const members = (res.members || []).map(decorate);
+        const self = this.data.currentMemberId;
+        // F1：本人与系统管理员行不提供「停用」（服务端同样拒绝停用自己/最后一名在职管理员）。
+        const members = (res.members || []).map((m) =>
+          Object.assign(decorate(m), {
+            canDisable:
+              m.status !== 'disabled' && m._id !== self && (m.roles || []).indexOf('admin') < 0
+          })
+        );
         const applications = (queue.items || []).map((a) => {
           const prior = this.data.applications.find(
             (p) => p._id === a._id && p.version === a.version

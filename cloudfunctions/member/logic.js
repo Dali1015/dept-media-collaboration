@@ -12,6 +12,13 @@ const {
 } = require('./shared/constants');
 const { writeAudit } = require('./shared/audit');
 const { OBJECTS, cropDoc } = require('./shared/permission');
+const { effectiveRoles } = require('./shared/profile');
+
+/** F1：成员是否为在职的有效管理员（只有 owner 保留 admin 有效角色）。 */
+async function isActiveAdmin(store, member) {
+  if (!member || member.status !== MEMBER_STATUS.ACTIVE) return false;
+  return (await effectiveRoles(store, member)).indexOf('admin') >= 0;
+}
 
 function assertValidRoles(roles) {
   if (!Array.isArray(roles) || roles.length === 0) fail(CODES.CONF_BAD_ROLE, 'roles required');
@@ -92,6 +99,15 @@ const actions = {
     if (!memberId) fail(CODES.GEN_INVALID, 'memberId required');
     const member = await store.get('members', memberId);
     if (!member) fail(CODES.GEN_INVALID, 'member not found');
+    // F1（PM 11-03）：不能停用自己；不能停用最后一名在职管理员（owner），否则无人可审核/管理。
+    if (memberId === ctx.memberId) fail(CODES.AUTH_DENIED, 'cannot disable self');
+    if (await isActiveAdmin(store, member)) {
+      const others = await store.find('members', { status: MEMBER_STATUS.ACTIVE });
+      let remaining = 0;
+      for (const m of others)
+        if (m._id !== memberId && (await isActiveAdmin(store, m))) remaining++;
+      if (remaining === 0) fail(CODES.AUTH_DENIED, 'cannot disable last active admin');
+    }
 
     await store.update('members', memberId, {
       status: MEMBER_STATUS.DISABLED,

@@ -110,7 +110,7 @@
               hover-stay-time="80"
               class="mini-btn mini-btn-danger"
               size="mini"
-              wx:if="{{item.status !== 'disabled'}}"
+              wx:if="{{item.canDisable}}"
               bindtap="onDisable"
               data-id="{{item._id}}"
             >
