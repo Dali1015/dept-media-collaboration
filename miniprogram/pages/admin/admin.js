@@ -102,11 +102,16 @@ Page(
           authSvc.listJoinApplications()
         ]);
         const self = this.data.currentMemberId;
-        // F1：本人与系统管理员行不提供「停用」（服务端同样拒绝停用自己/最后一名在职管理员）。
-        const members = (res.members || []).map((m) =>
+        // F1（PM 11-03）：与服务端一致，只在「本人」和「最后一位在岗管理员」两行隐藏「停用」；
+        // 其他管理员行照常显示（服务端拒绝停用自己/最后一名在职管理员）。
+        const list = res.members || [];
+        const activeAdmins = list.filter(
+          (m) => m.status === 'active' && (m.roles || []).indexOf('admin') >= 0
+        );
+        const lastAdminId = activeAdmins.length === 1 ? activeAdmins[0]._id : null;
+        const members = list.map((m) =>
           Object.assign(decorate(m), {
-            canDisable:
-              m.status !== 'disabled' && m._id !== self && (m.roles || []).indexOf('admin') < 0
+            canDisable: m.status !== 'disabled' && m._id !== self && m._id !== lastAdminId
           })
         );
         const applications = (queue.items || []).map((a) => {

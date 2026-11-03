@@ -1,4 +1,4 @@
-/** F1：停用保护——不能停用自己，也不能停用最后一名在职管理员（owner）；前端本人行不显示「停用」。内存事务，不连线上。 */
+/** F1：停用保护——不能停用自己，也不能停用最后一名在职管理员（owner）；前端只在本人行与最后一位在岗管理员行不显示「停用」。内存事务，不连线上。 */
 const { seed, call, groups } = require('../helpers/role-workflow');
 const { runAction } = require('../../cloudfunctions/_shared/dispatch');
 
@@ -87,6 +87,42 @@ describe('前端成员列表', () => {
     expect(row('owner').canDisable).toBe(false);
     expect(row('staff').canDisable).toBe(true);
     expect(row('staff2').canDisable).toBe(false);
+  });
+
+  async function openAdmin() {
+    let page;
+    global.Page = (definition) => {
+      page = definition;
+    };
+    jest.isolateModules(() => require('../../miniprogram/pages/admin/admin.js'));
+    page.data = JSON.parse(JSON.stringify(page.data));
+    page.setData = (patch) => Object.assign(page.data, patch);
+    page.route = 'pages/admin/admin';
+    page.getTabBar = () => ({ sync: jest.fn() });
+    if (page.onLoad) page.onLoad({});
+    await page.onShow();
+    return page;
+  }
+
+  test('有两名在岗管理员时：本人行隐藏，其他管理员行照常显示「停用」（与服务端一致）', async () => {
+    const page = await openAdmin();
+    const row = (id) => page.data.members.find((m) => m._id === id);
+    expect(row('owner').canDisable).toBe(false);
+    expect(row('otherAdmin').canDisable).toBe(true);
+    expect(row('office').canDisable).toBe(true);
+  });
+
+  test('最后一位在岗管理员一行隐藏「停用」，即使不是本人', async () => {
+    await store.update('members', 'otherAdmin', { status: 'disabled' });
+    const page = await openAdmin();
+    // 以另一名成员视角重新计算行（只看页面判定，不涉及权限）
+    page.setData({ currentMemberId: 'office' });
+    await page.loadMembers();
+    const row = (id) => page.data.members.find((m) => m._id === id);
+    expect(row('owner').canDisable).toBe(false); // 最后一位在岗管理员
+    expect(row('office').canDisable).toBe(false); // 本人
+    expect(row('otherAdmin').canDisable).toBe(false); // 已停用
+    expect(row('staff').canDisable).toBe(true);
   });
 
   test('模板按 canDisable 决定是否渲染「停用」', () => {
