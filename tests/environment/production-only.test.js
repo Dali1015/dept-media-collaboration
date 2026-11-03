@@ -184,6 +184,11 @@ describe('D4：npm run build:prod', () => {
 
   test('只登记 Production 且 verified、源码已提交时生成产物，sourceVersion = HEAD', () => {
     const root = tempSource();
+    // PM 11-03：build:prod 需要本机 project.config.json（AppID 与登记一致）。
+    fs.writeFileSync(
+      path.join(root, 'project.config.json'),
+      JSON.stringify({ appid: 'wx-fake-app-prod' })
+    );
     const { outDir, manifest } = buildProd({
       root,
       registry: prodOnly(),

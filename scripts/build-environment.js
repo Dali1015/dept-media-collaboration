@@ -4,6 +4,7 @@
  * build/<profile>/<releaseId>/ 必须是新目录（不可变候选），包含：
  * - miniprogram/：源码副本，utils/build-target.js 替换为本次构建目标；
  * - cloudfunctions/<13 函数>/：入口、依赖清单，shared/ 由 _shared 全量重新复制并写入 shared/build-target.json；
+ * - project.config.json（可选，input.projectConfig 提供时；build:prod 必给）：开发者工具导入用；
  * - manifest.json：每个文件 sha256、共享文件清单、manifestHash、artifactHash。
  * 拒绝：登记无效/未核实、13 函数缺失或多余、私人配置/.env 混入、内容中出现秘密值、目录已存在。
  * 纯本地文件操作：不加载 SDK/CLI，不读取 project.private.config.json，不访问网络。
@@ -117,7 +118,8 @@ function computeHashes(manifestBody) {
 
 /**
  * 构建固定产物。必填：profile、releaseId、sourceVersion、registry；
- * 可选：root（源码根）、outRoot（默认 <root>/build）、inventoryFile。
+ * 可选：root（源码根）、outRoot（默认 <root>/build）、inventoryFile、
+ * projectConfig（对象，写入产物根 project.config.json 并计入 manifest）。
  */
 function buildArtifact(input) {
   const o = input || {};
@@ -187,6 +189,12 @@ function buildArtifact(input) {
       fs.writeFileSync(
         path.join(sharedDest, 'build-target.json'),
         JSON.stringify(target, null, 2) + '\n'
+      );
+    }
+    if (o.projectConfig) {
+      fs.writeFileSync(
+        path.join(outDir, 'project.config.json'),
+        JSON.stringify(o.projectConfig, null, 2) + '\n'
       );
     }
     const files = walk(outDir);

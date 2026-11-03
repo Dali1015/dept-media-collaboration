@@ -2,6 +2,7 @@
 
 > 只写步骤，不代表授权；每一步由 PM/Nywa 另行批准后人工执行。本仓库代码与本文档**不执行任何云命令**。
 > PM 11-03：不建 Test，允许只登记 Production；Production 接受正式版/体验版/开发版；其余保护（占位值拒绝、verified、结构化批准、build-target.json）保留。
+> PM 11-03（第二批）：build:prod 自动生成产物内 `project.config.json`；joinApplications 建 `status` 单字段索引；只导出数据库、不备份云存储；登记实际值在上线前只读盘点中查出再填。
 > 标记：☁️读 = 碰云（只读）；☁️写 = 碰云（写入）；💻 = 仅本地。
 
 ## 0. 前置条件（💻）
@@ -18,10 +19,11 @@
    - `development.cloudEnvId` 保持 `""`。
    - **删除整个 `test` 段**（不建 Test）。若保留则必须是真实且已核实的值，否则整份登记被拒绝。
    - `production.cloudEnvId`：`dept-media-collaboration-d063585`。
-   - `production.appId`：取 `project.config.json` 的 `appid`。不要读取 `project.private.config.json`。
-   - `production.region`、`production.storageResourceIds`、`production.ownershipEvidence`：由 PM/Nywa 按控制台实际情况填写。不要猜，占位值会被拒绝。
+   - `production.appId`：`wxc415e05d82b87d26`（取本机 `project.config.json` 的 `appid`；**上线前 PM 再与 Nywa 确认**）。不要读取 `project.private.config.json`。`build:prod` 会核对本机 `project.config.json` 的 `appid` 与此值一致，不一致即拒绝。
+   - `production.region`、`production.storageResourceIds`：在**上线前只读盘点**（☁️读，云开发控制台查看环境概览与云存储）中查出实际值再填。不要猜，占位值会被拒绝。
+   - `production.ownershipEvidence`：写「Nywa 确认 + 日期」，如 `Nywa 确认 2026-11-xx`（日期填 Nywa 实际确认当天）。
    - `production.allowedChannels`：`["release","trial","develop"]`（顺序不限）。
-   - `production.credentialReference`：只写引用名（如受控凭据的位置名），不写值。
+   - `production.credentialReference`：只写 `开发者工具登录`。
    - 只写环境 ID、AppID、地域、存储资源 ID、归属证据引用。不得写 AppSecret、密钥、令牌或任何云端环境变量的值（登记和产物都会扫描秘密字段，命中即拒绝）。
    - 字符串 `"undefined"`、`"null"`、`"local"`、`"unknown"` 以及模板字样（`<...>`、`your-`、`xxx`、`TODO`、`example` 等）一律视为无效。
 3. `production.verificationState` 先保持 `"pending"`。**上线前必须**由 PM 与 Nywa 核对上述各值属实后，手工改为 `"verified"`。未改时 `build:prod` 会拒绝。
@@ -37,12 +39,14 @@ npm run build:prod
 1. 读取并校验 `config/environments.local.json`：占位或无效值拒绝；`production` 未 `verified` 也拒绝。
 2. 要求源码无未提交改动。
 3. 生成 `sourceVersion` = 当前 HEAD 完整 commit，`releaseId` = `prod-<本地时间>-<短commit>`。
-4. 调用 `scripts/build-environment.js` 构建。
+4. 读取本机仓库根 `project.config.json`（只读这一个，不读 `project.private.config.json`）：`appid` 缺失、为 `touristappid` 或与登记 `production.appId` 不一致即拒绝。
+5. 调用 `scripts/build-environment.js` 构建，并在产物根生成 `project.config.json`（`miniprogramRoot` = `miniprogram/`、`cloudfunctionRoot` = `cloudfunctions/`、`appid` = 登记 AppID，其余仅保留 `compileType`、`projectname`、`libVersion`、`setting`、`condition`），计入 `manifest.json` 哈希。
 
 产物位置：`build/production/<releaseId>/`（`build/` 已被 Git 忽略；目录已存在即拒绝，产物不可覆盖）。
 
 - `cloudfunctions/<13 个函数>/shared/build-target.json`：云函数据此核验请求环境。没有这个文件或内容无效时，函数拒绝一切请求，所以**只能上传产物里的云函数，不能上传源码目录**。
 - `miniprogram/utils/build-target.js`：小程序启动锁定 Production 目标。
+- `project.config.json`：开发者工具导入用，自动生成，无需手工新建或修改。
 - `manifest.json`：文件哈希、`artifactHash`、`sourceVersion`、`targetEnvId`。
 
 命令输出 JSON（`outDir`、`artifactHash`、`sourceVersion`、`targetEnvId`）。请记录 `artifactHash`，供回退和核对使用。
@@ -56,7 +60,8 @@ node -e "require('./scripts/build-environment').verifyArtifact(process.argv[1])"
 ## 3. 上线前导出一次数据（☁️读）
 
 - 在云开发控制台 → 数据库，逐个导出现有全部集合（JSON），保存到仓库外的受控位置，并记录导出时间。
-- 只导出，不清理、不修改、不回档。是否同时备份云存储文件，由 PM 决定。
+- 只导出，不清理、不修改、不回档。
+- **只导出数据库，不备份云存储**（PM 11-03：本次上线不动云存储文件）。
 
 ## 4. 建 joinApplications 集合（☁️写，**必做**，在第 6 步部署云函数之前）
 
@@ -78,8 +83,8 @@ node -e "require('./scripts/build-environment').verifyArtifact(process.argv[1])"
 - 索引：
   - 005 未规定索引；资源清单为 `indexes: []`。按 `_id` 读写不需要另建索引。
   - 代码对该集合唯一的条件查询是 `status = 'pending'`（`auth/join.js` 审核队列）。
-  - 默认不新增索引。是否为 `status` 建单字段升序索引由 PM 决定；若决定建，就在本步完成。
-- 建完后核对：
+  - **PM 11-03 决定：建 `status` 单字段索引（升序，非唯一）**，在本步建集合后立即完成：控制台 → 数据库 → `joinApplications` → 索引管理 → 新建索引，字段 `status`。
+- 建完后核对（含 `status` 索引已存在）：
   - 控制台中 20 个集合齐全（清单见 `cloudfunctions/_shared/constants.js` 的 `COLLECTIONS`；handover 记载 Production 有 19 个，缺的应正是 `joinApplications`）。
   - 每个集合的权限都是客户端不可读写。
   - 缺少的其他集合同样手工补建；如有缺失，先报 PM 再继续。
@@ -92,10 +97,7 @@ node -e "require('./scripts/build-environment').verifyArtifact(process.argv[1])"
 1. 把整个 `build/production/<releaseId>/` **复制**到仓库外，例如 `D:\upload\<releaseId>\`。
    - 不要直接打开产物目录，因为开发者工具会在项目根写入配置和 `project.private.config.json`，而产物不可修改。
    - 也不要打开仓库根目录：那里的 `cloudfunctions/` 是源码，没有 `build-target.json`。
-2. 在上传目录根新建 `project.config.json`，内容复制仓库根的 `project.config.json`，确认以下三项：
-   - `miniprogramRoot` 为 `"miniprogram/"`
-   - `cloudfunctionRoot` 为 `"cloudfunctions/"`
-   - `appid` 为登记的 AppID
+2. 上传目录根已有 `build:prod` 生成的 `project.config.json`，无需手工新建或修改（改了会与 `manifest.json` 不符）。
 3. 开发者工具 →「导入项目」→ 目录选 `D:\upload\<releaseId>\`，AppID 同上。
 4. 导入后核对目录结构：
    - `cloudfunctions/<fn>/shared/build-target.json` 存在，其中 `targetEnvId` 为 `dept-media-collaboration-d063585`
@@ -123,7 +125,7 @@ node -e "require('./scripts/build-environment').verifyArtifact(process.argv[1])"
 3. 自测通过后提交审核；审核通过后发布正式版。
 4. 第 6 步完成后尽快完成本步，缩短新云函数与旧版小程序并存的时间。
 
-**整体顺序**：1 登记 → 2 `build:prod` → 3 导出数据 → 4 建集合（及 PM 定的索引）→ 5 准备上传目录 → 6 云函数（auth、audit → config → 其余）→ 7 小程序（体验版 → 审核 → 正式版）。
+**整体顺序**：1 登记 → 2 `build:prod` → 3 导出数据库 → 4 建集合及 `status` 索引 → 5 准备上传目录 → 6 云函数（auth、audit → config → 其余）→ 7 小程序（体验版 → 审核 → 正式版）。
 
 ## 8. 回退
 
@@ -131,7 +133,11 @@ node -e "require('./scripts/build-environment').verifyArtifact(process.argv[1])"
 - **云函数（☁️写）**：
   - 按第 5、6 步的方式重新上传 13 个函数。
   - 若回到 006 之后的版本，用该 commit 执行 `npm run build:prod` 生成的产物。
-  - 若回到 006 之前（handover 记载约 10-31 的 001+002，**待 TV-08 核实具体 commit**），用该 commit 的源码目录，并按当时方式先同步 `_shared`。
+  - 若回到 006 之前（handover 记载约 10-31 的 001+002），用该 commit 的源码目录，并按当时方式先同步 `_shared`（`node scripts/sync-shared.js`）。候选 commit（离线从 git 历史判断，**待盘点确认**：需在上线前只读盘点中与 Production 当前云函数/开发版核对）：
+    1. `59fa03b`（2026-10-31 22:07，docs(handover)）：首选。001+002 合入 `main` 后、11-02 PR #1 之前的最后一个提交（PR #1 合并提交 `d094fda` 的第一父提交）；handover 记载的 Production 状态（19 集合、13 函数、开发版 1.0.0）以此为准。
+    2. `f3e05e5`（2026-10-30 14:54，feat(config) 首次受控初始化时自动创建缺失集合）：10-31 前最后一个改动 `cloudfunctions/`、`miniprogram/` 的提交；与 `59fa03b` 的代码目录完全相同（之后只有文档提交），二者择一即可。
+    - 不选 `6ed5afe`/`8358115`：它们含 11-02 之后的 PR #1～#3（含 005 joinApplications）和 CR-004，不是 001+002 版本。
+    - 注意：回到该版本后小程序会失去 005 加入申请功能；`joinApplications` 集合和数据保留不删。
   - 前后端须一起回到一致的旧版。
 - **数据**：
   - 保留 `joinApplications` 集合和全部历史；不通过删除成员或绑定来回退（005 quickstart）。
