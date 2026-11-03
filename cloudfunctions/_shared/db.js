@@ -56,7 +56,8 @@ function getRequestEnv() {
 function makeStore(driver, opts) {
   const transactional = !!(opts && opts.transactional);
   const col = (n) => driver.collection(n);
-  const now = () => new Date();
+  // R2：时钟可注入（测试用固定时钟），默认取当前时间。
+  const now = (opts && opts.now) || (() => new Date());
   const assertNotTransactional = (op) => {
     if (transactional) {
       throw new Error('transaction supports doc operations only, not ' + op);
@@ -111,11 +112,17 @@ function makeStore(driver, opts) {
       .update({ data: Object.assign({}, patch, { updatedAt: now() }) });
   }
 
-  /** 以指定 ID 写入完整文档（不存在则创建）。事务内唯一允许的“插入”方式。 */
+  /**
+   * 以指定 ID 写入完整文档（不存在则创建）。事务内唯一允许的“插入”方式。
+   * R2：覆盖已有文档时保留原 createdAt（调用方未显式给出时先按 ID 读一次）。
+   */
   async function setDoc(name, id, doc) {
     const t = now();
     const data = Object.assign({}, doc);
-    if (!data.createdAt) data.createdAt = t;
+    if (!data.createdAt) {
+      const prev = await get(name, id);
+      data.createdAt = (prev && prev.createdAt) || t;
+    }
     data.updatedAt = t;
     await col(name).doc(id).set({ data });
     return Object.assign({ _id: id }, data);
@@ -139,7 +146,9 @@ function makeStore(driver, opts) {
   }
 
   async function runTransaction(fn) {
-    return driver.runTransaction(async (t) => fn(makeStore(t, { transactional: true })));
+    return driver.runTransaction(async (t) =>
+      fn(makeStore(t, { transactional: true, now: opts && opts.now }))
+    );
   }
 
   return {

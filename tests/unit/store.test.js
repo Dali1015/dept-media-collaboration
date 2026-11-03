@@ -119,10 +119,59 @@ test('R14：find 自动分页拉全，跨默认 100 条批次边界', async () =
   expect(pages[2][2]).toBe(200);
 });
 
+/** 可控时钟：每次取值按调用顺序返回，测试不依赖毫秒时序。 */
+function fixedClock(...isos) {
+  const times = isos.map((s) => new Date(s));
+  let i = 0;
+  return () => times[Math.min(i++, times.length - 1)];
+}
+
 test('setDoc 更新已有确定性文档时保留原 createdAt', async () => {
   const driver = makeDriver();
-  const store = makeStore(driver);
+  const store = makeStore(driver, { now: fixedClock('2026-11-03T08:00:00Z') });
   const first = await store.setDoc('notifications', 'n1', { eventId: 'e1', recipientId: 'r1' });
   const second = await store.setDoc('notifications', 'n1', { eventId: 'e1', recipientId: 'r1' });
   expect(second.createdAt.getTime()).toBe(first.createdAt.getTime());
+});
+
+describe('R2：setDoc 覆盖已有文档保留原 createdAt（不依赖毫秒时序）', () => {
+  const T1 = '2026-11-03T08:00:00.000Z';
+  const T2 = '2026-11-03T09:30:00.000Z';
+
+  test('覆盖时 createdAt 保持首次写入时间，updatedAt 为本次时间', async () => {
+    const driver = makeDriver();
+    const store = makeStore(driver, { now: fixedClock(T1, T2) });
+    await store.setDoc('notifications', 'n1', { eventId: 'e1', recipientId: 'r1' });
+    const second = await store.setDoc('notifications', 'n1', { eventId: 'e1', read: true });
+    expect(second.createdAt.toISOString()).toBe(T1);
+    expect(second.updatedAt.toISOString()).toBe(T2);
+    const saved = driver.docs.get('notifications').get('n1');
+    expect(saved.createdAt.toISOString()).toBe(T1);
+    expect(saved.updatedAt.toISOString()).toBe(T2);
+  });
+
+  test('新文档 createdAt = updatedAt = 本次时间；调用方显式给 createdAt 时以调用方为准', async () => {
+    const driver = makeDriver();
+    const store = makeStore(driver, { now: fixedClock(T2) });
+    const fresh = await store.setDoc('notifications', 'n2', { eventId: 'e2' });
+    expect(fresh.createdAt.toISOString()).toBe(T2);
+    expect(fresh.updatedAt.toISOString()).toBe(T2);
+    const explicit = await store.setDoc('notifications', 'n2', {
+      eventId: 'e2',
+      createdAt: new Date(T1)
+    });
+    expect(explicit.createdAt.toISOString()).toBe(T1);
+  });
+
+  test('事务内 setDoc 同样保留原 createdAt', async () => {
+    const driver = makeDriver();
+    driver.runTransaction = async (fn) => fn(driver);
+    const store = makeStore(driver, { now: fixedClock(T1, T2) });
+    await store.setDoc('configs', 'c1', { key: 'c1', value: 1 });
+    const out = await store.runTransaction((tx) =>
+      tx.setDoc('configs', 'c1', { key: 'c1', value: 2 })
+    );
+    expect(out.createdAt.toISOString()).toBe(T1);
+    expect(out.updatedAt.toISOString()).toBe(T2);
+  });
 });
