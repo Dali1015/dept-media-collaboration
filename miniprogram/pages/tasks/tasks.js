@@ -56,6 +56,11 @@ function currentActivity(data) {
   return data.activities[data.activityIndex];
 }
 
+/** F4：草稿复用键——活动与表单内容完全一致才视为同一次「保存并发布」的重试。 */
+function draftKey(built) {
+  return JSON.stringify([built.activity._id, built.payload]);
+}
+
 Page(
   session.withGuard('viewTasks', {
     data: {
@@ -247,7 +252,15 @@ Page(
     },
 
     resetForm() {
+      this.retryDraft = null;
       this.setData({ name: '', categoryIndex: 0, deliverables: '', modeIndex: 1, quota: '' });
+    },
+
+    /** F4：返回可复用的上次草稿（同一活动、表单内容未变、仍在本页任务列表中），否则 null。 */
+    reusableDraft(built) {
+      const r = this.retryDraft;
+      if (!r || r.key !== draftKey(built)) return null;
+      return (this.data.tasks || []).find((t) => t._id === r.taskId) || null;
     },
 
     buildPayload() {
@@ -324,8 +337,21 @@ Page(
           await supplementSvc.acceptSupplement(built.activity._id, built.payload);
           wx.showToast({ title: '已承接并发布补充任务', icon: 'success' });
         } else {
+          // F4：上次「保存并发布」已建好草稿但发布失败、表单未改时，重试复用该草稿，不再新建。
+          const reuse = this.reusableDraft(built);
+          if (reuse && reuse.publishStatus !== 'draft') {
+            // 该草稿已被发布（如他人一并发布）：无需再次写入。
+            this.retryDraft = null;
+            wx.showToast({ title: '该任务已发布', icon: 'success' });
+            this.resetForm();
+            await this.load();
+            return;
+          }
+          const others = reuse
+            ? this.data.tasks.filter((t) => t._id !== reuse._id)
+            : this.data.tasks;
           // CR004-FR-010：首次发布会一并发布该活动全部草稿，任何写入前先确认名单。
-          const plan = planSaveAndPublish(built.activity, this.data.tasks, built.payload.name);
+          const plan = planSaveAndPublish(built.activity, others, built.payload.name);
           if (plan.needConfirm) {
             const ok = await confirmModal({
               title: '确认一并发布',
@@ -335,7 +361,8 @@ Page(
             });
             if (!ok) return; // 取消：不创建、不发布，表单保留
           }
-          created = await taskSvc.createTask(built.payload);
+          created = reuse ? { taskId: reuse._id } : await taskSvc.createTask(built.payload);
+          this.retryDraft = { key: draftKey(built), taskId: created.taskId };
           if (built.activity.firstPublishedAt) {
             // 活动已首次发布：新任务走范围新增，直接进入已发布范围。
             await taskSvc.changeScope(
@@ -357,9 +384,11 @@ Page(
         await this.load();
       } catch (e) {
         if (created) {
-          // 新任务已存为草稿但发布失败：清空表单避免重试时重复创建，并刷新草稿列表。
-          this.resetForm();
-          wx.showToast({ title: '任务已存为草稿，发布失败：' + friendly(e.code), icon: 'none' });
+          // 新任务已存为草稿但发布失败：保留表单，重试时复用该草稿（F4），并刷新草稿列表。
+          wx.showToast({
+            title: '任务已存为草稿，发布失败：' + friendly(e.code) + '，可直接重试',
+            icon: 'none'
+          });
           await this.load();
         } else {
           wx.showToast({ title: friendly(e.code), icon: 'none' });

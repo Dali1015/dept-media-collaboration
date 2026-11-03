@@ -118,7 +118,7 @@ test('AC16：活动已首次发布时不弹确认，新任务走范围新增', a
   expect((await store.get('tasks', 'A')).publishStatus).toBe('draft');
 });
 
-test('发布失败时新任务保留为草稿，表单清空避免重复创建', async () => {
+test('发布失败时新任务保留为草稿，表单保留以便直接重试（F4）', async () => {
   const page = await openPage();
   // 确认后另一负责人先删掉/改动了草稿 B（模拟：B 已被发布），整体发布失败。
   global.wx.showModal = jest.fn((options) => {
@@ -131,7 +131,7 @@ test('发布失败时新任务保留为草稿，表单清空避免重复创建',
   expect(c).toHaveLength(1);
   expect(c[0].publishStatus).toBe('draft');
   expect((await store.get('tasks', 'A')).publishStatus).toBe('draft');
-  expect(page.data.name).toBe('');
+  expect(page.data.name).toBe('新任务C');
   expect(wx.showToast).toHaveBeenLastCalledWith(
     expect.objectContaining({ title: expect.stringContaining('任务已存为草稿') })
   );
@@ -144,4 +144,76 @@ test('连点：保存进行中再次点击不重复创建', async () => {
   const second = page.onSaveAndPublish();
   await Promise.all([first, second]);
   expect(await store.find('tasks', { name: '新任务C' })).toHaveLength(1);
+});
+
+describe('F4：保存并发布重试复用上一次留下的草稿', () => {
+  test('页面过期：他人已先发布，首次失败留草稿；重试走范围新增复用该草稿，不再新建', async () => {
+    store = seed({ tasks: [] });
+    const page = await openPage();
+    // 页面加载后，另一负责人先创建并首次发布了活动（本页数据已过期）。
+    await runAction(groups.task, store, 'wx-director', 'task.createTask', {
+      activityId: 'act',
+      name: 'E的任务',
+      category: 'photo',
+      deliverables: ['photo'],
+      mode: 'open_claim',
+      quota: 1
+    }).then(({ taskId }) =>
+      runAction(groups.task, store, 'wx-director', 'task.publishFirstFullSet', {
+        activityId: 'act',
+        taskIds: [taskId]
+      })
+    );
+    await page.onSaveAndPublish();
+    let mine = await store.find('tasks', { name: '新任务C' });
+    expect(mine.map((t) => t.publishStatus)).toEqual(['draft']);
+    expect(page.data.name).toBe('新任务C');
+
+    calls.length = 0;
+    await page.onSaveAndPublish();
+    mine = await store.find('tasks', { name: '新任务C' });
+    expect(mine).toHaveLength(1);
+    expect(mine[0].publishStatus).toBe('published');
+    expect(writes()).toEqual(['task.changeScope']);
+    expect(page.data.name).toBe('');
+  });
+
+  test('首次发布未完成时重试：确认名单不重复列出该草稿，发布后仍只有一份', async () => {
+    const page = await openPage();
+    let failOnce = true;
+    global.wx.showModal = jest.fn((options) => {
+      modals.push(options);
+      const go = () => options.success({ confirm: true });
+      if (failOnce) {
+        failOnce = false;
+        // 确认后草稿 B 被他人删除出名单（模拟发布前数据变化），本次发布失败。
+        store.update('tasks', 'B', { publishStatus: 'removed_from_scope' }).then(go);
+      } else go();
+    });
+    await page.onSaveAndPublish();
+    expect(await store.find('tasks', { name: '新任务C' })).toHaveLength(1);
+
+    calls.length = 0;
+    await page.onSaveAndPublish();
+    const mine = await store.find('tasks', { name: '新任务C' });
+    expect(mine).toHaveLength(1);
+    expect(mine[0].publishStatus).toBe('published');
+    expect(calls).not.toContain('task.createTask');
+    const content = modals[modals.length - 1].content;
+    expect(content.split('新任务C').length - 1).toBe(1);
+    expect((await store.get('tasks', 'A')).publishStatus).toBe('published');
+  });
+
+  test('失败后改了表单内容再提交：按新任务创建（不把旧草稿当成新内容发布）', async () => {
+    store = seed({ tasks: [] });
+    const page = await openPage();
+    await store.update('activities', 'act', { firstPublishedAt: new Date() });
+    // 页面仍认为未首次发布 → publishFirstFullSet 失败，留下草稿
+    await page.onSaveAndPublish();
+    expect(await store.find('tasks', { name: '新任务C' })).toHaveLength(1);
+    page.setData({ name: '新任务D' });
+    await page.onSaveAndPublish();
+    expect((await store.find('tasks', { name: '新任务D' }))[0].publishStatus).toBe('published');
+    expect(await store.find('tasks', { name: '新任务C' })).toHaveLength(1);
+  });
 });
