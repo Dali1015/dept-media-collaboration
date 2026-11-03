@@ -1,6 +1,6 @@
 /**
  * F7：活动取消/结束后，未认领的开放任务从干事列表隐藏；参与过的人（含已退出）仍可见，
- * 任务带 activityStatus（open/closed/cancelled）并标「活动已取消」/「活动已结束」。内存事务，不连线上。
+ * 任务带 activityStatus（open/closed/cancelled）并标「活动已取消」/「活动已关闭」。内存事务，不连线上。
  */
 const fs = require('fs');
 const path = require('path');
@@ -85,8 +85,10 @@ test('任务列表模板显示「活动已取消」标记', () => {
     /wx:if="\{\{item\.activityStatus === 'cancelled'\}\}"[^>]*class="badge badge-cancelled"[^>]*>活动已取消</
   );
   expect(wxml).toMatch(
-    /wx:elif="\{\{item\.activityStatus === 'closed'\}\}"[^>]*class="badge badge-closed"[^>]*>活动已结束</
+    /wx:elif="\{\{item\.activityStatus === 'closed'\}\}"[^>]*class="badge badge-closed"[^>]*>活动已关闭</
   );
+  // 与活动页「已关闭」用词一致（PM 第四轮）。
+  expect(wxml).not.toMatch(/活动已结束/);
 });
 
 describe('F7 续：已结束活动同样处理，并带 activityStatus（PM 11-03）', () => {
