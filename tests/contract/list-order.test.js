@@ -1,4 +1,7 @@
-/** F12：原先未排序的列表（activity.list、task.list、member.listMembers）统一按创建时间倒序。 */
+/**
+ * F12：activity.list、task.list 按创建时间倒序（最新在前）；
+ * member.listMembers 按角色排（owner > 系统管理员 > 行政部成员 > 影像部负责人 > 影像部干事），同角色内按加入时间从早到晚（PM 11-03）。
+ */
 const { seed, call } = require('../helpers/role-workflow');
 
 const at = (iso) => new Date(iso);
@@ -34,13 +37,48 @@ test('task.list：最新创建的在前', async () => {
   expect(ids).toEqual(['assigned', 'open']);
 });
 
-test('member.listMembers：最新加入的在前', async () => {
+test('member.listMembers：按角色排，同一角色内先加入的在前', async () => {
   const { s } = withTimes();
-  const all = await s.find('members', {});
-  let day = 1;
-  for (const m of all) {
-    await stamp(s, 'members', m._id, `2026-09-${String(day++).padStart(2, '0')}T00:00:00Z`);
-  }
+  // 加入时间故意与角色顺序相反：干事最早、owner 最晚。
+  const joined = {
+    target2: '2026-09-01',
+    staff2: '2026-09-02',
+    target: '2026-09-03',
+    staff: '2026-09-04',
+    director: '2026-09-05',
+    office: '2026-09-06',
+    otherAdmin: '2026-09-07',
+    owner: '2026-09-08'
+  };
+  for (const id of Object.keys(joined)) await stamp(s, 'members', id, joined[id] + 'T00:00:00Z');
+  // 负责人+干事双角色按负责人计；无角色排最后。
+  await s.setDoc('members', 'combo', {
+    _id: 'combo',
+    name: 'combo',
+    department: 'image',
+    roles: ['image_staff', 'image_director'],
+    status: 'active',
+    createdAt: at('2026-08-01T00:00:00Z')
+  });
+  await s.setDoc('members', 'norole', {
+    _id: 'norole',
+    name: 'norole',
+    department: 'image',
+    roles: [],
+    status: 'active',
+    createdAt: at('2026-07-01T00:00:00Z')
+  });
   const ids = (await call(s, 'owner', 'member.listMembers')).members.map((m) => m._id);
-  expect(ids).toEqual(all.map((m) => m._id).reverse());
+  expect(ids).toEqual([
+    'owner',
+    'otherAdmin',
+    'office',
+    'combo',
+    'director',
+    'target2',
+    'staff2',
+    'target',
+    'staff',
+    'norole'
+  ]);
 });

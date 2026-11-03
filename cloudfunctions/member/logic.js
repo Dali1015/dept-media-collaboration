@@ -12,7 +12,7 @@ const {
 } = require('./shared/constants');
 const { writeAudit } = require('./shared/audit');
 const { OBJECTS, cropDoc } = require('./shared/permission');
-const { effectiveRoles } = require('./shared/profile');
+const { effectiveRoles, OWNER_CONFIG_ID } = require('./shared/profile');
 
 /** F1：成员是否为在职的有效管理员（只有 owner 保留 admin 有效角色）。 */
 async function isActiveAdmin(store, member) {
@@ -33,9 +33,32 @@ function assertValidDepartment(department) {
     fail(CODES.CONF_BAD_ROLE, 'invalid department: ' + department);
 }
 
-/** F12（PM 11-03）：列表按创建时间倒序，最新的在前。 */
-function newestFirst(a, b) {
-  return (new Date(b.createdAt).getTime() || 0) - (new Date(a.createdAt).getTime() || 0);
+/**
+ * F12（PM 11-03 修订）：成员列表按角色排，同一角色内按加入时间（createdAt）从早到晚。
+ * 代码/规格里没有现成的角色排序定义，按 PM 给的 owner > 管理员 > 干事，
+ * 其余角色沿用 constants.ROLES 的声明顺序补位：
+ *   owner（configs.firstAdminInitialized 记录的成员）> 系统管理员(admin) > 行政部成员
+ *   > 影像部负责人 > 影像部干事 > 无角色。多角色成员按其中排位最高的角色计。
+ */
+const ROLE_RANK = ['admin', 'admin_department', 'image_director', 'image_staff'];
+
+function roleRank(member, ownerId) {
+  if (ownerId && member._id === ownerId) return 0;
+  const ranks = (member.roles || []).map((r) => ROLE_RANK.indexOf(r)).filter((i) => i >= 0);
+  return ranks.length ? 1 + Math.min.apply(null, ranks) : 1 + ROLE_RANK.length;
+}
+
+function joinedAt(member) {
+  return new Date(member.createdAt).getTime() || 0;
+}
+
+async function sortMembers(store, members) {
+  const config = await store.get('configs', OWNER_CONFIG_ID);
+  const ownerId = config && config.value && config.value.memberId;
+  return members
+    .map((m) => ({ m, rank: roleRank(m, ownerId), t: joinedAt(m) }))
+    .sort((a, b) => a.rank - b.rank || a.t - b.t)
+    .map((x) => x.m);
 }
 
 const actions = {
@@ -147,7 +170,7 @@ const actions = {
   /** VIEW-001、CL-010：列举成员并依当前角色裁剪字段。 */
   'member.listMembers': async (store, ctx, args) => {
     const filter = (args && args.filter) || {};
-    const members = (await store.find('members', filter)).sort(newestFirst);
+    const members = await sortMembers(store, await store.find('members', filter));
     const cropped = members
       .map((m) => cropDoc(ctx.roles, OBJECTS.MEMBER, m))
       .filter((m) => m != null);
