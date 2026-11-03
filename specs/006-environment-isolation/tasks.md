@@ -37,10 +37,10 @@
 
 ## Phase 4 — US4 虚拟数据工具（P1）
 
-- [ ] T017 [US4] 在 tests/fixtures/environment/manifest.json 建立纯虚拟数据及安全来源样片清单，不含真实个人资料/生产绑定凭证/生产素材链接
-- [ ] T018 [US4] 在 tests/environment/test-data.test.js 先覆盖Production/未知环境/批次缺失/范围错配/审计误删的拒绝，SDK调用为零
-- [ ] T019 [US4] 在 scripts/manage-test-data.js 实现仅Test的seed计划、重试清单与失败状态，使用明确批次和准确对象ID；默认预览
-- [ ] T020 [US4] 在 scripts/manage-test-data.js、tests/environment/test-data.test.js 实现清理清单双重匹配，不模糊匹配、不删其他批次/常驻账号/审计；整个Test重置不在此工具范围
+- [x] T017 [US4] 在 tests/fixtures/environment/manifest.json 建立纯虚拟数据及安全来源样片清单，不含真实个人资料/生产绑定凭证/生产素材链接
+- [x] T018 [US4] 在 tests/environment/test-data.test.js 先覆盖Production/未知环境/批次缺失/范围错配/审计误删的拒绝，SDK调用为零
+- [x] T019 [US4] 在 scripts/manage-test-data.js 实现仅Test的seed计划、重试清单与失败状态，使用明确批次和准确对象ID；默认预览
+- [x] T020 [US4] 在 scripts/manage-test-data.js、tests/environment/test-data.test.js 实现清理清单双重匹配，不模糊匹配、不删其他批次/常驻账号/审计；整个Test重置不在此工具范围
 
 独立验收：离线模拟证明Test数据边界；真实执行留给US2的G2/G3。
 

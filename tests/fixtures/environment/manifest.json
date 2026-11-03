@@ -1,0 +1,67 @@
+{
+  "_comment": "006 T017 纯虚拟测试数据包：姓名/活动均为虚构；openid 只用 test_ 前缀；外链只用示例域名；不含生产绑定、邀请凭证、素材链接或任何秘密。真实测试者身份由 Test 正常准入流程另建，不在本包内。",
+  "fixtureVersion": 1,
+  "objects": [
+    {
+      "key": "member-office-01",
+      "collection": "members",
+      "data": {
+        "name": "测试行政甲（虚构）",
+        "department": "office",
+        "roles": ["admin_department"],
+        "status": "active"
+      }
+    },
+    {
+      "key": "member-director-01",
+      "collection": "members",
+      "data": {
+        "name": "测试负责人乙（虚构）",
+        "department": "image",
+        "roles": ["image_director"],
+        "status": "active"
+      }
+    },
+    {
+      "key": "member-staff-01",
+      "collection": "members",
+      "data": {
+        "name": "测试干事丙（虚构）",
+        "department": "image",
+        "roles": ["image_staff"],
+        "status": "active"
+      }
+    },
+    {
+      "key": "binding-staff-01",
+      "collection": "wechatBindings",
+      "data": {
+        "openid": "test_openid_staff_01",
+        "memberId": "@ref:member-staff-01",
+        "status": "active"
+      }
+    },
+    {
+      "key": "activity-01",
+      "collection": "activities",
+      "data": {
+        "name": "虚构活动：示例社团开放日",
+        "form": "线下活动",
+        "time": "2026-12-01 14:00",
+        "place": "示例教学楼 101（虚构）",
+        "host": "示例主办方（虚构）",
+        "mediaRequirement": "拍摄 10 张现场照片（测试用）",
+        "referenceLink": "https://example.com/fake-activity-brief"
+      }
+    }
+  ],
+  "samples": [
+    {
+      "key": "sample-image-01",
+      "kind": "image",
+      "source": "generated:solid-color-png",
+      "license": "synthetic",
+      "description": "本地生成的纯色测试图片，不来自任何真实活动或生产存储"
+    }
+  ]
+}
