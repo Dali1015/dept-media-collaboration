@@ -19,7 +19,7 @@
 - [x] T007 [US4] 在 cloudfunctions/supplement/logic.js `supplement.accept` 事务外取 `roleRecipients(store, ['image_staff'])`，任务为开放认领时在同一事务内写 `task_published` 通知（eventId 采用 `task_published:<补充活动ID>`，摘要含活动ID/名称、任务ID/名称），保留原 `supplement_accepted`（CR004-FR-011）
 - [x] T008 [US4] 在 miniprogram/pages/tasks/tasks.js `onSaveAndPublish`：活动未首次发布且有其他草稿时，在 createTask 之前以 wx.showModal 列出将发布的全部草稿名（含新任务），取消则直接返回不写入；名单过长时截断并注明总数（CR004-FR-010）
 - [x] T009 [P] [US4] 为 T008 的待发布草稿名单计算抽出纯函数并补单元测试（若页面逻辑可测），否则在 verification.md 记录手工用例 CV13
-- [ ] T010 [P] 更正 cloudfunctions/auth/logic.js 第273行过时注释：openid 由平台上下文 `cloud.getWXContext()` 取得（见 _shared/db.js `getCallerOpenid`），不经 code2session；同时在注释或 verification.md 记录 `auth.rebind` 的 `args.code` 回退会被当作openid（风险R7），不改变行为
+- [x] T010 [P] 更正 cloudfunctions/auth/logic.js 第273行过时注释：openid 由平台上下文 `cloud.getWXContext()` 取得（见 _shared/db.js `getCallerOpenid`），不经 code2session；同时在注释或 verification.md 记录 `auth.rebind` 的 `args.code` 回退会被当作openid（风险R7），不改变行为
 
 ## Phase 4 验证与收尾
 

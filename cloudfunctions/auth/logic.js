@@ -270,7 +270,10 @@ const actions = {
   /** CL-004、AUTH-007：管理员受控换绑，旧绑定即时失效。 */
   'auth.rebind': async (store, ctx, args) => {
     const { memberId, reason } = args || {};
-    // 生产上 code 经 code2session 换 openid 后以 openid 传入；测试直接注入 openid。
+    // 调用者自身的 openid 由平台上下文 cloud.getWXContext() 取得（见 _shared/db.js getCallerOpenid），
+    // 不经 code2session。本动作的新 openid 取自入参 args.openid（测试直接注入）。
+    // 风险 R7（CR-004 记录，未改行为）：args.code 回退会被原样当作 openid 写入绑定，
+    // 若调用方传入临时 code 将产生无效绑定；小程序端当前无调用方，行为修改须另行审批。
     const newOpenid = (args && args.openid) || (args && args.code);
     if (!memberId || !newOpenid) fail(CODES.GEN_INVALID, 'memberId and openid required');
 
