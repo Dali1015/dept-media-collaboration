@@ -92,7 +92,7 @@ node -e "require('./scripts/build-environment').verifyArtifact(process.argv[1])"
 
 ## 5. 用微信开发者工具准备上传目录（💻）
 
-部署执行适配器未启用（TV-02），云函数和小程序都用微信开发者工具人工上传。两者都从**同一个上传目录**进行：
+部署执行适配器未启用（TV-02，不适用，见 README），云函数和小程序都用微信开发者工具人工上传。两者都从**同一个上传目录**进行：
 
 1. 把整个 `build/production/<releaseId>/` **复制**到仓库外，例如 `D:\upload\<releaseId>\`。
    - 不要直接打开产物目录，因为开发者工具会在项目根写入配置和 `project.private.config.json`，而产物不可修改。

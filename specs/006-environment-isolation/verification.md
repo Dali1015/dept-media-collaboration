@@ -136,19 +136,19 @@
 | V017 | 部分 | test-data.test.js V017 通过；数据包含 wechatBindings 绑定，与 PM 11-03 第 6 项"test_ 虚拟绑定只用于离线"不符（缺陷 G0-D1） |
 | V018 | 通过 | test-data.test.js V018：SDK 加载、子进程和适配器计数为 0 |
 | V003 | 部分（离线） | startup.test.js V003 通道矩阵；Production 改为接受开发版、体验版、正式版，待开发修改后补验；TV-07 未关闭 |
-| V005 | 通过（离线） | runtime.test.js：ENV 不符时 database/collection/uploadFile/callFunction/action 均为 0；Test 实测待 T022 |
+| V005 | 通过（离线） | runtime.test.js：ENV 不符时 database/collection/uploadFile/callFunction/action 均为 0；Test 实测待 T022（不适用，见 README） |
 | V007 | 部分（离线） | probe.test.js/startup.test.js：5 个字段，失败时不调用 auth.login/profile；探针多余输入的拒绝待补验 |
 | V012 | 部分（离线） | deploy.test.js V012：失败或结果未知时停止并记录；触发器、运行配置、秘密变量保留差异没有离线用例 |
 | V013 | 通过（离线） | schema-plan.test.js：相同定义 skip，冲突和删除 block，Production 不自动应用 |
 | V015 | 部分（离线） | 只有样片和文件清理在 TV-05 前 blocked，数据包拒绝 cloud://；存储校验（T024）未实现 |
-| V019 | 通过（离线） | test-data.test.js T019/T020 内存适配器：重试、部分失败、三重匹配清理；Test 实测待 T026 |
+| V019 | 通过（离线） | test-data.test.js T019/T020 内存适配器：重试、部分失败、三重匹配清理；Test 实测待 T026（不适用，见 README） |
 | V020 | 第一步通过 | 001～005 和 CR-004 的 267 项未改动且通过；CR004-FR-009～011 尚未实现，未验证 |
 | V024 | 未验证 | "兼容版本"未定义（口径第 11 条） |
-| V010 | 部分（离线） | 本地身份范围声明拒绝（policy/deploy）；平台 IAM 待 TV-03 |
-| V021 | 部分（离线） | 工具拒绝 Production 目标；证据链待 T027 |
+| V010 | 部分（离线） | 本地身份范围声明拒绝（policy/deploy）；平台 IAM 待 TV-03（不适用，见 README） |
+| V021 | 部分（离线） | 工具拒绝 Production 目标；证据链待 T027（不适用，见 README） |
 | V022 | 未覆盖 | T028～T030 不在 G0 |
 | V023 | 未覆盖 | T029、T031 不在 G0 |
-| V026 | 未验证 | 待 TV-07 和 Production 通道新口径 |
+| V026 | 未验证 | 待 TV-07（不适用，见 README）和 Production 通道新口径 |
 | V028 | 部分 | 产物和登记有秘密扫描；D/L/V 证据分级属于流程审查，未执行 |
 
 ### 待开发按 PM 11-03 新口径修改后补验（不记为缺陷）

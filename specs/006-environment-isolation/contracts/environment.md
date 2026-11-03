@@ -23,19 +23,19 @@ ENV_CONFIG_INVALID、ENV_TARGET_MISMATCH、ENV_NOT_VERIFIED、ENV_APPROVAL_REQUI
 
 ## 3. 本地工程工具逻辑操作
 
-实际脚本及CLI参数须TV-02核实后实现；此处描述语义，不提供可执行云操作命令。
+实际脚本及CLI参数须TV-02（不适用，见 README）核实后实现；此处描述语义，不提供可执行云操作命令。
 
 | 项目操作 | 必填输入 | 默认/拒绝 | 输出和副作用 |
 | --- | --- | --- | --- |
 | build | profile、源版本、已核实登记、资源清单 | 无默认云目标；错误/占位登记拒绝 | 仅指定本地build目录固定产物、清单与哈希 |
 | plan-deploy | profile、明确目标、产物及当前脱敏配置证据 | 不能推测默认环境；需要云只读查询时先单独授权 | 差异计划，不部署 |
-| deploy-test | verified Test、产物、获准操作范围、受限身份 | 不接受Production或未知目标 | 仅获准Test操作，逐项记录 |
+| deploy-test（不适用，见 README） | verified Test、产物、获准操作范围、受限身份 | 不接受Production或未知目标 | 仅获准Test操作，逐项记录 |
 | deploy-production | verified Production、实际线上基线、固定产物、planHash、本次人工批准、完整ID确认 | 缺任何项/复用批准/哈希变化拒绝 | 仅本次治理发布，不迁移清理重建生产数据 |
 | plan-schema | verified目标、资源清单、获准读取的现状 | 同定义跳过；模糊或有删除/替换风险停止 | 差异计划；不创建索引 |
-| apply-test-schema | verified Test、获批差异、TV-04证据 | 禁止将同名创建当幂等；禁止Production | 仅获批Test结构/规则，部分失败停止 |
-| seed-test | verified Test、runId、虚拟数据清单 | 默认预览，禁止全库覆盖和生产资料 | 批次清单及准确对象ID，失败可追踪 |
-| preview-clean-test | verified Test、已建对象和文件清单 | 不使用姓名或模糊前缀 | 只输出准确候选 |
-| clean-test | verified Test、匹配的批次标记/清单、明确执行批准 | 不匹配、包含审计/常驻账号或未知对象拒绝 | 只处理本批Test对象，保留审计与清理记录 |
+| apply-test-schema（不适用，见 README） | verified Test、获批差异、TV-04证据 | 禁止将同名创建当幂等；禁止Production | 仅获批Test结构/规则，部分失败停止 |
+| seed-test（不适用，见 README） | verified Test、runId、虚拟数据清单 | 默认预览，禁止全库覆盖和生产资料 | 批次清单及准确对象ID，失败可追踪 |
+| preview-clean-test（不适用，见 README） | verified Test、已建对象和文件清单 | 不使用姓名或模糊前缀 | 只输出准确候选 |
+| clean-test（不适用，见 README） | verified Test、匹配的批次标记/清单、明确执行批准 | 不匹配、包含审计/常驻账号或未知对象拒绝 | 只处理本批Test对象，保留审计与清理记录 |
 
 所有模式拒绝在真实SDK/部署子进程创建前检查目标。生产确认不能由--yes或普通JSON字段代替受控人工批准；测试身份和执行角色仍需平台权限约束。
 
