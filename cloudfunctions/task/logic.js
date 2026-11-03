@@ -88,6 +88,11 @@ const actions = {
   'task.list': async (store, ctx, args) => {
     const filter = (args && args.filter) || {};
     let tasks = await store.find('tasks', filter);
+    const activities = await store.find('activities', {});
+    const cancelledIds = {};
+    activities.forEach((a) => {
+      if (a.closeStatus === ACTIVITY_CLOSE.CANCELLED) cancelledIds[a._id] = true;
+    });
 
     // 干事仅看开放及本人相关任务；行政/负责人看全量（CL-010、VIEW-001）。
     const roles = ctx.roles || [];
@@ -101,14 +106,16 @@ const actions = {
       participants.forEach((p) => {
         ownTaskIds[p.taskId] = true;
       });
+      // F7（PM 11-03）：活动已取消后，未认领的开放任务不再出现；本人参与过的任务仍可见。
       tasks = tasks.filter(
         (t) =>
-          (t.mode === TASK_MODE.OPEN_CLAIM && t.publishStatus === TASK_PUBLISH.PUBLISHED) ||
+          (t.mode === TASK_MODE.OPEN_CLAIM &&
+            t.publishStatus === TASK_PUBLISH.PUBLISHED &&
+            !cancelledIds[t.activityId]) ||
           ownTaskIds[t._id]
       );
     }
 
-    const activities = await store.find('activities', {});
     const ownParticipants = await store.find('taskParticipants', { memberId: ctx.memberId });
     const pendingExits = await store.find('exitRequests', {
       memberId: ctx.memberId,
@@ -134,6 +141,7 @@ const actions = {
         return {
           ...doc,
           activityName: a ? a.name : '',
+          activityCancelled: !!cancelledIds[t.activityId],
           viewer: {
             isParticipant: active,
             isDeliverOwner: owner,
