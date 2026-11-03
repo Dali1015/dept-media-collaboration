@@ -94,10 +94,15 @@ const actions = {
     const filter = (args && args.filter) || {};
     let tasks = await store.find('tasks', filter);
     const activities = await store.find('activities', {});
-    const cancelledIds = {};
+    // F7（PM 11-03）：活动收尾状态（open/closed/cancelled），已取消与已结束同样处理。
+    const activityStatus = {};
     activities.forEach((a) => {
-      if (a.closeStatus === ACTIVITY_CLOSE.CANCELLED) cancelledIds[a._id] = true;
+      activityStatus[a._id] = a.closeStatus || ACTIVITY_CLOSE.OPEN;
     });
+    const ended = (t) => {
+      const st = activityStatus[t.activityId];
+      return st === ACTIVITY_CLOSE.CANCELLED || st === ACTIVITY_CLOSE.CLOSED;
+    };
 
     // 干事仅看开放及本人相关任务；行政/负责人看全量（CL-010、VIEW-001）。
     const roles = ctx.roles || [];
@@ -111,12 +116,12 @@ const actions = {
       participants.forEach((p) => {
         ownTaskIds[p.taskId] = true;
       });
-      // F7（PM 11-03）：活动已取消后，未认领的开放任务不再出现；本人参与过的任务仍可见。
+      // F7（PM 11-03）：活动已取消/已结束后，未认领的开放任务不再出现；本人参与过的任务（含已退出）仍可见，作为个人历史。
       tasks = tasks.filter(
         (t) =>
           (t.mode === TASK_MODE.OPEN_CLAIM &&
             t.publishStatus === TASK_PUBLISH.PUBLISHED &&
-            !cancelledIds[t.activityId]) ||
+            !ended(t)) ||
           ownTaskIds[t._id]
       );
     }
@@ -147,7 +152,9 @@ const actions = {
         return {
           ...doc,
           activityName: a ? a.name : '',
-          activityCancelled: !!cancelledIds[t.activityId],
+          activityStatus: activityStatus[t.activityId] || ACTIVITY_CLOSE.OPEN,
+          // 兼容字段（F7 首版），与 activityStatus === 'cancelled' 等价。
+          activityCancelled: activityStatus[t.activityId] === ACTIVITY_CLOSE.CANCELLED,
           viewer: {
             isParticipant: active,
             isDeliverOwner: owner,
