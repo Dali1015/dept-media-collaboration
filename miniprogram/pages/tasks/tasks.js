@@ -6,6 +6,7 @@ const memberSvc = require('../../services/member');
 const guidanceSvc = require('../../services/guidance');
 const supplementSvc = require('../../services/supplement');
 const { callFunction } = require('../../services/cloud');
+const { planSaveAndPublish } = require('../../utils/publish-confirm');
 
 const PUBLISH_LABELS = { draft: '草稿', published: '已发布', removed_from_scope: '已移出' };
 const CATEGORIES = [
@@ -37,6 +38,18 @@ function friendly(code) {
     GEN_INTERNAL: '操作失败，请重试'
   };
   return map[code] || '操作失败，请重试';
+}
+
+// wx.showModal 的 Promise 包装；调用失败按取消处理（不写入）。
+function confirmModal(options) {
+  return new Promise((resolve) => {
+    wx.showModal(
+      Object.assign({}, options, {
+        success: (r) => resolve(!!(r && r.confirm)),
+        fail: () => resolve(false)
+      })
+    );
+  });
 }
 
 function currentActivity(data) {
@@ -276,6 +289,7 @@ Page(
     },
 
     async onSave() {
+      if (this.data.saving) return; // 防止连点重复创建
       const built = this.buildPayload();
       if (!built) return;
       this.setData({ saving: true });
@@ -300,15 +314,28 @@ Page(
 
     // 承接活动后填完拍摄信息直接发布：创建任务并立即发布该活动的全部草稿。
     async onSaveAndPublish() {
+      if (this.data.saving) return; // 防止连点重复创建
       const built = this.buildPayload();
       if (!built) return;
       this.setData({ saving: true });
+      let created = null;
       try {
         if (built.pendingSupplement) {
           await supplementSvc.acceptSupplement(built.activity._id, built.payload);
           wx.showToast({ title: '已承接并发布补充任务', icon: 'success' });
         } else {
-          const created = await taskSvc.createTask(built.payload);
+          // CR004-FR-010：首次发布会一并发布该活动全部草稿，任何写入前先确认名单。
+          const plan = planSaveAndPublish(built.activity, this.data.tasks, built.payload.name);
+          if (plan.needConfirm) {
+            const ok = await confirmModal({
+              title: '确认一并发布',
+              content: plan.content,
+              confirmText: '发布',
+              cancelText: '取消'
+            });
+            if (!ok) return; // 取消：不创建、不发布，表单保留
+          }
+          created = await taskSvc.createTask(built.payload);
           if (built.activity.firstPublishedAt) {
             // 活动已首次发布：新任务走范围新增，直接进入已发布范围。
             await taskSvc.changeScope(
@@ -318,18 +345,25 @@ Page(
               '新增任务并直接发布'
             );
           } else {
-            const draftIds = this.data.tasks
-              .filter((t) => t.activityId === built.activity._id && t.publishStatus === 'draft')
-              .map((t) => t._id)
-              .concat(created.taskId);
-            await taskSvc.publishFirstFullSet(built.activity._id, draftIds);
+            // 只发布确认名单中的草稿与新任务，与弹窗所列一致。
+            await taskSvc.publishFirstFullSet(
+              built.activity._id,
+              plan.draftIds.concat(created.taskId)
+            );
           }
           wx.showToast({ title: '已创建并发布', icon: 'success' });
         }
         this.resetForm();
         await this.load();
       } catch (e) {
-        wx.showToast({ title: friendly(e.code), icon: 'none' });
+        if (created) {
+          // 新任务已存为草稿但发布失败：清空表单避免重试时重复创建，并刷新草稿列表。
+          this.resetForm();
+          wx.showToast({ title: '任务已存为草稿，发布失败：' + friendly(e.code), icon: 'none' });
+          await this.load();
+        } else {
+          wx.showToast({ title: friendly(e.code), icon: 'none' });
+        }
       } finally {
         this.setData({ saving: false });
       }
