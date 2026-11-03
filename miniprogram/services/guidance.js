@@ -3,7 +3,7 @@
  * 只做调用、解包与云存储上传；权限与状态由云函数拒绝。
  */
 
-const { callFunction } = require('./cloud');
+const { callFunction, uploadFile } = require('./cloud');
 
 function createType(name) {
   return callFunction('guidance', 'guidance.createType', { name });
@@ -42,7 +42,7 @@ function uploadSample(filePath) {
   const suffix = (filePath || '').split('.').pop() || 'jpg';
   const cloudPath =
     'guidance/' + Date.now() + '-' + Math.floor(Math.random() * 100000) + '.' + suffix;
-  return wx.cloud.uploadFile({ cloudPath, filePath }).then((res) => res.fileID);
+  return uploadFile(cloudPath, filePath);
 }
 
 module.exports = {

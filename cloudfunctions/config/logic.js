@@ -14,6 +14,7 @@ const {
 } = require('./shared/constants');
 const { bindingId } = require('./shared/ids');
 const { writeAudit } = require('./shared/audit');
+const { environmentInfo } = require('./shared/envGuard');
 
 // 首位管理员初始化守卫键：初始化一次后不再允许（CONF_ALREADY_INIT）。
 const FIRST_ADMIN_KEY = 'firstAdminInitialized';
@@ -153,4 +154,13 @@ const actions = {
   }
 };
 
-module.exports = { actions };
+/**
+ * 006 T010：config.environmentInfo 项目自定义纯元数据探针（contracts/environment.md §2）。
+ * 仅由 serve.makeMain 在请求内环境核验通过后调用；不经业务 store、成员解析与审计，
+ * 不创建集合、不初始化管理员；不接受任何输入，返回恰为 5 个白名单字段，不含 openid/密钥/完整上下文。
+ */
+const probes = Object.freeze({
+  'config.environmentInfo': (target, actualEnv) => environmentInfo(target, actualEnv)
+});
+
+module.exports = { actions, probes };

@@ -1,4 +1,4 @@
 const { makeMain } = require('./shared/serve');
-const { actions } = require('./logic');
+const { actions, probes } = require('./logic');
 
-exports.main = makeMain(actions, 'config');
+exports.main = makeMain(actions, 'config', { probes });

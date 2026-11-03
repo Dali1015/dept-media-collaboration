@@ -16,11 +16,11 @@
 
 ## Phase 2 — US1 本地开发与安全启动（P1）
 
-- [ ] T006 [US1] 在 tests/environment/startup.test.js 先覆盖缺失配置、错误通道、握手失败、页面参数/缓存覆写及网络为零（V001～V004）
-- [ ] T007 [US1] 在 miniprogram/app.js、miniprogram/utils/config.js 实现Development离线与显式Test/Production配置；生产构建非release默认拒绝，审核问题保持TV-07
-- [ ] T008 [US1] 在 miniprogram/services/cloud.js、miniprogram/services/guidance.js 统一锁定环境上下文，检查单次env覆盖与全局SDK旁路（ENV-003/004/009）
-- [ ] T009 [US1] 在 tests/environment/runtime.test.js 与 cloudfunctions/_shared/serve.js、db.js 先测试再实现请求内实际ENV校验及local/缺失/错误环境拒绝；业务store与审计调用必须为零
-- [ ] T010 [US1] 在 cloudfunctions/config/logic.js、tests/environment/probe.test.js 实现项目自定义config.environmentInfo纯元数据契约；前端握手前不调用auth.login/profile
+- [x] T006 [US1] 在 tests/environment/startup.test.js 先覆盖缺失配置、错误通道、握手失败、页面参数/缓存覆写及网络为零（V001～V004）
+- [x] T007 [US1] 在 miniprogram/app.js、miniprogram/utils/config.js 实现Development离线与显式Test/Production配置；生产构建非release默认拒绝，审核问题保持TV-07
+- [x] T008 [US1] 在 miniprogram/services/cloud.js、miniprogram/services/guidance.js 统一锁定环境上下文，检查单次env覆盖与全局SDK旁路（ENV-003/004/009）
+- [x] T009 [US1] 在 tests/environment/runtime.test.js 与 cloudfunctions/_shared/serve.js、db.js 先测试再实现请求内实际ENV校验及local/缺失/错误环境拒绝；业务store与审计调用必须为零
+- [x] T010 [US1] 在 cloudfunctions/config/logic.js、tests/environment/probe.test.js 实现项目自定义config.environmentInfo纯元数据契约；前端握手前不调用auth.login/profile
 
 独立验收：模拟环境中开发、启动、服务端拒绝全部成立，无须创建Test即可验证。
 

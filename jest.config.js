@@ -1,6 +1,7 @@
 module.exports = {
   testEnvironment: 'node',
   globalSetup: '<rootDir>/tests/jest.globalSetup.js',
+  setupFiles: ['<rootDir>/tests/jest.setupOffline.js'],
   roots: ['<rootDir>/tests'],
   testMatch: [
     '**/tests/unit/**/*.test.js',

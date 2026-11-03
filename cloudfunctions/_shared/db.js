@@ -12,10 +12,19 @@ function getSdk() {
   return sdk;
 }
 
+/**
+ * 006：SDK 只初始化到 DYNAMIC_CURRENT_ENV（当前请求所在环境）；拒绝任何显式 env 覆盖，
+ * 防止代码把请求导向另一个环境（ENV-004/005）。
+ */
+function rejectOverride(env) {
+  if (env !== undefined) throw new Error('explicit cloud env override is not allowed');
+}
+
 function initCloud(env) {
+  rejectOverride(env);
   const cloud = getSdk();
   if (!cloud.__inited) {
-    cloud.init({ env: env || cloud.DYNAMIC_CURRENT_ENV });
+    cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
     cloud.__inited = true;
   }
   return cloud;
@@ -31,6 +40,13 @@ function getCallerOpenid(env) {
   initCloud(env);
   const ctx = getSdk().getWXContext();
   return ctx ? ctx.OPENID : null;
+}
+
+/** 每次请求内读取平台注入的实际环境 ID（不缓存到模块外）。 */
+function getRequestEnv() {
+  initCloud();
+  const ctx = getSdk().getWXContext();
+  return ctx && typeof ctx.ENV === 'string' ? ctx.ENV : '';
 }
 
 /**
@@ -139,4 +155,4 @@ function makeStore(driver, opts) {
   };
 }
 
-module.exports = { getSdk, initCloud, getDatabase, getCallerOpenid, makeStore };
+module.exports = { getSdk, initCloud, getDatabase, getCallerOpenid, getRequestEnv, makeStore };
