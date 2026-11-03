@@ -1,0 +1,30 @@
+{
+  "_comment": "006 环境登记模板（仅占位）。复制为 config/environments.local.json 后由项目所有者填写已核实的值；该文件被 Git 忽略。不得填写任何密钥、AppSecret、令牌或敏感变量值；credentialReference 只写受控凭据位置的引用名。占位值会被 scripts/environment-policy.js 拒绝。",
+  "schemaVersion": 1,
+  "profiles": {
+    "development": {
+      "cloudEnvId": "",
+      "note": "离线：FakeStore 与模拟接口，不连接任何云环境"
+    },
+    "test": {
+      "cloudEnvId": "<TEST_CLOUD_ENV_ID>",
+      "appId": "<TEST_APP_ID>",
+      "region": "<TEST_REGION>",
+      "storageResourceIds": ["<TEST_STORAGE_RESOURCE_ID>"],
+      "ownershipEvidence": "<TEST_OWNERSHIP_EVIDENCE_REF>",
+      "verificationState": "pending",
+      "allowedChannels": ["develop", "trial"],
+      "credentialReference": "<TEST_DEPLOY_CREDENTIAL_REF>"
+    },
+    "production": {
+      "cloudEnvId": "<PRODUCTION_CLOUD_ENV_ID>",
+      "appId": "<PRODUCTION_APP_ID>",
+      "region": "<PRODUCTION_REGION>",
+      "storageResourceIds": ["<PRODUCTION_STORAGE_RESOURCE_ID>"],
+      "ownershipEvidence": "<PRODUCTION_OWNERSHIP_EVIDENCE_REF>",
+      "verificationState": "pending",
+      "allowedChannels": ["release"],
+      "credentialReference": "<PRODUCTION_DEPLOY_CREDENTIAL_REF>"
+    }
+  }
+}

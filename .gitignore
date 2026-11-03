@@ -8,6 +8,11 @@
 *.pfx
 project.private.config.json
 
+# 006 environment isolation: real registry, approvals and build outputs stay local
+config/environments.local.json
+config/approvals.local/
+config/test-runs.local/
+
 # Codex local session state; keep project configuration if generated
 .agents/*
 !.agents/skills/

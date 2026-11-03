@@ -6,11 +6,11 @@
 
 ## Phase 1 — 审核与基础
 
-- [ ] T001 在 specs/006-environment-isolation/README.md 记录本轮后用户对离线实现的明确批准、范围和禁止项，满足G0
-- [ ] T002 在 specs/006-environment-isolation/research.md 补充获准读取的本机SDK/基础库/CLI版本与帮助证据，不读凭据、不连接云；区分TV-01/02离线部分
-- [ ] T003 在 specs/006-environment-isolation/data-model.md 固定环境登记、产物、审批、资源与测试批次契约；空ID/占位ID拒绝，Test与Production ID必须不同
-- [ ] T004 在 tests/environment/policy.test.js 建立失败关闭和零云调用测试，以及禁止Production写入测试的模拟适配器（ENV-001/004/007/012）
-- [ ] T005 在 scripts/environment-policy.js 实现共享校验，并在 config/environments.example.json 仅放占位模板；实际config/environments.local.json忽略且不含秘密
+- [x] T001 在 specs/006-environment-isolation/README.md 记录本轮后用户对离线实现的明确批准、范围和禁止项，满足G0
+- [x] T002 在 specs/006-environment-isolation/research.md 补充获准读取的本机SDK/基础库/CLI版本与帮助证据，不读凭据、不连接云；区分TV-01/02离线部分
+- [x] T003 在 specs/006-environment-isolation/data-model.md 固定环境登记、产物、审批、资源与测试批次契约；空ID/占位ID拒绝，Test与Production ID必须不同
+- [x] T004 在 tests/environment/policy.test.js 建立失败关闭和零云调用测试，以及禁止Production写入测试的模拟适配器（ENV-001/004/007/012）
+- [x] T005 在 scripts/environment-policy.js 实现共享校验，并在 config/environments.example.json 仅放占位模板；实际config/environments.local.json忽略且不含秘密
 
 基础验收：所有拒绝路径在构造真实SDK/管理客户端前结束，取得G1前不做云操作。
 

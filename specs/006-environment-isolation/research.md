@@ -49,6 +49,22 @@
 - 未发现完整部署目标门禁、索引/存储规则部署清单、备份恢复流程；001–005和本地main不代表线上版本。
 - 本地main/b383052在005之后含8358115（发布通知全部干事等，见CR-004）；docs/handover.md记载Production约为10-31部署的001+002、19个集合、无joinApplications。两者均为本地/交接资料，不是V级实测，需TV-08关闭。
 
+## G0 本机版本证据（T002，2026-11-03，L级）
+
+获准范围内只读取本机文件元数据/包清单，**未执行**任何 tcb/cloudbase 或微信开发者工具 CLI 命令（含 `--version`/`--help`，PM 禁止执行这些 CLI），未读取 `project.private.config.json`、登录态或凭据，未连接云。
+
+| 项目 | 本机证据 | 结论与边界 |
+| --- | --- | --- |
+| Node.js | `node -v` → v24.16.0 | 仅本地工具/测试运行时；不代表云函数运行时（TV-01/02） |
+| Jest | node_modules/jest/package.json → 29.7.0 | 离线测试框架，沿用既有依赖，未新增依赖 |
+| CloudBase CLI | 全局 npm 目录 `@cloudbase/cli/package.json` → 3.8.10；PATH 中有 `tcb.ps1`、`cloudbase.ps1` | 只证明已安装；参数形态、默认环境优先级、`--force` 与环境变量保留行为**未本机验证**，TV-02 离线部分未关闭 |
+| 微信开发者工具 | 安装目录 `cli.bat` 存在；安装目录内主程序 package.json 标注 Stable v2.02.2608080 | 只证明已安装；CLI 帮助未读取，`--env` 等显式目标行为待 TV-02 |
+| 小程序基础库 | project.config.json（已跟踪部分）`libVersion` 2.32.3 | 本地编译设置，不代表真机/审核版本；`wx.cloud` 单次 env 覆写与专属实例行为待 TV-01 |
+| wx-server-sdk | 13 个函数 package.json 声明 `~2.6.3`；仓库及各函数下**没有**安装 `wx-server-sdk` | 无法在本机静态核对实际版本；`getWXContext().ENV`/`local` 语义待 TV-01 在获批 Test 探针中验证 |
+| 触发器/函数配置 | 13 个函数目录内无 `config.json`；`config` 函数读取运行变量名 `BOOTSTRAP_TOKEN`（仅名称） | 线上触发器、运行变量现状未核实（TV-02/TV-08） |
+
+TV-01/02 离线部分：本次实现的离线适配器测试只证明项目代码在“SDK 返回空/local/不符 ENV”时失败关闭，以及部署包装不会调用任何 CLI；**不证明**平台实际返回值或 CLI 行为。TV-01、TV-02 状态保持未关闭。
+
 ## 待验证登记
 
 | 编号 | 待验证内容 | 所需证据与阻塞阶段 |

@@ -78,3 +78,10 @@ Development默认无云连接；联调明确选Test。测试版只Test，正式�
 ## 事实更正记录
 
 - 2026-11-03：按用户授权更正本地基线（6ed5afe→b383052，补记8358115）、006已提交推送、handover所载生产基线线索（待TV-08）和feature路由；将CR-004（[specs/007](../007-publish-notify-time-picker/spec.md)，8358115追认）纳入001～005回归基线。ENV需求、AC、任务数量与编号均未改变。
+
+## G0 离线实现批准记录（T001）
+
+- **批准**：2026-11-03，Nywa 批准 006 G0，经 Projects Manager 在项目频道「融媒同频 微信小程序」转达：离线实现 Phase 1–4（T001～T020），允许运行本地测试（`npm test`、`sync-shared`，会写各云函数 `shared/` 副本），零云调用，不 push。
+- **范围**：环境共享校验与占位登记模板；小程序启动/调用出口的环境锁定与握手；云函数请求内环境核验与 `config.environmentInfo` 纯元数据探针；固定产物构建与校验；部署预览/拒绝与一次性批准消费（执行适配器未启用）；资源差异计划；虚拟数据包与 Test 批次 seed/清理计划工具。代码只在本地按阶段提交。
+- **禁止**：任何云端操作（tcb/CloudBase CLI、微信开发者工具上传/部署、建集合、改规则索引、seed/清理真实数据、回档、initFirstAdmin）；触碰现有共享环境（按 Production 对待）；git push/force/reset/rebase；读取或输出 `project.private.config.json`、凭据或敏感变量；修改 001–005 及 CR-004（8358115）业务行为；改动工作区既有的两个 wxss 和 specs/007；新增 npm 依赖。
+- **仍未授权**：G1 之后的一切（创建 Test、Test 探针/部署/初始化、生产只读/备份/恢复/发布）。Phase 5 及以后任务不在本次范围。

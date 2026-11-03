@@ -5,7 +5,8 @@ module.exports = {
   testMatch: [
     '**/tests/unit/**/*.test.js',
     '**/tests/contract/**/*.test.js',
-    '**/tests/integration/**/*.test.js'
+    '**/tests/integration/**/*.test.js',
+    '**/tests/environment/**/*.test.js'
   ],
   clearMocks: true,
   collectCoverage: false,

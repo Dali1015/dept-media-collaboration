@@ -2,6 +2,16 @@
 
 日期：2026-11-03；仅描述未来工程记录，不创建配置文件、业务集合或云资源。字段是项目自定义，不是平台内置变量。所有记录禁止包含密钥、AppSecret、访问令牌或敏感环境变量值。
 
+## G0 固定契约（T003，2026-11-03）
+
+以下规则已由离线实现固定（`scripts/environment-policy.js`、`build-environment.js`、`deploy-guard.js`、`manage-test-data.js`），并有 `tests/environment/*.test.js` 覆盖；字段仍是项目自定义，候选错误码命名待用户确认，测试不依赖具体错误码字符串。
+
+- 环境登记：`config/environments.local.json`（Git 忽略）按下节结构；空值、空白、首尾空白、undefined/null、模板字样（`<...>`、your-env-id、xxx、TODO、TBD、placeholder、example、touristappid 等）一律视为占位并拒绝；Test 与 Production 的 cloudEnvId 必须不同、存储资源不得重叠；出现疑似秘密字段名即拒绝；云操作只接受 `verified` 登记。
+- 产物：ReleaseManifest 按下节字段生成，`files` 为相对路径＋SHA-256；`manifestHash` 排除自身哈希字段，`artifactHash` 只对文件清单计算；构建输出目录已存在即拒绝（不可变）。
+- 审批：ApprovalRecord 为结构化 JSON（approvalId、humanApprover、approvedAt、targetEnvId、artifactHash、planHash、operationScope、status），必须来自受控审批目录；命令行“已批准=true”/`--yes`/`--force` 之类一律拒绝；以独占创建消费标记的方式只用一次，失败不恢复为 approved。
+- 资源：ResourceInventory 见 `infrastructure/cloud-resources.json`；差异 same→skip、new→plan、changed/ambiguous/conflict/删除候选/新唯一索引→block。
+- 测试批次：TestRunManifest 必须带 runId、精确 Test 目标与 fixtureHash；对象以 collection＋id＋批次标记双重匹配；虚拟 openid 必须以 `test_` 开头、外链只允许示例域名。
+
 ## EnvironmentRegistry
 
 - schemaVersion：必填正整数，初版1。
