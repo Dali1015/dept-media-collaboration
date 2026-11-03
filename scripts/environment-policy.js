@@ -60,10 +60,16 @@ function reject(code, message, details) {
 // 占位判定（PM 11-03 口径）：空值/空白/undefined、模板字样（your-env-id、xxx、TODO 等）一律视为占位。
 const PLACEHOLDER_RE =
   /[<>{}]|placeholder|example|changeme|replace[-_ ]?me|todo|tbd|your[-_ ]|xxx|touristappid|^0+$/i;
+/** 平台本地/未知运行环境标识（与 _shared/envGuard.js、miniprogram/utils/config.js 一致，缺陷 D3）。 */
+const NON_CLOUD_VALUES = Object.freeze(['local', 'unknown', 'undefined', 'null']);
 const SECRET_KEY_RE = /secret|password|passwd|token|private[-_]?key|api[-_]?key|access[-_]?key/i;
 
 function isPlaceholder(value) {
-  return typeof value !== 'string' || PLACEHOLDER_RE.test(value);
+  return (
+    typeof value !== 'string' ||
+    PLACEHOLDER_RE.test(value) ||
+    NON_CLOUD_VALUES.indexOf(value.trim().toLowerCase()) >= 0
+  );
 }
 
 /** 非空、无首尾空白、非占位的字符串。 */
@@ -106,9 +112,14 @@ function validateRegistry(registry) {
   if (!profiles || typeof profiles !== 'object') {
     problems.push('profiles missing');
   } else {
-    const keys = Object.keys(profiles).sort();
-    if (!sameList(keys, PROFILES.slice().sort())) {
-      problems.push('profiles must be exactly development/test/production');
+    // PM 11-03 授权：允许只登记 Production（不建 Test）；Test 若登记则按同样规则完整校验。
+    const keys = Object.keys(profiles);
+    if (
+      !profiles.development ||
+      !profiles.production ||
+      keys.some((k) => PROFILES.indexOf(k) < 0)
+    ) {
+      problems.push('profiles must be development/production (+ optional test)');
     }
     const dev = profiles.development || {};
     if (dev.cloudEnvId !== undefined && dev.cloudEnvId !== '') {
@@ -116,6 +127,7 @@ function validateRegistry(registry) {
     }
     for (const name of CLOUD_PROFILES) {
       const p = profiles[name];
+      if (name === 'test' && p === undefined) continue; // Test 可不登记
       if (!p || typeof p !== 'object') {
         problems.push(name + ' missing');
         continue;
@@ -150,6 +162,7 @@ function validateRegistry(registry) {
         problems.push(name + '.credentialReference must be a reference name, not a value');
       }
     }
+    // 仅在两者都登记时比较隔离；未登记 Test 时不要求其存在。
     const t = profiles.test || {};
     const pr = profiles.production || {};
     if (t.cloudEnvId && pr.cloudEnvId && t.cloudEnvId === pr.cloudEnvId) {
@@ -202,8 +215,9 @@ function resolveTarget(registry, profile, targetEnvId, opts) {
   }
   if (!targetEnvId) reject(ENV_CODES.TARGET_MISMATCH, 'explicit target env id required');
   const entry = reg.profiles[profile];
+  if (!entry) reject(ENV_CODES.CONFIG_INVALID, profile + ' profile not registered');
   const other = reg.profiles[profile === 'test' ? 'production' : 'test'];
-  if (targetEnvId === other.cloudEnvId) {
+  if (other && targetEnvId === other.cloudEnvId) {
     reject(ENV_CODES.TARGET_MISMATCH, 'target belongs to another profile');
   }
   if (targetEnvId !== entry.cloudEnvId) reject(ENV_CODES.TARGET_MISMATCH, 'target not registered');

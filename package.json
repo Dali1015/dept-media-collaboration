@@ -11,6 +11,7 @@
     "test:contract": "jest --runInBand tests/contract",
     "test:integration": "jest --runInBand tests/integration",
     "lint": "eslint cloudfunctions miniprogram tests scripts --ext .js",
+    "build:prod": "node scripts/build-prod.js",
     "format:check": "prettier --check \"{cloudfunctions,miniprogram,tests,scripts}/**/*.js\""
   },
   "devDependencies": {

@@ -17,6 +17,9 @@ const DEVELOPMENT_FORBIDDEN_CHANNELS = ['trial', 'release'];
 const PLACEHOLDER_RE =
   /[<>{}]|placeholder|example|changeme|replace[-_ ]?me|todo|tbd|your[-_ ]|xxx|touristappid|^0+$/i;
 
+/** 平台本地/未知运行环境标识，与云函数 envGuard 一致视为无效目标（缺陷 D3）。 */
+const NON_CLOUD_ENVS = ['local', 'unknown', 'undefined', 'null'];
+
 let locked = null;
 
 function isPlaceholder(value) {
@@ -47,7 +50,12 @@ function resolveRuntime(build, envVersion) {
     }
     return Object.assign(base, { ok: true, offline: true });
   }
-  if (isPlaceholder(b.targetEnvId)) return Object.assign(base, { ok: false, reason: 'target' });
+  if (
+    isPlaceholder(b.targetEnvId) ||
+    NON_CLOUD_ENVS.indexOf(b.targetEnvId.trim().toLowerCase()) >= 0
+  ) {
+    return Object.assign(base, { ok: false, reason: 'target' });
+  }
   if (isPlaceholder(b.sourceVersion) || isPlaceholder(b.resourceInventoryHash)) {
     return Object.assign(base, { ok: false, reason: 'build-metadata' });
   }
