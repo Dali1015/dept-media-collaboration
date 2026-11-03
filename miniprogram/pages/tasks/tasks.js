@@ -307,15 +307,17 @@ Page(
       if (!built) return;
       this.setData({ saving: true });
       try {
+        let title = '已保存任务草稿';
         if (built.pendingSupplement) {
           await supplementSvc.acceptSupplement(built.activity._id, built.payload);
+          title = '已承接并发布补充任务';
         } else {
-          await taskSvc.createTask(built.payload);
+          // F4：「保存并发布」失败后已留下同内容草稿时，「仅保存草稿」直接复用，不再新建。
+          const reuse = this.reusableDraft(built);
+          if (!reuse) await taskSvc.createTask(built.payload);
+          else if (reuse.publishStatus !== 'draft') title = '该任务已发布';
         }
-        wx.showToast({
-          title: built.pendingSupplement ? '已承接并发布补充任务' : '已保存任务草稿',
-          icon: 'success'
-        });
+        wx.showToast({ title, icon: 'success' });
         this.resetForm();
         await this.load();
       } catch (e) {
@@ -351,7 +353,9 @@ Page(
             ? this.data.tasks.filter((t) => t._id !== reuse._id)
             : this.data.tasks;
           // CR004-FR-010：首次发布会一并发布该活动全部草稿，任何写入前先确认名单。
-          const plan = planSaveAndPublish(built.activity, others, built.payload.name);
+          const plan = planSaveAndPublish(built.activity, others, built.payload.name, undefined, {
+            reusedDraft: !!reuse
+          });
           if (plan.needConfirm) {
             const ok = await confirmModal({
               title: '确认一并发布',

@@ -217,3 +217,52 @@ describe('F4：保存并发布重试复用上一次留下的草稿', () => {
     expect(await store.find('tasks', { name: '新任务C' })).toHaveLength(1);
   });
 });
+
+describe('F4 续：发布失败后的「仅保存草稿」与确认名单标注（PM 11-03）', () => {
+  async function failOnceLeavingDraft() {
+    store = seed({ tasks: [] });
+    const page = await openPage();
+    await store.update('activities', 'act', { firstPublishedAt: new Date() });
+    // 页面仍认为未首次发布 → publishFirstFullSet 失败，留下草稿「新任务C」
+    await page.onSaveAndPublish();
+    expect(await store.find('tasks', { name: '新任务C' })).toHaveLength(1);
+    return page;
+  }
+
+  test('(b) 发布失败后点「仅保存草稿」：复用同一份草稿，不再新建', async () => {
+    const page = await failOnceLeavingDraft();
+    calls.length = 0;
+    global.wx.showToast.mockClear();
+    await page.onSave();
+    const mine = await store.find('tasks', { name: '新任务C' });
+    expect(mine).toHaveLength(1);
+    expect(mine[0].publishStatus).toBe('draft');
+    expect(calls).not.toContain('task.createTask');
+    expect(writes()).toEqual([]);
+    expect(global.wx.showToast).toHaveBeenCalledWith(
+      expect.objectContaining({ title: '已保存任务草稿' })
+    );
+    expect(page.data.name).toBe('');
+    // 复用记录随表单清空：再填同样内容视为新的一次保存
+    expect(page.retryDraft).toBeNull();
+  });
+
+  test('(c) 重试时确认名单把复用的草稿标为「草稿」，不标「本次新建」', async () => {
+    const page = await openPage();
+    let failOnce = true;
+    global.wx.showModal = jest.fn((options) => {
+      modals.push(options);
+      const go = () => options.success({ confirm: true });
+      if (failOnce) {
+        failOnce = false;
+        store.update('tasks', 'B', { publishStatus: 'removed_from_scope' }).then(go);
+      } else go();
+    });
+    await page.onSaveAndPublish();
+    expect(modals[0].content).toContain('新任务C（本次新建）');
+    await page.onSaveAndPublish();
+    const content = modals[modals.length - 1].content;
+    expect(content).toContain('新任务C（草稿）');
+    expect(content).not.toContain('本次新建');
+  });
+});

@@ -68,3 +68,12 @@ test('草稿缺名称时以占位名显示，不抛错', () => {
   const plan = planSaveAndPublish(act, [draft('a', '')], 'C');
   expect(plan.names[0]).toBe('未命名任务');
 });
+
+test('F4：重试复用的草稿标为「草稿」，不标「本次新建」，且不计入 draftIds', () => {
+  const act = { _id: 'act' };
+  const tasks = [{ _id: 'a', activityId: 'act', name: 'A', publishStatus: 'draft' }];
+  const plan = planSaveAndPublish(act, tasks, 'C', undefined, { reusedDraft: true });
+  expect(plan.names).toEqual(['A', 'C（草稿）']);
+  expect(plan.draftIds).toEqual(['a']);
+  expect(plan.content).not.toContain('本次新建');
+});
