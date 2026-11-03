@@ -38,9 +38,9 @@ afterEach(() => {
   delete global.Component;
 });
 
-test('Production 构建显示 profile 和环境 ID，且不调用云能力', () => {
+test('Production 构建显示「正式环境 · 环境 ID」，且不调用云能力', () => {
   const { instance, wx } = mount(PROD_BUILD, 'release');
-  expect(instance.data.text).toBe('环境 production · ' + PROD_BUILD.targetEnvId);
+  expect(instance.data.text).toBe('正式环境 · ' + PROD_BUILD.targetEnvId);
   expect(wx.cloud.callFunction).not.toHaveBeenCalled();
   expect(wx.cloud.init).not.toHaveBeenCalled();
   expect(wx.cloud.uploadFile).not.toHaveBeenCalled();
@@ -49,7 +49,7 @@ test('Production 构建显示 profile 和环境 ID，且不调用云能力', () 
 test('体验版/开发版通道同样显示锁定的 Production 环境 ID', () => {
   for (const channel of ['trial', 'develop']) {
     const { instance } = mount(PROD_BUILD, channel);
-    expect(instance.data.text).toBe('环境 production · ' + PROD_BUILD.targetEnvId);
+    expect(instance.data.text).toBe('正式环境 · ' + PROD_BUILD.targetEnvId);
   }
 });
 
@@ -87,4 +87,15 @@ test('组件源码不含 wx.cloud 调用和硬编码环境 ID', () => {
   expect(source).not.toMatch(/dept-media|d063585/);
   const wxss = fs.readFileSync(path.join(path.dirname(COMPONENT), 'index.wxss'), 'utf8');
   expect(wxss).toMatch(/\.env-footer\s*\{/);
+});
+
+test('Production 配置无效（通道读取不到）时显示「正式环境 · 未配置」', () => {
+  const { instance } = mount(PROD_BUILD, '');
+  expect(instance.data.text).toBe('正式环境 · 未配置');
+});
+
+test('页脚文字中的环境 ID 随构建目标变化（不硬编码）', () => {
+  const other = Object.assign({}, PROD_BUILD, { targetEnvId: 'env-fake-prod-zz9' });
+  const { instance } = mount(other, 'release');
+  expect(instance.data.text).toBe('正式环境 · env-fake-prod-zz9');
 });
