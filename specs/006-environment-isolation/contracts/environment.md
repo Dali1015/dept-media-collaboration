@@ -12,14 +12,14 @@
 ## 2. config.environmentInfo（项目新action）
 
 **目的**：客户端启动先确认环境，而非调用可能写绑定码/审计的auth接口。
-**输入**：无业务输入，不允许传目标切换参数。
+**输入**：无业务输入，不允许传目标切换参数；除路由字段 action（及平台注入的 userInfo）外的任何多余输入一律拒绝（fail closed，PM 于 11-03 决定，见 §6）。
 **前置**：服务端环境保护已通过；仅该白名单action可跳过业务成员解析。
 **成功**：沿用现有ok/data响应形态，data只含profile、actualEnvId、buildTargetEnvId、sourceVersion、resourceInventoryHash等非敏感元数据。
 **失败**：稳定项目错误码，不输出完整SDK上下文、openid、密钥或敏感变量。
 **副作用**：业务数据库/存储/审计读写为零；不为探针创建集合，不隐式初始化管理员。其他config action仍受原身份授权。
 **客户端**：实际环境、目标、构建用途或版本契约不符即停在错误页，不能随后登录或自动切另一个环境。
 
-ENV_CONFIG_INVALID、ENV_TARGET_MISMATCH、ENV_NOT_VERIFIED、ENV_APPROVAL_REQUIRED、ENV_SCHEMA_CONFLICT等为候选项目错误，不冒充微信原生错误码；落地时保持现有统一响应规范。
+ENV_CONFIG_INVALID、ENV_TARGET_MISMATCH、ENV_NOT_VERIFIED、ENV_APPROVAL_REQUIRED、ENV_SCHEMA_CONFLICT等为候选项目错误，不冒充微信原生错误码；落地时保持现有统一响应规范。（PM 于 11-03 决定：以上 5 个名称即为正式错误码，见 §6。）
 
 ## 3. 本地工程工具逻辑操作
 
@@ -52,3 +52,10 @@ CLI环境变量及触发器保留无法确定时失败；不读取/输出敏感�
 同环境资源校验、原业务角色授权、受控上传/读取三者均必要。TV-05关闭后才确定平台访问调用；不把本项目的授权意图当作平台现成上传API。
 
 备份读取和恢复操作不是普通deploy/seed/cleanup的一部分，没有Production restore操作。真实恢复目的地不得是Production或日常Test；工具链TV-06未证实即返回blocked。
+
+## 6. PM 于 11-03 决定
+
+1. 错误码：上述 5 个 ENV_* 名称即正式错误码，只增不改名。
+2. 批准：Test 与 Production 同一套结构化批准，一次性；approvedAt 须带时区且在执行前 24 小时内；须绑定 targetEnvId 和 commit（= 产物 sourceVersion），任一不符拒绝。
+3. 测试批次：标记字段 `testRunId`；runId 格式 `YYYYMMDD-HHmmss-xxxx`（xxxx 为 4 位小写字母数字）；对象 ID 为 `runId-key`。
+4. 探针：`config.environmentInfo` 只接受 action（及平台注入的 userInfo），多余输入拒绝。
