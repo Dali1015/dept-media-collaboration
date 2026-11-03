@@ -15,6 +15,12 @@
 | CV07 | T | 工作台按活动分组；“保存并发布”一并发布全部草稿的行为和提示 | CR004-FR-007 | 未执行 |
 | CV08 | T | 新建任务默认开放认领且可切换 | CR004-FR-008 | 未执行 |
 | CV09 | T | 通知页显示“任务已发布”及任务名；多干事真机接收 | CR004-FR-001/002 | 未执行 |
+| CV10 | O | 首次发布混合模式：全员通知仅含开放认领任务；全为直接分派时无全员通知 | CR004-FR-009 | 未实现 |
+| CV11 | O | 范围新增仅直接分派无全员通知；混合时仅列开放认领 | CR004-FR-009 | 未实现 |
+| CV12 | T | 干事端通知页不出现他人直接分派任务名 | CR004-FR-009 | 未执行 |
+| CV13 | T | “保存并发布”存在其他草稿时弹出确认并列出全部草稿；取消无写入且表单保留；已发布或无草稿时不弹 | CR004-FR-010 | 未实现 |
+| CV14 | O | `supplement.accept` 开放认领通知全部有效干事（停用排除、去重、失败回滚）；直接分派不通知全员，发起人仍收 `supplement_accepted` | CR004-FR-011 | 未实现 |
+| CV15 | T | 补充工作承接后干事真机收到“任务已发布” | CR004-FR-011 | 未执行 |
 
 ## 追踪
 
@@ -28,9 +34,13 @@
 | CR004-FR-006 | AC8 | CV06 | miniprogram/pages/activities/* |
 | CR004-FR-007 | AC9、AC10 | CV07 | miniprogram/pages/tasks/* `onSaveAndPublish` |
 | CR004-FR-008 | AC11 | CV08 | miniprogram/pages/tasks/tasks.js `modeIndex` |
+| CR004-FR-009 | AC12～AC14 | CV10～CV12 | cloudfunctions/task/logic.js `publishFirstFullSet`、`changeScope`（tasks.md T002～T003、T005～T006） |
+| CR004-FR-010 | AC15、AC16 | CV13 | miniprogram/pages/tasks/tasks.js `onSaveAndPublish`（T008） |
+| CR004-FR-011 | AC17、AC18 | CV14、CV15 | cloudfunctions/supplement/logic.js `supplement.accept`（T004、T007） |
 
 ## 关闭条件
 
-- spec.md“变更理由”及R1/R2/R3由用户确认；
+- spec.md总体“变更理由”及R1由用户确认（R2/R3/R4已于2026-11-03决定，由CR004-FR-009～011收紧）；
+- tasks.md T001～T012完成，CV10～CV15通过；
 - CV01～CV05离线通过（获批运行测试后），CV06～CV09在006 Test环境通过；
 - 并入006 V020/T034回归记录后，方可随003～005进入生产发布审批。
