@@ -237,7 +237,9 @@ const actions = {
       if (a.firstPublishedAt) fail(CODES.ACT_BAD_STATE, 'already published');
 
       const now = new Date();
-      const publishedNames = [];
+      // CR004-FR-009：全员通知只列开放认领任务；直接分派任务由分派动作单独通知被分派人。
+      const openIds = [];
+      const openNames = [];
       // 完整性门槛：任何一项不满足即整体回滚，不部分发布（CLOSE-004）。
       for (const id of taskIds) {
         const t = await tx.get('tasks', id);
@@ -252,7 +254,10 @@ const actions = {
           publishStatus: TASK_PUBLISH.PUBLISHED,
           firstPublishedAt: now
         });
-        publishedNames.push(task.name);
+        if (task.mode === TASK_MODE.OPEN_CLAIM) {
+          openIds.push(id);
+          openNames.push(task.name);
+        }
         // CR001-FR-010/013：适用任务在同一发布事务内固定完整指导快照。
         await buildForTask(tx, {
           task,
@@ -274,18 +279,20 @@ const actions = {
         result: 'success',
         after: { taskIds }
       });
-      // 发布后通知全部影像部干事，避免任务已开放却无人得知。
-      await writeNotify(tx, {
-        eventId: 'task_published:' + activityId,
-        recipients: staffIds,
-        type: 'task_published',
-        summary: {
-          activityId,
-          activityName: a.name,
-          taskIds,
-          taskNames: publishedNames
-        }
-      });
+      // 有开放认领任务时通知全部有效影像部干事；本批全为直接分派则不写全员通知（CR-004 AC14）。
+      if (openIds.length) {
+        await writeNotify(tx, {
+          eventId: 'task_published:' + activityId,
+          recipients: staffIds,
+          type: 'task_published',
+          summary: {
+            activityId,
+            activityName: a.name,
+            taskIds: openIds,
+            taskNames: openNames
+          }
+        });
+      }
     });
     return {};
   },
@@ -308,8 +315,14 @@ const actions = {
 
     // 事务外预取任务 ID，兼容历史活动文档未维护 requiredTaskIds 的数据。
     const taskIds = await collectTaskIds(store, activityId);
-    // 新增范围即对干事发布新任务，通知对象需在事务外解析。
-    const staffIds = addIds.length ? await roleRecipients(store, [ROLES.IMAGE_STAFF]) : [];
+    // CR004-FR-009：仅当新增任务中有开放认领任务时才需通知全员，通知对象需在事务外解析。
+    // 任务模式创建后不可修改，预读结果与事务内一致；事务内仍以事务读取为准并做防御校验。
+    let hasOpenAdd = false;
+    for (const id of addIds) {
+      const t = await store.get('tasks', id);
+      if (t && t.mode === TASK_MODE.OPEN_CLAIM) hasOpenAdd = true;
+    }
+    const staffIds = hasOpenAdd ? await roleRecipients(store, [ROLES.IMAGE_STAFF]) : [];
 
     await store.runTransaction(async (tx) => {
       const a = await tx.get('activities', activityId);
@@ -318,7 +331,8 @@ const actions = {
       assertNoPendingMajorChange(a);
 
       const now = new Date();
-      const addedNames = [];
+      const openAddIds = [];
+      const openAddNames = [];
       for (const id of removeIds) {
         const t = await tx.get('tasks', id);
         if (!t || t.activityId !== activityId)
@@ -349,8 +363,12 @@ const actions = {
           actorId: ctx.memberId,
           publishAction: 'change_scope'
         });
-        addedNames.push(t.name);
+        if (t.mode === TASK_MODE.OPEN_CLAIM) {
+          openAddIds.push(id);
+          openAddNames.push(t.name);
+        }
       }
+      if (openAddIds.length && !hasOpenAdd) fail(CODES.GEN_CONFLICT, 'task changed, retry');
       if (addIds.length) {
         await tx.update('activities', activityId, {
           requiredTaskIds: unionIds(a.requiredTaskIds, addIds)
@@ -372,13 +390,19 @@ const actions = {
         after: { removed: removeIds, added: addIds },
         reason
       });
-      // 范围新增发布后同样通知全部影像部干事。
-      if (addIds.length) {
+      // 范围新增中有开放认领任务时通知全部有效影像部干事，只列开放认领任务（CR-004 AC13）。
+      // eventId 仍按本次全部新增任务 ID 构成，保持既有去重键不变。
+      if (openAddIds.length) {
         await writeNotify(tx, {
           eventId: 'task_scope_added:' + activityId + ':' + addIds.join(','),
           recipients: staffIds,
           type: 'task_published',
-          summary: { activityId, activityName: a.name, taskIds: addIds, taskNames: addedNames }
+          summary: {
+            activityId,
+            activityName: a.name,
+            taskIds: openAddIds,
+            taskNames: openAddNames
+          }
         });
       }
     });

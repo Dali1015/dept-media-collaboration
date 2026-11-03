@@ -331,7 +331,8 @@ test('已关闭活动不可范围变更（ACT_NOT_EDITABLE）', async () => {
   ).rejects.toMatchObject({ code: 'ACT_NOT_EDITABLE' });
 });
 
-test('首次完整发布向全部影像干事发送通知', async () => {
+test('CR-004 AC14：本批全为直接分派时首次发布不写全员通知，发布本身成功', async () => {
+  // 按 007/CR-004 AC14 反转原“首次完整发布向全部影像干事发送通知”用例：该批只有直接分派任务。
   const store = seed();
   const t1 = await runAction(
     taskActions,
@@ -344,9 +345,10 @@ test('首次完整发布向全部影像干事发送通知', async () => {
     activityId: 'act1',
     taskIds: [t1.taskId]
   });
+  expect((await store.get('tasks', t1.taskId)).publishStatus).toBe('published');
+  expect((await store.get('activities', 'act1')).firstPublishedAt).toBeTruthy();
   const notifs = await store.find('notifications', { type: 'task_published' });
-  expect(notifs.map((n) => n.recipientId).sort()).toEqual(['staff', 'staff2', 'staff3']);
-  expect(notifs[0].summary.taskNames.length).toBe(1);
+  expect(notifs).toEqual([]);
 });
 
 test('直接分派立即生效并生成通知与交付责任人', async () => {
@@ -560,4 +562,232 @@ test('范围新增发布同样通知全部影像干事', async () => {
   const notifs = await store.find('notifications', { type: 'task_published' });
   const addedNotifs = notifs.filter((n) => (n.summary.taskNames || []).indexOf('剪辑') >= 0);
   expect(addedNotifs.map((n) => n.recipientId).sort()).toEqual(['staff', 'staff2', 'staff3']);
+});
+
+// ---------------------------------------------------------------------------
+// CR-004 收紧（CR004-FR-009，AC12～AC14，CV01～CV04、CV10～CV11）
+// ---------------------------------------------------------------------------
+
+function taskArgs(name, mode, extra) {
+  return Object.assign(
+    { activityId: 'act1', name, category: 'photo', deliverables: ['photo'], mode, quota: 1 },
+    extra || {}
+  );
+}
+
+async function create(store, name, mode, extra) {
+  const r = await runAction(
+    taskActions,
+    store,
+    'director-openid',
+    'task.createTask',
+    taskArgs(name, mode, extra)
+  );
+  return r.taskId;
+}
+
+async function publishedNotifs(store) {
+  return store.find('notifications', { type: 'task_published' });
+}
+
+describe('CR-004 首次整体发布通知只含开放认领任务', () => {
+  test('CV01：开放认领任务首次发布，3 名有效干事各收一条，非干事不收', async () => {
+    const store = seed();
+    const id = await create(store, '开放摄影', 'open_claim');
+    await runAction(taskActions, store, 'director-openid', 'task.publishFirstFullSet', {
+      activityId: 'act1',
+      taskIds: [id]
+    });
+    const notifs = await publishedNotifs(store);
+    expect(notifs.map((n) => n.recipientId).sort()).toEqual(['staff', 'staff2', 'staff3']);
+    for (const n of notifs) {
+      expect(n.eventId).toBe('task_published:act1');
+      expect(n.summary).toEqual({
+        activityId: 'act1',
+        activityName: '已承接活动',
+        taskIds: [id],
+        taskNames: ['开放摄影']
+      });
+    }
+  });
+
+  test('CV10 / AC12：2 个开放认领 + 1 个直接分派，摘要只含 2 个开放认领任务', async () => {
+    const store = seed();
+    const o1 = await create(store, '开放A', 'open_claim');
+    const as = await create(store, '分派B', 'assigned');
+    const o2 = await create(store, '开放C', 'open_claim');
+    await runAction(taskActions, store, 'director-openid', 'task.publishFirstFullSet', {
+      activityId: 'act1',
+      taskIds: [o1, as, o2]
+    });
+    const notifs = await publishedNotifs(store);
+    expect(notifs.length).toBe(3);
+    for (const n of notifs) {
+      expect(n.summary.taskIds).toEqual([o1, o2]);
+      expect(n.summary.taskNames).toEqual(['开放A', '开放C']);
+      expect(JSON.stringify(n.summary)).not.toContain('分派B');
+    }
+    // 三个任务都已发布，直接分派任务本身不受通知过滤影响。
+    for (const id of [o1, as, o2]) {
+      expect((await store.get('tasks', id)).publishStatus).toBe('published');
+    }
+  });
+
+  test('CV02：重复首次发布被拒绝，不产生重复通知', async () => {
+    const store = seed();
+    const id = await create(store, '开放摄影', 'open_claim');
+    const args = { activityId: 'act1', taskIds: [id] };
+    await runAction(taskActions, store, 'director-openid', 'task.publishFirstFullSet', args);
+    await expect(
+      runAction(taskActions, store, 'director-openid', 'task.publishFirstFullSet', args)
+    ).rejects.toMatchObject({ code: 'ACT_BAD_STATE' });
+    expect((await publishedNotifs(store)).length).toBe(3);
+  });
+
+  test('CV04：停用干事不收通知', async () => {
+    const store = seed();
+    await store.update('members', 'staff2', { status: 'disabled' });
+    const id = await create(store, '开放摄影', 'open_claim');
+    await runAction(taskActions, store, 'director-openid', 'task.publishFirstFullSet', {
+      activityId: 'act1',
+      taskIds: [id]
+    });
+    const ids = (await publishedNotifs(store)).map((n) => n.recipientId).sort();
+    expect(ids).toEqual(['staff', 'staff3']);
+  });
+
+  test('CV04：发布因校验失败整体回滚，不留下任何通知', async () => {
+    const store = seed({
+      activities: [
+        {
+          _id: 'act1',
+          type: 'original',
+          name: '已承接活动',
+          reviewStatus: 'accepted',
+          majorChangeStatus: 'none',
+          closeStatus: 'open',
+          createdBy: 'admin'
+        },
+        {
+          _id: 'act2',
+          type: 'original',
+          name: '其他活动',
+          reviewStatus: 'accepted',
+          majorChangeStatus: 'none',
+          closeStatus: 'open',
+          createdBy: 'admin'
+        }
+      ]
+    });
+    const id = await create(store, '开放摄影', 'open_claim');
+    const foreign = await create(store, '别处任务', 'open_claim', { activityId: 'act2' });
+    await expect(
+      runAction(taskActions, store, 'director-openid', 'task.publishFirstFullSet', {
+        activityId: 'act1',
+        taskIds: [id, foreign]
+      })
+    ).rejects.toMatchObject({ code: 'GEN_INVALID' });
+    expect(await store.find('notifications', {})).toEqual([]);
+    expect((await store.get('tasks', id)).publishStatus).toBe('draft');
+  });
+});
+
+describe('CR-004 范围新增通知只含开放认领任务', () => {
+  async function published(store) {
+    const first = await create(store, '首发开放', 'open_claim');
+    await runAction(taskActions, store, 'director-openid', 'task.publishFirstFullSet', {
+      activityId: 'act1',
+      taskIds: [first]
+    });
+    return first;
+  }
+
+  test('CV11 / AC13：范围新增仅直接分派，不产生全员通知', async () => {
+    const store = seed();
+    await published(store);
+    const before = (await publishedNotifs(store)).length;
+    const as = await create(store, '新增分派', 'assigned');
+    await runAction(taskActions, store, 'director-openid', 'task.changeScope', {
+      activityId: 'act1',
+      added: [as],
+      reason: '新增分派任务'
+    });
+    expect((await store.get('tasks', as)).publishStatus).toBe('published');
+    expect((await publishedNotifs(store)).length).toBe(before);
+  });
+
+  test('CV11 / AC13：范围新增混合模式，只列开放认领任务', async () => {
+    const store = seed();
+    await published(store);
+    const as = await create(store, '新增分派', 'assigned');
+    const op = await create(store, '新增开放', 'open_claim');
+    await runAction(taskActions, store, 'director-openid', 'task.changeScope', {
+      activityId: 'act1',
+      added: [as, op],
+      reason: '新增两项'
+    });
+    const added = (await publishedNotifs(store)).filter((n) => n.eventId !== 'task_published:act1');
+    expect(added.map((n) => n.recipientId).sort()).toEqual(['staff', 'staff2', 'staff3']);
+    for (const n of added) {
+      expect(n.summary.taskIds).toEqual([op]);
+      expect(n.summary.taskNames).toEqual(['新增开放']);
+    }
+  });
+
+  test('CV03：只删除任务不产生发布通知', async () => {
+    const store = seed();
+    const first = await published(store);
+    const before = (await publishedNotifs(store)).length;
+    await runAction(taskActions, store, 'director-openid', 'task.changeScope', {
+      activityId: 'act1',
+      removed: [first],
+      reason: '取消该任务'
+    });
+    expect((await store.get('tasks', first)).publishStatus).toBe('removed_from_scope');
+    expect((await publishedNotifs(store)).length).toBe(before);
+  });
+
+  test('范围变更失败整体回滚，不留下新增通知', async () => {
+    const store = seed();
+    await published(store);
+    const before = (await store.find('notifications', {})).length;
+    const op = await create(store, '新增开放', 'open_claim');
+    await expect(
+      runAction(taskActions, store, 'director-openid', 'task.changeScope', {
+        activityId: 'act1',
+        added: [op],
+        removed: ['no-such-task'],
+        reason: '含非法移出项'
+      })
+    ).rejects.toMatchObject({ code: 'GEN_INVALID' });
+    expect((await store.find('notifications', {})).length).toBe(before);
+    expect((await store.get('tasks', op)).publishStatus).toBe('draft');
+  });
+
+  test('同一新增范围重复提交：第二次因任务已非草稿被拒，通知不重复', async () => {
+    const store = seed();
+    await published(store);
+    const op = await create(store, '新增开放', 'open_claim');
+    const args = { activityId: 'act1', added: [op], reason: '新增' };
+    await runAction(taskActions, store, 'director-openid', 'task.changeScope', args);
+    const count = (await publishedNotifs(store)).length;
+    await expect(
+      runAction(taskActions, store, 'director-openid', 'task.changeScope', args)
+    ).rejects.toMatchObject({ code: 'TASK_BAD_STATE' });
+    expect((await publishedNotifs(store)).length).toBe(count);
+  });
+
+  test('停用干事不收范围新增通知', async () => {
+    const store = seed();
+    await published(store);
+    await store.update('members', 'staff3', { status: 'disabled' });
+    const op = await create(store, '新增开放', 'open_claim');
+    await runAction(taskActions, store, 'director-openid', 'task.changeScope', {
+      activityId: 'act1',
+      added: [op],
+      reason: '新增'
+    });
+    const added = (await publishedNotifs(store)).filter((n) => n.eventId !== 'task_published:act1');
+    expect(added.map((n) => n.recipientId).sort()).toEqual(['staff', 'staff2']);
+  });
 });
