@@ -50,6 +50,9 @@ Page(
       saving: false,
       activities: [],
       activityIndex: -1,
+      activityCards: [],
+      workspaceOpen: false,
+      activityTasks: [],
       tasks: [],
       staffMembers: [],
       guidanceChoices: [],
@@ -58,11 +61,11 @@ Page(
       selectedActivity: null,
       categories: CATEGORIES,
       modes: MODES,
-      // 创建任务表单
+      // 创建任务表单（默认开放认领，干事发布后即可报名）
       name: '',
       categoryIndex: 0,
       deliverables: '',
-      modeIndex: 0,
+      modeIndex: 1,
       quota: ''
     },
 
@@ -121,8 +124,32 @@ Page(
           (this.data.selectedActivity && this.data.selectedActivity._id);
         delete app.globalData.pendingTaskActivityId;
         const activityIndex = activities.findIndex((a) => a._id === targetId);
-        this.setData({ activities, tasks, staffMembers, guidanceChoices, activityIndex });
-        this.selectActivity(activityIndex);
+        // 任务工作台按活动分块：每块展示任务数量与发布进度，点击进入对应活动。
+        const tasksByActivity = {};
+        tasks.forEach((t) => {
+          const list = tasksByActivity[t.activityId] || (tasksByActivity[t.activityId] = []);
+          list.push(t);
+        });
+        const activityCards = activities.map((a) => {
+          const list = tasksByActivity[a._id] || [];
+          return {
+            ...a,
+            taskCount: list.length,
+            draftCount: list.filter((t) => t.publishStatus === 'draft').length,
+            publishedCount: list.filter((t) => t.publishStatus === 'published').length
+          };
+        });
+        this.setData({
+          activities,
+          activityCards,
+          tasks,
+          staffMembers,
+          guidanceChoices,
+          activityIndex,
+          workspaceOpen: activityIndex >= 0
+        });
+        if (activityIndex >= 0) this.selectActivity(activityIndex);
+        else this.setData({ selectedActivity: null, activityTasks: [] });
       } catch (error) {
         wx.showToast({ title: friendly(error.code), icon: 'none' });
       } finally {
@@ -143,11 +170,28 @@ Page(
       this.setData({
         activityIndex: index,
         selectedActivity: activity,
+        activityTasks: activity ? this.data.tasks.filter((t) => t.activityId === activity._id) : [],
+        workspaceOpen: !!activity,
         guidanceIndex: choiceIndex < 0 ? 0 : choiceIndex,
         guidanceLabel:
           choiceIndex < 0
             ? '原选模板已失效，请重新选择'
             : legacyLabel || this.data.guidanceChoices[choiceIndex].label
+      });
+    },
+
+    onOpenActivity(e) {
+      const id = e.currentTarget.dataset.id;
+      const index = this.data.activities.findIndex((a) => a._id === id);
+      if (index >= 0) this.selectActivity(index);
+    },
+
+    onBackToActivities() {
+      this.setData({
+        workspaceOpen: false,
+        selectedActivity: null,
+        activityTasks: [],
+        activityIndex: -1
       });
     },
 
@@ -190,19 +234,19 @@ Page(
     },
 
     resetForm() {
-      this.setData({ name: '', categoryIndex: 0, deliverables: '', modeIndex: 0, quota: '' });
+      this.setData({ name: '', categoryIndex: 0, deliverables: '', modeIndex: 1, quota: '' });
     },
 
-    async onSave() {
+    buildPayload() {
       const d = this.data;
       const act = currentActivity(d);
       if (!act) {
-        wx.showToast({ title: '请先选择已承接活动', icon: 'none' });
-        return;
+        wx.showToast({ title: '请先在活动列表选择一个活动', icon: 'none' });
+        return null;
       }
       if (!d.name) {
         wx.showToast({ title: '请填写任务名', icon: 'none' });
-        return;
+        return null;
       }
       const deliverables = d.deliverables
         .split(/[,，\s]+/)
@@ -210,33 +254,80 @@ Page(
         .filter(Boolean);
       if (!deliverables.length) {
         wx.showToast({ title: '请填写交付物（逗号分隔）', icon: 'none' });
-        return;
+        return null;
       }
       const quota = Number(d.quota);
       if (!Number.isInteger(quota) || quota < 1) {
         wx.showToast({ title: '名额至少为 1', icon: 'none' });
-        return;
+        return null;
       }
-      const payload = {
-        activityId: act._id,
-        name: d.name,
-        category: CATEGORIES[d.categoryIndex].value,
-        deliverables,
-        mode: MODES[d.modeIndex].value,
-        quota
+      return {
+        activity: act,
+        pendingSupplement: act.type === 'supplement' && act.reviewStatus === 'pending_review',
+        payload: {
+          activityId: act._id,
+          name: d.name,
+          category: CATEGORIES[d.categoryIndex].value,
+          deliverables,
+          mode: MODES[d.modeIndex].value,
+          quota
+        }
       };
+    },
+
+    async onSave() {
+      const built = this.buildPayload();
+      if (!built) return;
       this.setData({ saving: true });
       try {
-        const pendingSupplement =
-          act.type === 'supplement' && act.reviewStatus === 'pending_review';
-        if (pendingSupplement) await supplementSvc.acceptSupplement(act._id, payload);
-        else await taskSvc.createTask(payload);
+        if (built.pendingSupplement) {
+          await supplementSvc.acceptSupplement(built.activity._id, built.payload);
+        } else {
+          await taskSvc.createTask(built.payload);
+        }
         wx.showToast({
-          title: pendingSupplement ? '已承接并发布补充任务' : '已创建任务',
+          title: built.pendingSupplement ? '已承接并发布补充任务' : '已保存任务草稿',
           icon: 'success'
         });
         this.resetForm();
-        this.load();
+        await this.load();
+      } catch (e) {
+        wx.showToast({ title: friendly(e.code), icon: 'none' });
+      } finally {
+        this.setData({ saving: false });
+      }
+    },
+
+    // 承接活动后填完拍摄信息直接发布：创建任务并立即发布该活动的全部草稿。
+    async onSaveAndPublish() {
+      const built = this.buildPayload();
+      if (!built) return;
+      this.setData({ saving: true });
+      try {
+        if (built.pendingSupplement) {
+          await supplementSvc.acceptSupplement(built.activity._id, built.payload);
+          wx.showToast({ title: '已承接并发布补充任务', icon: 'success' });
+        } else {
+          const created = await taskSvc.createTask(built.payload);
+          if (built.activity.firstPublishedAt) {
+            // 活动已首次发布：新任务走范围新增，直接进入已发布范围。
+            await taskSvc.changeScope(
+              built.activity._id,
+              [created.taskId],
+              [],
+              '新增任务并直接发布'
+            );
+          } else {
+            const draftIds = this.data.tasks
+              .filter((t) => t.activityId === built.activity._id && t.publishStatus === 'draft')
+              .map((t) => t._id)
+              .concat(created.taskId);
+            await taskSvc.publishFirstFullSet(built.activity._id, draftIds);
+          }
+          wx.showToast({ title: '已创建并发布', icon: 'success' });
+        }
+        this.resetForm();
+        await this.load();
       } catch (e) {
         wx.showToast({ title: friendly(e.code), icon: 'none' });
       } finally {

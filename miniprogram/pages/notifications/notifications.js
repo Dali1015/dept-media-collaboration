@@ -14,6 +14,7 @@ const TYPE_LABELS = {
   supplement_accepted: '补充需求已承接',
   task_assigned: '任务分派',
   task_claimed: '任务认领',
+  task_published: '任务已发布',
   exit_reviewed: '退出审批结果',
   deliverable_reviewed: '成果审核结果',
   teacher_reviewed: '老师终审结果',
@@ -53,6 +54,7 @@ function summarize(s) {
   };
   return [
     s.taskName || s.activityName || (s.taskId ? '相关任务' : s.activityId ? '相关活动' : ''),
+    Array.isArray(s.taskNames) ? s.taskNames.join('、') : '',
     s.memberName,
     s.name,
     labels[s.decision || s.result || s.conclusion] || '',

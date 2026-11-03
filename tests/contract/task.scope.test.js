@@ -331,6 +331,24 @@ test('已关闭活动不可范围变更（ACT_NOT_EDITABLE）', async () => {
   ).rejects.toMatchObject({ code: 'ACT_NOT_EDITABLE' });
 });
 
+test('首次完整发布向全部影像干事发送通知', async () => {
+  const store = seed();
+  const t1 = await runAction(
+    taskActions,
+    store,
+    'director-openid',
+    'task.createTask',
+    validCreateArgs()
+  );
+  await runAction(taskActions, store, 'director-openid', 'task.publishFirstFullSet', {
+    activityId: 'act1',
+    taskIds: [t1.taskId]
+  });
+  const notifs = await store.find('notifications', { type: 'task_published' });
+  expect(notifs.map((n) => n.recipientId).sort()).toEqual(['staff', 'staff2', 'staff3']);
+  expect(notifs[0].summary.taskNames.length).toBe(1);
+});
+
 test('直接分派立即生效并生成通知与交付责任人', async () => {
   const store = seed();
   const t1 = await runAction(
@@ -358,7 +376,8 @@ test('直接分派立即生效并生成通知与交付责任人', async () => {
   const task = await store.get('tasks', t1.taskId);
   expect(task.deliverOwnerId).toBe('staff');
   const notifs = await store.find('notifications', { recipientId: 'staff' });
-  expect(notifs.length).toBe(1);
+  const assignedNotifs = notifs.filter((n) => n.type === 'task_assigned');
+  expect(assignedNotifs.length).toBe(1);
 });
 
 test('重复分派与名额已满被拒绝（TASK_BAD_STATE）', async () => {
@@ -507,4 +526,38 @@ test('任务列表按角色裁剪字段', async () => {
   expect(byStaff.tasks[0]._id).toBe(t1.taskId);
   expect(byStaff.tasks[0].deliverOwnerId).toBeDefined();
   expect(byStaff.tasks[0].createdBy).toBeUndefined();
+});
+
+test('范围新增发布同样通知全部影像干事', async () => {
+  const store = seed();
+  const t1 = await runAction(taskActions, store, 'director-openid', 'task.createTask', {
+    activityId: 'act1',
+    name: '摄影',
+    category: 'photo',
+    deliverables: ['photo'],
+    mode: 'open_claim',
+    quota: 2
+  });
+  await runAction(taskActions, store, 'director-openid', 'task.publishFirstFullSet', {
+    activityId: 'act1',
+    taskIds: [t1.taskId]
+  });
+  const t3 = await runAction(taskActions, store, 'director-openid', 'task.createTask', {
+    activityId: 'act1',
+    name: '剪辑',
+    category: 'editing',
+    deliverables: ['edited_video'],
+    mode: 'open_claim',
+    quota: 1
+  });
+
+  await runAction(taskActions, store, 'director-openid', 'task.changeScope', {
+    activityId: 'act1',
+    added: [t3.taskId],
+    reason: '新增任务并直接发布'
+  });
+
+  const notifs = await store.find('notifications', { type: 'task_published' });
+  const addedNotifs = notifs.filter((n) => (n.summary.taskNames || []).indexOf('剪辑') >= 0);
+  expect(addedNotifs.map((n) => n.recipientId).sort()).toEqual(['staff', 'staff2', 'staff3']);
 });

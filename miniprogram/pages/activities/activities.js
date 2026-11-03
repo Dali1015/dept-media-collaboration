@@ -11,6 +11,16 @@ const REVIEW_LABELS = {
 };
 const CLOSE_LABELS = { open: '进行中', closed: '已关闭', cancelled: '已取消' };
 
+function splitTime(value) {
+  const text = (value || '').trim();
+  const matched = text.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})$/);
+  return matched ? { date: matched[1], clock: matched[2] } : { date: '', clock: '' };
+}
+
+function composeTime(date, clock) {
+  return date && clock ? date + ' ' + clock : '';
+}
+
 function friendly(code) {
   const map = {
     AUTH_DENIED: '无权限操作',
@@ -43,9 +53,16 @@ Page(
       externalContact: '',
       mediaUsage: '',
       attachmentNote: '',
+      // 活动时间拆分为日期与时刻两个系统选择器
+      timeDate: '',
+      timeClock: '',
+      // 字段级错误提示（红字显示在对应字段下方）
+      errors: {},
       // R17：重大变更复核表单（仅可改需复核的字段）
       majorEditingId: '',
       majorTime: '',
+      majorTimeDate: '',
+      majorTimeClock: '',
       majorPlace: '',
       majorForm: '',
       majorRequirement: '',
@@ -77,7 +94,39 @@ Page(
 
     onInput(e) {
       const field = e.currentTarget.dataset.field;
-      this.setData({ [field]: e.detail.value });
+      const patch = { [field]: e.detail.value };
+      if (this.data.errors[field]) {
+        patch['errors.' + field] = '';
+      }
+      this.setData(patch);
+    },
+
+    onPickDate(e) {
+      const timeDate = e.detail.value;
+      this.setData({ timeDate, time: composeTime(timeDate, this.data.timeClock) });
+      if (this.data.errors.time) this.setData({ 'errors.time': '' });
+    },
+
+    onPickTime(e) {
+      const timeClock = e.detail.value;
+      this.setData({ timeClock, time: composeTime(this.data.timeDate, timeClock) });
+      if (this.data.errors.time) this.setData({ 'errors.time': '' });
+    },
+
+    onPickMajorDate(e) {
+      const majorTimeDate = e.detail.value;
+      this.setData({
+        majorTimeDate,
+        majorTime: composeTime(majorTimeDate, this.data.majorTimeClock)
+      });
+    },
+
+    onPickMajorTime(e) {
+      const majorTimeClock = e.detail.value;
+      this.setData({
+        majorTimeClock,
+        majorTime: composeTime(this.data.majorTimeDate, majorTimeClock)
+      });
     },
 
     resetForm() {
@@ -93,7 +142,10 @@ Page(
         deliverDeadline: '',
         externalContact: '',
         mediaUsage: '',
-        attachmentNote: ''
+        attachmentNote: '',
+        timeDate: '',
+        timeClock: '',
+        errors: {}
       });
     },
 
@@ -105,11 +157,14 @@ Page(
       const id = e.currentTarget.dataset.id;
       const a = this.data.activities.find((x) => x._id === id);
       if (!a) return;
+      const timeParts = splitTime(a.time);
       this.setData({
         editingId: id,
         name: a.name || '',
         form: a.form || '',
         time: a.time || '',
+        timeDate: timeParts.date,
+        timeClock: timeParts.clock,
         place: a.place || '',
         host: a.host || '',
         mediaRequirement: a.mediaRequirement || '',
@@ -117,20 +172,31 @@ Page(
         deliverDeadline: a.deliverDeadline || '',
         externalContact: a.externalContact || '',
         mediaUsage: a.mediaUsage || '',
-        attachmentNote: a.attachmentNote || ''
+        attachmentNote: a.attachmentNote || '',
+        errors: {}
       });
     },
 
     async onSave() {
       const d = this.data;
-      if (!d.name || !d.form || !d.time || !d.place || !d.host || !d.mediaRequirement) {
-        wx.showToast({ title: '请填写必填项', icon: 'none' });
+      const time =
+        d.timeDate && d.timeClock ? composeTime(d.timeDate, d.timeClock) : (d.time || '').trim();
+      const errors = {};
+      if (!(d.name || '').trim()) errors.name = '请填写活动名称';
+      if (!(d.form || '').trim()) errors.form = '请填写活动形式';
+      if (!time) errors.time = '请选择活动时间';
+      if (!(d.place || '').trim()) errors.place = '请填写活动地点';
+      if (!(d.host || '').trim()) errors.host = '请填写主办部门';
+      if (!(d.mediaRequirement || '').trim()) errors.mediaRequirement = '请填写影像需求';
+      if (Object.keys(errors).length) {
+        this.setData({ errors });
+        wx.showToast({ title: '请检查标红字段', icon: 'none' });
         return;
       }
       const fields = {
         name: d.name,
         form: d.form,
-        time: d.time,
+        time,
         place: d.place,
         host: d.host,
         mediaRequirement: d.mediaRequirement,
@@ -174,9 +240,12 @@ Page(
       const id = e.currentTarget.dataset.id;
       const a = this.data.activities.find((x) => x._id === id);
       if (!a) return;
+      const timeParts = splitTime(a.time);
       this.setData({
         majorEditingId: id,
         majorTime: a.time || '',
+        majorTimeDate: timeParts.date,
+        majorTimeClock: timeParts.clock,
         majorPlace: a.place || '',
         majorForm: a.form || '',
         majorRequirement: a.mediaRequirement || '',

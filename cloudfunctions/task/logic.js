@@ -21,7 +21,7 @@ const {
 } = require('./shared/constants');
 const { participantId } = require('./shared/ids');
 const { writeAudit } = require('./shared/audit');
-const { writeNotify } = require('./shared/notify');
+const { writeNotify, roleRecipients } = require('./shared/notify');
 const { OBJECTS, cropDoc } = require('./shared/permission');
 const { judgeAndClose, collectTaskIds, unionIds } = require('./shared/autoClose');
 const { buildForTask } = require('./shared/guidanceSnapshot');
@@ -226,6 +226,9 @@ const actions = {
     if (!Array.isArray(taskIds) || taskIds.length === 0)
       fail(CODES.GEN_INVALID, 'taskIds required');
 
+    // 通知对象需在事务外解析（事务内不支持 where 查询）。
+    const staffIds = await roleRecipients(store, [ROLES.IMAGE_STAFF]);
+
     await store.runTransaction(async (tx) => {
       const a = await tx.get('activities', activityId);
       if (!a) fail(CODES.GEN_INVALID, 'activity not found');
@@ -234,6 +237,7 @@ const actions = {
       if (a.firstPublishedAt) fail(CODES.ACT_BAD_STATE, 'already published');
 
       const now = new Date();
+      const publishedNames = [];
       // 完整性门槛：任何一项不满足即整体回滚，不部分发布（CLOSE-004）。
       for (const id of taskIds) {
         const t = await tx.get('tasks', id);
@@ -248,6 +252,7 @@ const actions = {
           publishStatus: TASK_PUBLISH.PUBLISHED,
           firstPublishedAt: now
         });
+        publishedNames.push(task.name);
         // CR001-FR-010/013：适用任务在同一发布事务内固定完整指导快照。
         await buildForTask(tx, {
           task,
@@ -268,6 +273,18 @@ const actions = {
         objectId: activityId,
         result: 'success',
         after: { taskIds }
+      });
+      // 发布后通知全部影像部干事，避免任务已开放却无人得知。
+      await writeNotify(tx, {
+        eventId: 'task_published:' + activityId,
+        recipients: staffIds,
+        type: 'task_published',
+        summary: {
+          activityId,
+          activityName: a.name,
+          taskIds,
+          taskNames: publishedNames
+        }
       });
     });
     return {};
@@ -291,6 +308,8 @@ const actions = {
 
     // 事务外预取任务 ID，兼容历史活动文档未维护 requiredTaskIds 的数据。
     const taskIds = await collectTaskIds(store, activityId);
+    // 新增范围即对干事发布新任务，通知对象需在事务外解析。
+    const staffIds = addIds.length ? await roleRecipients(store, [ROLES.IMAGE_STAFF]) : [];
 
     await store.runTransaction(async (tx) => {
       const a = await tx.get('activities', activityId);
@@ -299,6 +318,7 @@ const actions = {
       assertNoPendingMajorChange(a);
 
       const now = new Date();
+      const addedNames = [];
       for (const id of removeIds) {
         const t = await tx.get('tasks', id);
         if (!t || t.activityId !== activityId)
@@ -329,6 +349,7 @@ const actions = {
           actorId: ctx.memberId,
           publishAction: 'change_scope'
         });
+        addedNames.push(t.name);
       }
       if (addIds.length) {
         await tx.update('activities', activityId, {
@@ -351,6 +372,15 @@ const actions = {
         after: { removed: removeIds, added: addIds },
         reason
       });
+      // 范围新增发布后同样通知全部影像部干事。
+      if (addIds.length) {
+        await writeNotify(tx, {
+          eventId: 'task_scope_added:' + activityId + ':' + addIds.join(','),
+          recipients: staffIds,
+          type: 'task_published',
+          summary: { activityId, activityName: a.name, taskIds: addIds, taskNames: addedNames }
+        });
+      }
     });
     return {};
   },

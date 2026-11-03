@@ -144,15 +144,17 @@
         ><text class="badge badge-pending_review">待复核</text></view
       >
       <view class="desc">新约定确认前原生效要求保持不变；变更原因必填。</view>
-      <view class="field"
-        ><view class="field-label">活动时间</view
-        ><input
-          class="input"
-          placeholder="时间"
-          value="{{majorTime}}"
-          data-field="majorTime"
-          bindinput="onInput"
-      /></view>
+      <view class="field">
+        <view class="field-label">活动时间</view>
+        <view class="time-pickers">
+          <picker mode="date" value="{{majorTimeDate}}" bindchange="onPickMajorDate">
+            <view class="picker-value">{{majorTimeDate || '选择日期'}}</view>
+          </picker>
+          <picker mode="time" value="{{majorTimeClock}}" bindchange="onPickMajorTime">
+            <view class="picker-value">{{majorTimeClock || '选择时刻'}}</view>
+          </picker>
+        </view>
+      </view>
       <view class="field"
         ><view class="field-label">活动地点</view
         ><input
@@ -225,57 +227,71 @@
       <view class="field"
         ><view class="field-label">活动名称<text class="field-note">必填</text></view
         ><input
-          class="input"
+          class="input {{errors.name ? 'input-invalid' : ''}}"
           placeholder="为这场活动起个名称"
           value="{{name}}"
           data-field="name"
           bindinput="onInput"
-      /></view>
+        /><view wx:if="{{errors.name}}" class="field-error">{{errors.name}}</view></view
+      >
       <view class="field"
         ><view class="field-label">活动形式<text class="field-note">必填</text></view
         ><input
-          class="input"
+          class="input {{errors.form ? 'input-invalid' : ''}}"
           placeholder="例如现场拍摄"
           value="{{form}}"
           data-field="form"
           bindinput="onInput"
-      /></view>
-      <view class="field"
-        ><view class="field-label">活动时间<text class="field-note">必填</text></view
-        ><input
-          class="input"
-          placeholder="例如 2026-11-01 14:00"
-          value="{{time}}"
-          data-field="time"
-          bindinput="onInput"
-      /></view>
+        /><view wx:if="{{errors.form}}" class="field-error">{{errors.form}}</view></view
+      >
+      <view class="field">
+        <view class="field-label">活动时间<text class="field-note">必填</text></view>
+        <view class="time-pickers">
+          <picker mode="date" value="{{timeDate}}" bindchange="onPickDate">
+            <view class="picker-value {{errors.time ? 'input-invalid' : ''}}">{{
+              timeDate || '选择日期'
+            }}</view>
+          </picker>
+          <picker mode="time" value="{{timeClock}}" bindchange="onPickTime">
+            <view class="picker-value {{errors.time ? 'input-invalid' : ''}}">{{
+              timeClock || '选择时刻'
+            }}</view>
+          </picker>
+        </view>
+        <view wx:if="{{errors.time}}" class="field-error">{{errors.time}}</view>
+      </view>
       <view class="field"
         ><view class="field-label">活动地点<text class="field-note">必填</text></view
         ><input
-          class="input"
+          class="input {{errors.place ? 'input-invalid' : ''}}"
           placeholder="填写拍摄地点"
           value="{{place}}"
           data-field="place"
           bindinput="onInput"
-      /></view>
+        /><view wx:if="{{errors.place}}" class="field-error">{{errors.place}}</view></view
+      >
       <view class="field"
         ><view class="field-label">主办部门<text class="field-note">必填</text></view
         ><input
-          class="input"
+          class="input {{errors.host ? 'input-invalid' : ''}}"
           placeholder="填写主办部门"
           value="{{host}}"
           data-field="host"
           bindinput="onInput"
-      /></view>
+        /><view wx:if="{{errors.host}}" class="field-error">{{errors.host}}</view></view
+      >
       <view class="field"
         ><view class="field-label">影像需求<text class="field-note">必填</text></view
         ><input
-          class="input"
+          class="input {{errors.mediaRequirement ? 'input-invalid' : ''}}"
           placeholder="例如活动照片、现场视频"
           value="{{mediaRequirement}}"
           data-field="mediaRequirement"
           bindinput="onInput"
-      /></view>
+        /><view wx:if="{{errors.mediaRequirement}}" class="field-error"
+          >{{errors.mediaRequirement}}</view
+        ></view
+      >
       <view class="section-label">对接与交付 · 以下选填</view>
       <view class="field"
         ><view class="field-label">外部对接信息</view

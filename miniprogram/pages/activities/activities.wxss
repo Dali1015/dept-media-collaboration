@@ -10,3 +10,20 @@
 .detail-arrow {
   flex-shrink: 0;
 }
+
+.time-pickers {
+  display: flex;
+  gap: 16rpx;
+}
+.time-pickers picker {
+  flex: 1;
+}
+.input-invalid {
+  border-color: #d92d20 !important;
+}
+.field-error {
+  margin-top: 10rpx;
+  color: #d92d20;
+  font-size: 24rpx;
+  line-height: 1.4;
+}
