@@ -1,5 +1,7 @@
 > CR-003（2026-11-02）新增申请准入契约见 [auth.md](../../005-member-join-approval/contracts/auth.md)。login 未绑定响应增加本人 application，旧凭证 API 继续兼容，默认页面不再要求逐人发码。原业务 action 契约保持。
 
+> 2026-11-03 注记：本文 `auth.login(code)` 与 `bindInvitation { token, code }` 中依赖 `code` 经 code2session 换取 openid 的描述已被取代：现行实现由平台上下文 `cloud.getWXContext()` 取得 OPENID（`_shared/db.js` `getCallerOpenid`），`code` 不参与身份判定，默认准入以 005 契约为准。以下原文未改写。
+
 # 云函数接口契约（contracts/）
 
 **特性**：`001-media-collaboration-v1` ｜ **日期**：2026-10-29

@@ -68,7 +68,7 @@
 
 **决策**：仅在用户指定的006目录创建文档；不创建分支、不写feature.json、不运行setup脚本、不自动提交，不进入implement。
 **原因**：speckit-specify默认会建分支/写路由，plan/tasks的setup及Git钩子也会写范围外文件；用户本轮限制优先于技能默认流程。
-**影响**：当前Git分支仍main；已有001-spec-history及混合codex前缀均不改名；006没有本地目录冲突但远端未实时查重。下次获准执行Spec Kit命令前须显式核对006路径，现有feature路由可能仍指向005，不可盲目运行默认implement。
+**影响**：当前Git分支仍main；已有001-spec-history及混合codex前缀均不改名；006没有本地目录冲突但远端未实时查重。下次获准执行Spec Kit命令前须显式核对006路径，现有feature路由可能仍指向005，不可盲目运行默认implement。2026-11-03更新：经用户后续授权，feature.json已指向006（未建分支）；006文档已由b383052提交推送；仍不得据此运行默认implement。
 **依据**：用户“只允许创建006规格文档及必要本地设计记录”；本轮不需要为这个例外再要求确认。只读核实的现有feature_directory为specs/005-member-join-approval，未修改。未来代码/云端仍分别等待批准。
 
 ## 不作出的决定

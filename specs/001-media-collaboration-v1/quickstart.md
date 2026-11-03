@@ -1,3 +1,5 @@
+> 2026-11-03 注记（CR-003/005取代）：本文中 `auth.login(code)`、`auth.bindInvitation(token, code)` 等“邀请凭证＋code换openid（code2session）”的准入步骤已由 [005 成员申请加入](../005-member-join-approval/quickstart.md) 取代。现行实现由云函数经 `cloud.getWXContext()` 取得调用者 OPENID（`_shared/db.js` `getCallerOpenid`），不调用 code2session、不需要 AppSecret；旧凭证 API 仅作兼容路径。以下原文保留为历史记录，未改写。
+
 # 快速验证指南（quickstart.md）
 
 **特性**：`001-media-collaboration-v1` ｜ **日期**：2026-10-29

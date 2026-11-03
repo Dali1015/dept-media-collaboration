@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-29
 
-**Status**: Draft / 新增功能需求规格完成，供变更评审；尚未进行方案设计、编码或运行验收
+**Status**: Implemented & Deployed / 已实现并部署（2026-11-03据交接资料更新）。依据：tasks.md 37/37已完成；[docs/verification-checklist.md](../../docs/verification-checklist.md) 阶段4真机验收10项中9项通过（4.10仅代码兜底）；[docs/handover.md](../../docs/handover.md) 记载现有共享云环境（按Production对待）已启用“报告厅”模板B v3，guidance/report-hall/下8张样片。部署状态为交接文档记录，须在 [006](../006-environment-isolation/spec.md) TV-08 经单独批准的只读核实后确认。
 
 **Input**: 项目“融媒体中心部门对接微信小程序”，变更 CR-001。
 用户直接要求：按活动类型管理拍摄模板；关键画面配置真实标准样片；摄影任务发布时自动匹配；

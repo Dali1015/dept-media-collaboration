@@ -267,6 +267,7 @@
 
 - [x] T063 [P] 跨函数集成测试：范围变更/取消/关闭竞争的事务一致性 in `tests/integration/consistency.test.js`（NFR-004）
 - [ ] T064 按 `quickstart.md` 执行 12 条端到端验证场景并记录结果（**未执行**：需真实微信云环境与已部署集合）
+  - 2026-11-03证据备注：[docs/verification-checklist.md](../../docs/verification-checklist.md) 阶段3记载2026-10-31在现有共享云环境完成真机验收，12项中11项通过；3.5“并发认领不超额”仅部分通过（已验证重复认领拦截CLAIM_DUP，未用第二干事身份验证名额耗尽）。因3.5未闭合且本场景以邀请凭证流程为前提（默认准入已由005取代），T064保持未勾选；补测纳入006 Test环境回归（V020/T034）。
 - [x] T065 [P] 权限矩阵与错误码集中复核，`tests/unit/permission.test.js` 与 `tests/unit/errors.test.js` 全绿（宪章 VI/IV）
 - [x] T066 安全加固复核：凭证明文不入日志不入库、秘密不入普通日志、无公开注册入口（CL-004、宪章 IV）
 - [x] T067 [P] 复核所有云函数业务 action 均已接入 `_shared/audit` 与 `_shared/notify`，覆盖 US2—US7 每次业务变更（C1、LOG/NOTIFY/NFR-005）
