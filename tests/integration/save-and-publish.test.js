@@ -1,7 +1,7 @@
 /** CR-004 T008：实际任务页“保存并发布”草稿确认（CR004-FR-010，AC15/AC16）；内存事务，不连线上。 */
 const { seed, groups } = require('../helpers/role-workflow');
 const { runAction } = require('../../cloudfunctions/_shared/dispatch');
-let store, app, calls, modals, answer;
+let store, app, calls, modals, answer, storage;
 
 const draft = (id, name) => ({
   _id: id,
@@ -23,6 +23,7 @@ beforeEach(() => {
   calls = [];
   modals = [];
   answer = true;
+  storage = {};
   global.getApp = () => app;
   global.wx = {
     cloud: {
@@ -41,6 +42,13 @@ beforeEach(() => {
       }
     },
     showToast: jest.fn(),
+    getStorageSync: jest.fn((k) => (k in storage ? storage[k] : '')),
+    setStorageSync: jest.fn((k, v) => {
+      storage[k] = JSON.parse(JSON.stringify(v));
+    }),
+    removeStorageSync: jest.fn((k) => {
+      delete storage[k];
+    }),
     switchTab: jest.fn(),
     navigateTo: jest.fn(),
     reLaunch: jest.fn(),
@@ -264,5 +272,90 @@ describe('F4 续：发布失败后的「仅保存草稿」与确认名单标注�
     const content = modals[modals.length - 1].content;
     expect(content).toContain('新任务C（草稿）');
     expect(content).not.toContain('本次新建');
+  });
+});
+
+describe('F4 第三轮：改表单后再发布、离开页面后重试（PM 11-03）', () => {
+  // 首次发布未完成：确认弹窗后草稿 A 被他人发布 → publishFirstFullSet 整体失败，留下草稿「新任务C」。
+  async function failFirstPublish() {
+    store = seed({ tasks: [draft('A', '草稿A')] });
+    const page = await openPage();
+    let failOnce = true;
+    global.wx.showModal = jest.fn((options) => {
+      modals.push(options);
+      const go = () => options.success({ confirm: answer, cancel: !answer });
+      if (failOnce) {
+        failOnce = false;
+        store.update('tasks', 'A', { publishStatus: 'published' }).then(go);
+      } else go();
+    });
+    await page.onSaveAndPublish();
+    const c = await store.find('tasks', { name: '新任务C' });
+    expect(c.map((t) => t.publishStatus)).toEqual(['draft']);
+    expect((await store.get('activities', 'act')).firstPublishedAt).toBeFalsy();
+    modals.length = 0;
+    calls.length = 0;
+    return page;
+  }
+
+  test('改了表单再发布：先提示，确认后只发布新内容，旧草稿不随本次发布', async () => {
+    const page = await failFirstPublish();
+    page.setData({ name: '新任务D' });
+    await page.onSaveAndPublish();
+    expect(modals[0].title).toBe('表单已改动');
+    expect(modals[0].content).toContain('「新任务C」不随本次发布，保留为草稿');
+    // 旧草稿不出现在一并发布的确认名单里
+    expect(modals.slice(1).every((m) => m.content.indexOf('新任务C') < 0)).toBe(true);
+    expect((await store.find('tasks', { name: '新任务D' }))[0].publishStatus).toBe('published');
+    expect((await store.find('tasks', { name: '新任务C' }))[0].publishStatus).toBe('draft');
+    const published = await store.find('notifications', { type: 'task_published' });
+    expect(JSON.stringify(published)).not.toContain('新任务C');
+  });
+
+  test('改了表单再发布：在提示里取消则不写入，表单保留', async () => {
+    const page = await failFirstPublish();
+    page.setData({ name: '新任务D' });
+    answer = false;
+    await page.onSaveAndPublish();
+    expect(modals).toHaveLength(1);
+    expect(writes()).toEqual([]);
+    expect(page.data.name).toBe('新任务D');
+    expect(await store.find('tasks', { name: '新任务D' })).toEqual([]);
+    expect((await store.find('tasks', { name: '新任务C' }))[0].publishStatus).toBe('draft');
+  });
+
+  test('离开页面后回来（页面重建）重试：从本地记忆复用同一份草稿，不再新建', async () => {
+    await failFirstPublish();
+    expect(storage['tasks.retryDraft']).toMatchObject({ memberId: 'director' });
+    // 页面被销毁后重新打开，表单重新填写同样内容
+    const page = await openPage();
+    expect(page.data.name).toBe('新任务C');
+    calls.length = 0;
+    await page.onSaveAndPublish();
+    const mine = await store.find('tasks', { name: '新任务C' });
+    expect(mine).toHaveLength(1);
+    expect(mine[0].publishStatus).toBe('published');
+    expect(calls).not.toContain('task.createTask');
+    // 成功后清除记忆
+    expect(storage['tasks.retryDraft']).toBeUndefined();
+  });
+
+  test('离开页面后回来点「仅保存草稿」：同样复用，不新建', async () => {
+    await failFirstPublish();
+    const page = await openPage();
+    calls.length = 0;
+    await page.onSave();
+    expect(await store.find('tasks', { name: '新任务C' })).toHaveLength(1);
+    expect(calls).not.toContain('task.createTask');
+  });
+
+  test('重试记忆按成员隔离：其他成员的记忆不被复用', async () => {
+    await failFirstPublish();
+    storage['tasks.retryDraft'].memberId = 'someone-else';
+    const page = await openPage();
+    calls.length = 0;
+    await page.onSave();
+    expect(calls).toContain('task.createTask');
+    expect(await store.find('tasks', { name: '新任务C' })).toHaveLength(2);
   });
 });

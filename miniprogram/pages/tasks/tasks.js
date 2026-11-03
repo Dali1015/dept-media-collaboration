@@ -61,6 +61,30 @@ function draftKey(built) {
   return JSON.stringify([built.activity._id, built.payload]);
 }
 
+// F4（PM 11-03）：重试记忆存本地，离开页面（含页面被销毁、重进小程序）后仍可复用同一份草稿。
+// 只存草稿 ID 与表单键，按当前成员隔离；本地存储不可用时退化为仅内存。
+const RETRY_STORAGE_KEY = 'tasks.retryDraft';
+
+function readRetryMemory(memberId) {
+  try {
+    const v = wx.getStorageSync(RETRY_STORAGE_KEY);
+    return v && v.memberId && v.memberId === memberId && v.key && v.taskId
+      ? { key: v.key, taskId: v.taskId }
+      : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function writeRetryMemory(memberId, retry) {
+  try {
+    if (retry && memberId) wx.setStorageSync(RETRY_STORAGE_KEY, { memberId, ...retry });
+    else wx.removeStorageSync(RETRY_STORAGE_KEY);
+  } catch (e) {
+    // 本地存储失败不影响主流程
+  }
+}
+
 Page(
   session.withGuard('viewTasks', {
     data: {
@@ -252,13 +276,39 @@ Page(
     },
 
     resetForm() {
-      this.retryDraft = null;
+      this.setRetryDraft(null);
       this.setData({ name: '', categoryIndex: 0, deliverables: '', modeIndex: 1, quota: '' });
+    },
+
+    /** F4：记录/清除重试记忆（内存 + 本地存储）。 */
+    setRetryDraft(retry) {
+      this.retryDraft = retry;
+      this.retryMemberId = this.data.currentMemberId;
+      writeRetryMemory(this.data.currentMemberId, retry);
+    },
+
+    /** F4：当前重试记忆；页面重建后从本地存储恢复。 */
+    currentRetry() {
+      const memberId = this.data.currentMemberId;
+      if (this.retryDraft === undefined || this.retryMemberId !== memberId) {
+        // 页面重建或切换身份：按当前成员从本地存储恢复。
+        this.retryDraft = readRetryMemory(memberId);
+        this.retryMemberId = memberId;
+      }
+      return this.retryDraft;
+    },
+
+    /** F4：上次发布失败留下、仍是草稿的任务（不论表单是否改动），否则 null。 */
+    pendingRetryDraft(built) {
+      const r = this.currentRetry();
+      if (!r) return null;
+      const t = (this.data.tasks || []).find((x) => x._id === r.taskId);
+      return t && t.publishStatus === 'draft' && t.activityId === built.activity._id ? t : null;
     },
 
     /** F4：返回可复用的上次草稿（同一活动、表单内容未变、仍在本页任务列表中），否则 null。 */
     reusableDraft(built) {
-      const r = this.retryDraft;
+      const r = this.currentRetry();
       if (!r || r.key !== draftKey(built)) return null;
       return (this.data.tasks || []).find((t) => t._id === r.taskId) || null;
     },
@@ -343,15 +393,33 @@ Page(
           const reuse = this.reusableDraft(built);
           if (reuse && reuse.publishStatus !== 'draft') {
             // 该草稿已被发布（如他人一并发布）：无需再次写入。
-            this.retryDraft = null;
+            this.setRetryDraft(null);
             wx.showToast({ title: '该任务已发布', icon: 'success' });
             this.resetForm();
             await this.load();
             return;
           }
-          const others = reuse
-            ? this.data.tasks.filter((t) => t._id !== reuse._id)
-            : this.data.tasks;
+          // F4（PM 11-03）：发布失败后改了表单再发布——现有接口无法修改那份草稿，
+          // 不能让旧内容随本次发布一起发出：先说明，确认后旧草稿不进本次发布名单、保留为草稿。
+          const stale = reuse ? null : this.pendingRetryDraft(built);
+          if (stale) {
+            const goOn = await confirmModal({
+              title: '表单已改动',
+              content:
+                '上次发布失败的任务「' +
+                stale.name +
+                '」已存为草稿，暂不支持修改草稿内容。继续将按当前表单新建「' +
+                built.payload.name +
+                '」并发布；「' +
+                stale.name +
+                '」不随本次发布，保留为草稿。',
+              confirmText: '继续',
+              cancelText: '取消'
+            });
+            if (!goOn) return; // 取消：不写入，表单保留
+          }
+          const skipId = reuse ? reuse._id : stale ? stale._id : null;
+          const others = skipId ? this.data.tasks.filter((t) => t._id !== skipId) : this.data.tasks;
           // CR004-FR-010：首次发布会一并发布该活动全部草稿，任何写入前先确认名单。
           const plan = planSaveAndPublish(built.activity, others, built.payload.name, undefined, {
             reusedDraft: !!reuse
@@ -366,7 +434,7 @@ Page(
             if (!ok) return; // 取消：不创建、不发布，表单保留
           }
           created = reuse ? { taskId: reuse._id } : await taskSvc.createTask(built.payload);
-          this.retryDraft = { key: draftKey(built), taskId: created.taskId };
+          this.setRetryDraft({ key: draftKey(built), taskId: created.taskId });
           if (built.activity.firstPublishedAt) {
             // 活动已首次发布：新任务走范围新增，直接进入已发布范围。
             await taskSvc.changeScope(
