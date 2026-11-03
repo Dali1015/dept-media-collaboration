@@ -228,3 +228,29 @@ describe('D4：npm run build:prod', () => {
     );
   });
 });
+
+describe('R1：release.md 规定的登记写法可通过校验（不放宽凭据引用校验）', () => {
+  test('credentialReference = devtools-login、ownershipEvidence =「Nywa 确认 + 日期」通过', () => {
+    const reg = prodOnly();
+    reg.profiles.production.credentialReference = 'devtools-login';
+    reg.profiles.production.ownershipEvidence = 'Nywa 确认 2026-11-03';
+    expect(() => policy.validateRegistry(reg)).not.toThrow();
+  });
+
+  test('中文凭据引用仍被拒绝', () => {
+    const reg = prodOnly();
+    reg.profiles.production.credentialReference = '开发者工具登录';
+    const err = expectRejected(() => policy.validateRegistry(reg));
+    expect(err.details.join('\n')).toMatch(/credentialReference/);
+  });
+
+  test('release.md 写明 devtools-login 与「Nywa 确认 + 日期」', () => {
+    const doc = fs.readFileSync(
+      path.join(__dirname, '../../specs/006-environment-isolation/release.md'),
+      'utf8'
+    );
+    expect(doc).toMatch(/credentialReference`：只写 `devtools-login`/);
+    expect(doc).toMatch(/Nywa 确认 \+ 日期/);
+    expect(doc).not.toMatch(/开发者工具登录/);
+  });
+});

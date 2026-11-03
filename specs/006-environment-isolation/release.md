@@ -23,7 +23,7 @@
    - `production.region`、`production.storageResourceIds`：在**上线前只读盘点**（☁️读，云开发控制台查看环境概览与云存储）中查出实际值再填。不要猜，占位值会被拒绝。
    - `production.ownershipEvidence`：写「Nywa 确认 + 日期」，如 `Nywa 确认 2026-11-xx`（日期填 Nywa 实际确认当天）。
    - `production.allowedChannels`：`["release","trial","develop"]`（顺序不限）。
-   - `production.credentialReference`：只写 `开发者工具登录`。
+   - `production.credentialReference`：只写 `devtools-login`（引用名只允许英文字母、数字和 `_.:/-`，中文会被拒绝；PM 11-03 决定不放宽该校验）。
    - 只写环境 ID、AppID、地域、存储资源 ID、归属证据引用。不得写 AppSecret、密钥、令牌或任何云端环境变量的值（登记和产物都会扫描秘密字段，命中即拒绝）。
    - 字符串 `"undefined"`、`"null"`、`"local"`、`"unknown"` 以及模板字样（`<...>`、`your-`、`xxx`、`TODO`、`example` 等）一律视为无效。
 3. `production.verificationState` 先保持 `"pending"`。**上线前必须**由 PM 与 Nywa 核对上述各值属实后，手工改为 `"verified"`。未改时 `build:prod` 会拒绝。
