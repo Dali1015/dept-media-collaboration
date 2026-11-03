@@ -26,12 +26,12 @@
 
 ## Phase 3 — US3 固定产物与部署保护（P1）
 
-- [ ] T011 [US3] 在 tests/environment/build.test.js 先覆盖配置/代码哈希不一致、13函数缺失、shared残留和秘密混入的拒绝
-- [ ] T012 [US3] 在 scripts/build-environment.js、scripts/sync-shared.js 生成独立目标产物，固定13函数、共享文件全量清单与哈希；不上传可变工作目录
-- [ ] T013 [US3] 在 tests/environment/deploy.test.js 先覆盖目标省略/冲突、Test身份指向Production、批准不匹配/复用、部分失败；真实云请求为零
-- [ ] T014 [US3] 在 scripts/deploy-environment.ps1 实现显式目标预览与拒绝，Production批准绑定准确目标/产物哈希/操作范围且仅使用一次；缺字段或发生变更立即拒绝
-- [ ] T015 [US3] 在 infrastructure/cloud-resources.json 和 specs/006-environment-isolation/research.md 记录tcb/SCF/COS/CLS及运行角色最小权限设计、部署变量/触发器保留要求；TV-03未关闭不启用自动部署
-- [ ] T016 [US3] 在 tests/environment/schema-plan.test.js、scripts/deploy-environment.ps1 实现资源差异计划：相同索引跳过，变更/删除或唯一索引风险阻塞；清单不含秘密值，不自动--force/--yes
+- [x] T011 [US3] 在 tests/environment/build.test.js 先覆盖配置/代码哈希不一致、13函数缺失、shared残留和秘密混入的拒绝
+- [x] T012 [US3] 在 scripts/build-environment.js、scripts/sync-shared.js 生成独立目标产物，固定13函数、共享文件全量清单与哈希；不上传可变工作目录
+- [x] T013 [US3] 在 tests/environment/deploy.test.js 先覆盖目标省略/冲突、Test身份指向Production、批准不匹配/复用、部分失败；真实云请求为零
+- [x] T014 [US3] 在 scripts/deploy-environment.ps1 实现显式目标预览与拒绝，Production批准绑定准确目标/产物哈希/操作范围且仅使用一次；缺字段或发生变更立即拒绝
+- [x] T015 [US3] 在 infrastructure/cloud-resources.json 和 specs/006-environment-isolation/research.md 记录tcb/SCF/COS/CLS及运行角色最小权限设计、部署变量/触发器保留要求；TV-03未关闭不启用自动部署
+- [x] T016 [US3] 在 tests/environment/schema-plan.test.js、scripts/deploy-environment.ps1 实现资源差异计划：相同索引跳过，变更/删除或唯一索引风险阻塞；清单不含秘密值，不自动--force/--yes
 
 独立验收：通过模拟CLI/管理适配器验证部署保护，无须在Production试写。
 

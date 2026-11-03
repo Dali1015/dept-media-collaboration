@@ -12,6 +12,7 @@ project.private.config.json
 config/environments.local.json
 config/approvals.local/
 config/test-runs.local/
+config/deploy-ledger.local/
 
 # Codex local session state; keep project configuration if generated
 .agents/*

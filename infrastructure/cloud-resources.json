@@ -1,0 +1,332 @@
+{
+  "_comment": "006 T015 资源清单（设计稿，不含任何秘密值）。集合/规则来自 _shared/constants 与 initCollections；索引待 TV-04；IAM 与运行角色为最小权限设计，待 TV-03 在平台核实；TV-02/TV-03 未关闭前不启用自动部署。",
+  "schemaVersion": 1,
+  "autoDeploy": false,
+  "blockedBy": ["TV-02", "TV-03", "TV-04"],
+  "functions": [
+    {
+      "name": "activity",
+      "entry": "index.js",
+      "sharedSource": "_shared",
+      "dependencies": {
+        "wx-server-sdk": "~2.6.3"
+      },
+      "runtime": "待 Test 验证后锁定（TV-02）",
+      "triggers": [],
+      "preserve": ["environmentVariables", "triggers", "timeout", "memory"]
+    },
+    {
+      "name": "audit",
+      "entry": "index.js",
+      "sharedSource": "_shared",
+      "dependencies": {
+        "wx-server-sdk": "~2.6.3"
+      },
+      "runtime": "待 Test 验证后锁定（TV-02）",
+      "triggers": [],
+      "preserve": ["environmentVariables", "triggers", "timeout", "memory"]
+    },
+    {
+      "name": "auth",
+      "entry": "index.js",
+      "sharedSource": "_shared",
+      "dependencies": {
+        "wx-server-sdk": "~2.6.3"
+      },
+      "runtime": "待 Test 验证后锁定（TV-02）",
+      "triggers": [],
+      "preserve": ["environmentVariables", "triggers", "timeout", "memory"]
+    },
+    {
+      "name": "claim",
+      "entry": "index.js",
+      "sharedSource": "_shared",
+      "dependencies": {
+        "wx-server-sdk": "~2.6.3"
+      },
+      "runtime": "待 Test 验证后锁定（TV-02）",
+      "triggers": [],
+      "preserve": ["environmentVariables", "triggers", "timeout", "memory"]
+    },
+    {
+      "name": "close",
+      "entry": "index.js",
+      "sharedSource": "_shared",
+      "dependencies": {
+        "wx-server-sdk": "~2.6.3"
+      },
+      "runtime": "待 Test 验证后锁定（TV-02）",
+      "triggers": [],
+      "preserve": ["environmentVariables", "triggers", "timeout", "memory"]
+    },
+    {
+      "name": "config",
+      "entry": "index.js",
+      "sharedSource": "_shared",
+      "dependencies": {
+        "wx-server-sdk": "~2.6.3"
+      },
+      "runtime": "待 Test 验证后锁定（TV-02）",
+      "triggers": [],
+      "preserve": ["environmentVariables", "triggers", "timeout", "memory"]
+    },
+    {
+      "name": "delivery",
+      "entry": "index.js",
+      "sharedSource": "_shared",
+      "dependencies": {
+        "wx-server-sdk": "~2.6.3"
+      },
+      "runtime": "待 Test 验证后锁定（TV-02）",
+      "triggers": [],
+      "preserve": ["environmentVariables", "triggers", "timeout", "memory"]
+    },
+    {
+      "name": "guidance",
+      "entry": "index.js",
+      "sharedSource": "_shared",
+      "dependencies": {
+        "wx-server-sdk": "~2.6.3"
+      },
+      "runtime": "待 Test 验证后锁定（TV-02）",
+      "triggers": [],
+      "preserve": ["environmentVariables", "triggers", "timeout", "memory"]
+    },
+    {
+      "name": "member",
+      "entry": "index.js",
+      "sharedSource": "_shared",
+      "dependencies": {
+        "wx-server-sdk": "~2.6.3"
+      },
+      "runtime": "待 Test 验证后锁定（TV-02）",
+      "triggers": [],
+      "preserve": ["environmentVariables", "triggers", "timeout", "memory"]
+    },
+    {
+      "name": "notify",
+      "entry": "index.js",
+      "sharedSource": "_shared",
+      "dependencies": {
+        "wx-server-sdk": "~2.6.3"
+      },
+      "runtime": "待 Test 验证后锁定（TV-02）",
+      "triggers": [],
+      "preserve": ["environmentVariables", "triggers", "timeout", "memory"]
+    },
+    {
+      "name": "stat",
+      "entry": "index.js",
+      "sharedSource": "_shared",
+      "dependencies": {
+        "wx-server-sdk": "~2.6.3"
+      },
+      "runtime": "待 Test 验证后锁定（TV-02）",
+      "triggers": [],
+      "preserve": ["environmentVariables", "triggers", "timeout", "memory"]
+    },
+    {
+      "name": "supplement",
+      "entry": "index.js",
+      "sharedSource": "_shared",
+      "dependencies": {
+        "wx-server-sdk": "~2.6.3"
+      },
+      "runtime": "待 Test 验证后锁定（TV-02）",
+      "triggers": [],
+      "preserve": ["environmentVariables", "triggers", "timeout", "memory"]
+    },
+    {
+      "name": "task",
+      "entry": "index.js",
+      "sharedSource": "_shared",
+      "dependencies": {
+        "wx-server-sdk": "~2.6.3"
+      },
+      "runtime": "待 Test 验证后锁定（TV-02）",
+      "triggers": [],
+      "preserve": ["environmentVariables", "triggers", "timeout", "memory"]
+    }
+  ],
+  "collections": [
+    {
+      "name": "guidanceTypes",
+      "rules": {
+        "read": false,
+        "write": false
+      },
+      "indexes": []
+    },
+    {
+      "name": "guidanceTemplates",
+      "rules": {
+        "read": false,
+        "write": false
+      },
+      "indexes": []
+    },
+    {
+      "name": "guidanceEnabled",
+      "rules": {
+        "read": false,
+        "write": false
+      },
+      "indexes": []
+    },
+    {
+      "name": "taskGuidanceSnapshots",
+      "rules": {
+        "read": false,
+        "write": false
+      },
+      "indexes": []
+    },
+    {
+      "name": "taskCheckStates",
+      "rules": {
+        "read": false,
+        "write": false
+      },
+      "indexes": []
+    },
+    {
+      "name": "members",
+      "rules": {
+        "read": false,
+        "write": false
+      },
+      "indexes": []
+    },
+    {
+      "name": "joinApplications",
+      "rules": {
+        "read": false,
+        "write": false
+      },
+      "indexes": []
+    },
+    {
+      "name": "bindCodes",
+      "rules": {
+        "read": false,
+        "write": false
+      },
+      "indexes": []
+    },
+    {
+      "name": "invitations",
+      "rules": {
+        "read": false,
+        "write": false
+      },
+      "indexes": []
+    },
+    {
+      "name": "wechatBindings",
+      "rules": {
+        "read": false,
+        "write": false
+      },
+      "indexes": []
+    },
+    {
+      "name": "activities",
+      "rules": {
+        "read": false,
+        "write": false
+      },
+      "indexes": []
+    },
+    {
+      "name": "activityDecisions",
+      "rules": {
+        "read": false,
+        "write": false
+      },
+      "indexes": []
+    },
+    {
+      "name": "tasks",
+      "rules": {
+        "read": false,
+        "write": false
+      },
+      "indexes": []
+    },
+    {
+      "name": "taskParticipants",
+      "rules": {
+        "read": false,
+        "write": false
+      },
+      "indexes": []
+    },
+    {
+      "name": "exitRequests",
+      "rules": {
+        "read": false,
+        "write": false
+      },
+      "indexes": []
+    },
+    {
+      "name": "submissions",
+      "rules": {
+        "read": false,
+        "write": false
+      },
+      "indexes": []
+    },
+    {
+      "name": "teacherReviews",
+      "rules": {
+        "read": false,
+        "write": false
+      },
+      "indexes": []
+    },
+    {
+      "name": "auditLogs",
+      "rules": {
+        "read": false,
+        "write": false
+      },
+      "indexes": []
+    },
+    {
+      "name": "notifications",
+      "rules": {
+        "read": false,
+        "write": false
+      },
+      "indexes": []
+    },
+    {
+      "name": "configs",
+      "rules": {
+        "read": false,
+        "write": false
+      },
+      "indexes": []
+    }
+  ],
+  "protectedVariableNames": ["BOOTSTRAP_TOKEN"],
+  "deploymentRequirements": [
+    "部署只更新函数代码；环境变量、触发器、超时与内存配置必须保留，无法证明保留时停止（不推送空变量清单）",
+    "不读取、不输出、不同步变量值；清单只记录变量名",
+    "不删除重建函数，不覆盖触发器，不使用 --force/--yes"
+  ],
+  "iamDesign": {
+    "test": {
+      "deployIdentity": "仅 Test 环境：tcb 单环境授权 + SCF 对应命名空间函数代码更新 + 该环境 COS 存储桶 + 对应 CLS 日志只读",
+      "runtimeRole": "Test 云函数运行角色仅访问 Test 数据库/存储",
+      "forbidden": ["全权账号", "通配资源", "跨环境隐含权限", "访问 Production 资源"]
+    },
+    "production": {
+      "deployIdentity": "单独保管；仅在 G5 获批后由人工批准的一次性发布使用，权限范围同上但限 Production",
+      "runtimeRole": "Production 云函数运行角色仅访问 Production 数据库/存储",
+      "forbidden": ["用于 Test 任务", "试写", "数据迁移/清理/重建"]
+    },
+    "verification": "TV-03 待核实：平台是否支持上述资源级限制；不足时不得以全权账号降级"
+  }
+}
