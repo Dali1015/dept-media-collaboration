@@ -23,7 +23,7 @@ function registry() {
         storageResourceIds: ['bucket-fake-prod-b2'],
         ownershipEvidence: 'evidence/fake-prod-console-record',
         verificationState: 'verified',
-        allowedChannels: ['release'],
+        allowedChannels: ['release', 'trial', 'develop'],
         credentialReference: 'ref:fake-prod-deployer'
       }
     }

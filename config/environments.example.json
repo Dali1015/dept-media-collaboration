@@ -23,7 +23,7 @@
       "storageResourceIds": ["<PRODUCTION_STORAGE_RESOURCE_ID>"],
       "ownershipEvidence": "<PRODUCTION_OWNERSHIP_EVIDENCE_REF>",
       "verificationState": "pending",
-      "allowedChannels": ["release"],
+      "allowedChannels": ["release", "trial", "develop"],
       "credentialReference": "<PRODUCTION_DEPLOY_CREDENTIAL_REF>"
     }
   }

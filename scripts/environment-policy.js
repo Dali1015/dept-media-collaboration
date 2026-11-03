@@ -3,7 +3,7 @@
  * 纯本地逻辑：不加载 wx-server-sdk / CloudBase 管理端 / CLI，不读取凭据。
  * 所有拒绝都在构造任何真实客户端或子进程之前发生（基础验收）。
  *
- * 错误码为 contracts/environment.md §2 的“候选项目错误”，命名尚待用户确认，
+ * 错误码为 contracts/environment.md §6 的正式项目错误码（PM 于 11-03 决定，只增不改名），
  * 调用方与测试不应依赖具体字符串，只依赖 EnvPolicyError 类型与“拒绝发生在云调用之前”。
  */
 const fs = require('fs');
@@ -29,13 +29,13 @@ const FUNCTION_NAMES = Object.freeze([
 const PROFILES = Object.freeze(['development', 'test', 'production']);
 const CLOUD_PROFILES = Object.freeze(['test', 'production']);
 const VERIFICATION_STATES = Object.freeze(['pending', 'verified', 'blocked']);
-/** 默认运行通道（ADR-009）；TV-07 例外须单独更新设计并获批，本工具不接受其他组合。 */
+/** 运行通道（ADR-009；Nywa 11-03 决定简化：Production 接受正式版/体验版/开发版）。不接受其他组合。 */
 const DEFAULT_CHANNELS = Object.freeze({
   test: Object.freeze(['develop', 'trial']),
-  production: Object.freeze(['release'])
+  production: Object.freeze(['release', 'trial', 'develop'])
 });
 
-/** 候选错误码（待确认，见文件头说明）。 */
+/** 正式环境错误码（PM 于 11-03 决定；只增不改名）。 */
 const ENV_CODES = Object.freeze({
   CONFIG_INVALID: 'ENV_CONFIG_INVALID',
   TARGET_MISMATCH: 'ENV_TARGET_MISMATCH',
@@ -134,7 +134,13 @@ function validateRegistry(registry) {
       if (VERIFICATION_STATES.indexOf(p.verificationState) < 0) {
         problems.push(name + '.verificationState invalid');
       }
-      if (p.allowedChannels !== undefined && !sameList(p.allowedChannels, DEFAULT_CHANNELS[name])) {
+      if (
+        p.allowedChannels !== undefined &&
+        !(
+          Array.isArray(p.allowedChannels) &&
+          sameList(p.allowedChannels.slice().sort(), DEFAULT_CHANNELS[name].slice().sort())
+        )
+      ) {
         problems.push(name + '.allowedChannels differs from approved default (TV-07)');
       }
       if (
@@ -208,7 +214,7 @@ function resolveTarget(registry, profile, targetEnvId, opts) {
   return { profile, entry, registry: reg };
 }
 
-/** 运行通道：Test 只 develop/trial；Production 只 release（ADR-009）。 */
+/** 运行通道：Test 只 develop/trial；Production 接受 release/trial/develop（ADR-009，Nywa 11-03 简化）。 */
 function assertChannel(profile, envVersion) {
   const allowed = DEFAULT_CHANNELS[profile];
   if (!allowed || allowed.indexOf(envVersion) < 0) {

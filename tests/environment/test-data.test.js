@@ -15,7 +15,9 @@ const SCRIPT_FILE = path.join(__dirname, '..', '..', 'scripts', 'manage-test-dat
 const TEST_ENV = 'env-fake-test-a1';
 const PROD_ENV = 'env-fake-prod-b2';
 const NOW = new Date('2026-11-03T08:00:00Z');
-const RUN = 'run-fake-0001';
+const RUN = '20261103-080000-ab12';
+const RUN2 = '20261103-090000-cd34';
+const RUN_OTHER = '20261102-120000-zz99';
 
 const mockSdkLoads = jest.fn();
 jest.mock('wx-server-sdk', () => mockSdkLoads('wx-server-sdk') || {}, { virtual: true });
@@ -196,6 +198,27 @@ describe('V018 / T018 拒绝先于任何数据读写', () => {
     expect(() => tool.planSeed(seedInput(over))).toThrow(EnvPolicyError);
   });
 
+  test.each([
+    ['旧式自由格式', 'run-fake-0001'],
+    ['后缀大写', '20261103-080000-AB12'],
+    ['后缀 3 位', '20261103-080000-ab1'],
+    ['缺时间段', '20261103-ab12'],
+    ['不存在的日期', '20261331-080000-ab12'],
+    ['2 月 30 日', '20260230-080000-ab12'],
+    ['小时 24', '20261103-240000-ab12'],
+    ['分钟 60', '20261103-086000-ab12'],
+    ['前后空白', ' 20261103-080000-ab12'],
+    ['非字符串', 20261103080000]
+  ])('runId 格式不符（%s）→ 拒绝', (_label, runId) => {
+    expect(tool.isValidRunId(runId)).toBe(false);
+    expect(() => tool.planSeed(seedInput({ runId }))).toThrow(EnvPolicyError);
+  });
+
+  test('runId 合规格式 YYYYMMDD-HHmmss-xxxx 通过', () => {
+    expect(tool.isValidRunId(RUN)).toBe(true);
+    expect(tool.isValidRunId('20240229-235959-0z9a')).toBe(true);
+  });
+
   test('Test 登记未核实 → 拒绝', () => {
     const reg = registry();
     reg.profiles.test.verificationState = 'pending';
@@ -209,14 +232,16 @@ describe('V018 / T018 拒绝先于任何数据读写', () => {
     ],
     ['未知环境', (i) => (i.targetEnvId = 'env-fake-unknown')],
     ['缺执行计划', (i) => (i.plan = undefined)],
-    ['计划被改动', (i) => (i.plan = Object.assign({}, i.plan, { runId: 'run-fake-other' }))],
+    ['计划被改动', (i) => (i.plan = Object.assign({}, i.plan, { runId: RUN_OTHER }))],
     ['预期计划哈希不符', (i) => (i.expectedPlanHash = 'deadbeef')],
     ['缺批准', (i) => (i.approval = undefined)],
     ['命令行式批准', (i) => (i.approval = '已批准=true')],
-    ['批准范围是其他批次', (i) => (i.approval.scope.runId = 'run-fake-other')],
+    ['批准范围是其他批次', (i) => (i.approval.scope.runId = RUN_OTHER)],
     ['批准范围是清理而非 seed', (i) => (i.approval.scope.operation = 'cleanup')],
     ['批准缺审批人', (i) => (i.approval.approver = '')],
     ['批准时间在未来', (i) => (i.approval.approvedAt = '2027-01-01T00:00:00Z')],
+    ['批准已过期（超过 24 小时）', (i) => (i.approval.approvedAt = '2026-11-02T07:59:59Z')],
+    ['批准环境不符', (i) => (i.approval.scope.targetEnvId = PROD_ENV)],
     ['批准已撤销', (i) => (i.approval.status = 'revoked')]
   ])('seed 执行：%s', async (_label, mutate) => {
     const plan = tool.planSeed(seedInput());
@@ -292,7 +317,7 @@ describe('T019 seed：默认预览、确定性 ID、重试与部分失败', () =
     const binding = plan.objects.find((o) => o.collection === 'wechatBindings');
     expect(binding.data.memberId).toBe(RUN + '-member-staff-01');
     expect(tool.planSeed(seedInput()).planHash).toBe(plan.planHash);
-    expect(tool.planSeed(seedInput({ runId: 'run-fake-0002' })).planHash).not.toBe(plan.planHash);
+    expect(tool.planSeed(seedInput({ runId: RUN2 })).planHash).not.toBe(plan.planHash);
   });
 
   test('样片上传在 TV-05 前只列入清单并标记 blocked', () => {
@@ -353,12 +378,20 @@ describe('T019 seed：默认预览、确定性 ID、重试与部分失败', () =
     const plan = tool.planSeed(seedInput());
     const first = plan.objects[0];
     const adapter = memoryAdapter({
-      [first.collection + '/' + first.id]: { _id: first.id, testRunId: 'run-fake-other' }
+      [first.collection + '/' + first.id]: { _id: first.id, testRunId: RUN_OTHER }
     });
     const manifest = await tool.executeSeed(execInput(plan, adapter));
     expect(manifest.state).toBe('partial');
     expect(manifest.objects[0].status).toBe('conflict');
     expect(adapter.createDocument).not.toHaveBeenCalled();
+  });
+
+  test('批准时间恰在 24 小时边界内 → 可执行', async () => {
+    const plan = tool.planSeed(seedInput());
+    const adapter = memoryAdapter();
+    const input = execInput(plan, adapter);
+    input.approval.approvedAt = '2026-11-02T08:00:00Z';
+    expect((await tool.executeSeed(input)).state).toBe('completed');
   });
 
   test('同一批准只能消费一次', async () => {
@@ -397,9 +430,9 @@ describe('T020 cleanup：collection + id + 批次标记三重匹配', () => {
   test('获准执行只删清单内本批对象；其他批次、常驻账号与审计保留', async () => {
     const { manifest, adapter } = await seeded();
     adapter.docs.set('members/resident-admin-1', { _id: 'resident-admin-1', name: '常驻管理' });
-    adapter.docs.set('members/run-fake-0002-member-x', {
-      _id: 'run-fake-0002-member-x',
-      testRunId: 'run-fake-0002'
+    adapter.docs.set('members/' + RUN2 + '-member-x', {
+      _id: RUN2 + '-member-x',
+      testRunId: RUN2
     });
     adapter.docs.set('auditLogs/a-1', { _id: 'a-1', type: 'seed' });
     const plan = cleanupPlan(manifest);
@@ -411,8 +444,8 @@ describe('T020 cleanup：collection + id + 批次标记三重匹配', () => {
     );
     expect([...adapter.docs.keys()].sort()).toEqual([
       'auditLogs/a-1',
-      'members/resident-admin-1',
-      'members/run-fake-0002-member-x'
+      'members/' + RUN2 + '-member-x',
+      'members/resident-admin-1'
     ]);
     expect(record.retainedCollections).toContain('auditLogs');
   });
@@ -420,7 +453,7 @@ describe('T020 cleanup：collection + id + 批次标记三重匹配', () => {
   test('对象标记不符（已被改写或属其他批次）→ 停止，不删除', async () => {
     const { manifest, adapter } = await seeded();
     const first = manifest.objects[0];
-    adapter.docs.get(first.collection + '/' + first.id).testRunId = 'run-fake-0002';
+    adapter.docs.get(first.collection + '/' + first.id).testRunId = RUN2;
     const record = await tool.executeCleanup(execInput(cleanupPlan(manifest), adapter));
     expect(record.state).toBe('partial');
     expect(record.results[0].status).toBe('mismatch');
@@ -441,7 +474,7 @@ describe('T020 cleanup：collection + id + 批次标记三重匹配', () => {
     ['按姓名筛选', (m) => (m.objects[0] = { collection: 'members', name: '测试干事丙（虚构）' })],
     ['前缀筛选', (m) => (m.objects[0] = { collection: 'members', prefix: RUN })],
     ['通配 ID', (m) => (m.objects[0].id = RUN + '-*')],
-    ['其他批次 ID', (m) => (m.objects[0].id = 'run-fake-0002-member-office-01')],
+    ['其他批次 ID', (m) => (m.objects[0].id = RUN2 + '-member-office-01')],
     ['常驻账号 ID', (m) => (m.objects[0].id = 'resident-admin-1')],
     ['空清单', (m) => (m.objects = [])]
   ])('清单含%s → 预览拒绝', async (_label, mutate) => {

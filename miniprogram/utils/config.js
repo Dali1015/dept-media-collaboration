@@ -4,13 +4,14 @@
  * - 目标只来自构建产物内的 build-target.js，启动时锁定一次并冻结；
  *   不读取页面参数、二维码、缓存或调用方传入的 env。
  * - development：离线，不初始化云能力；只有测试/本地注入的离线适配器可用；trial/release 通道拒绝。
- * - test：仅 develop/trial 通道；production：仅 release 通道（Production 默认拒绝开发版/体验版，无审核演示模式，TV-07 未关闭）。
+ * - test：仅 develop/trial 通道；production：正式版/体验版/开发版均接受（ADR-009，Nywa 11-03 决定简化：
+ *   不建 Test，真机自测只能在 Production 用开发版/体验版）；读取不到通道时仍拒绝。
  * - 缺失、占位、无效配置或通道不符一律拒绝（失败关闭），不回退到开发者工具默认环境。
  */
 const BUILD = require('./build-target');
 
 const PROFILES = ['development', 'test', 'production'];
-const CHANNELS = { test: ['develop', 'trial'], production: ['release'] };
+const CHANNELS = { test: ['develop', 'trial'], production: ['release', 'trial', 'develop'] };
 /** Development 产物不得出现在体验版/正式版；读取不到通道（模拟器/测试）时仍只能离线。 */
 const DEVELOPMENT_FORBIDDEN_CHANNELS = ['trial', 'release'];
 const PLACEHOLDER_RE =

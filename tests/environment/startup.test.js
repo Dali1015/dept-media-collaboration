@@ -106,15 +106,17 @@ describe('V002 缺失/占位/无效配置失败关闭', () => {
   });
 });
 
-describe('V003 运行通道（离线部分；Production 审核问题待 TV-07）', () => {
+describe('V003 运行通道（离线部分；Nywa 11-03 决定 Production 接受三种版本）', () => {
   test.each([
     ['test', 'develop', true, TEST_BUILD],
     ['test', 'trial', true, TEST_BUILD],
     ['test', 'release', false, TEST_BUILD],
     ['test', '', false, TEST_BUILD],
-    ['production', 'develop', false, PROD_BUILD],
-    ['production', 'trial', false, PROD_BUILD],
-    ['production', 'release', true, PROD_BUILD]
+    ['production', 'develop', true, PROD_BUILD],
+    ['production', 'trial', true, PROD_BUILD],
+    ['production', 'release', true, PROD_BUILD],
+    ['production', '', false, PROD_BUILD],
+    ['production', 'preview', false, PROD_BUILD]
   ])('%s 构建在 "%s" 通道 → 允许=%s', async (_p, envVersion, allowed, build) => {
     const { wx, cloud } = boot({ build, envVersion });
     expect(cloud.init().ok).toBe(allowed);

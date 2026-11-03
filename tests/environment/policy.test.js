@@ -65,8 +65,14 @@ test('V002：development 不得配置云 ID；未知 profile、多余 profile、
   extra.profiles.staging = {};
   expect(() => policy.validateRegistry(extra)).toThrow(policy.EnvPolicyError);
   const channel = registry();
-  channel.profiles.production.allowedChannels = ['release', 'trial'];
+  channel.profiles.production.allowedChannels = ['release', 'trial', 'develop', 'preview'];
   expect(() => policy.validateRegistry(channel)).toThrow(policy.EnvPolicyError);
+  const testRelease = registry();
+  testRelease.profiles.test.allowedChannels = ['develop', 'trial', 'release'];
+  expect(() => policy.validateRegistry(testRelease)).toThrow(policy.EnvPolicyError);
+  const reordered = registry();
+  reordered.profiles.production.allowedChannels = ['develop', 'release', 'trial'];
+  expect(() => policy.validateRegistry(reordered)).not.toThrow();
 });
 
 test('登记里出现疑似秘密字段或凭据值时拒绝（ENV-018）', () => {
@@ -195,14 +201,16 @@ describe('guardCloudOperation：全部拒绝发生在构造客户端之前（零
   });
 });
 
-test('ADR-009 通道：Test 仅 develop/trial，Production 仅 release，其余拒绝', () => {
+test('ADR-009 通道（Nywa 11-03 简化）：Test 仅 develop/trial，Production 接受三种版本，其余拒绝', () => {
   expect(() => policy.assertChannel('test', 'develop')).not.toThrow();
   expect(() => policy.assertChannel('test', 'trial')).not.toThrow();
-  expect(() => policy.assertChannel('production', 'release')).not.toThrow();
+  for (const v of ['release', 'trial', 'develop']) {
+    expect(() => policy.assertChannel('production', v)).not.toThrow();
+  }
   for (const [p, v] of [
     ['test', 'release'],
-    ['production', 'develop'],
-    ['production', 'trial'],
+    ['production', ''],
+    ['production', 'preview'],
     ['development', 'develop'],
     ['production', undefined]
   ]) {

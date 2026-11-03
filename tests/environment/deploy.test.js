@@ -11,6 +11,8 @@ const guard = require('../../scripts/deploy-guard');
 const { EnvPolicyError, FUNCTION_NAMES } = require('../../scripts/environment-policy');
 
 const NOW = new Date('2026-11-03T08:00:00Z');
+/** 虚构的 git 提交号（产物 sourceVersion，批准须绑定）。 */
+const COMMIT = 'fa1ce0de0001';
 const TEST_ID = { profile: 'test', allowedEnvIds: ['env-fake-test-a1'] };
 const PROD_ID = { profile: 'production', allowedEnvIds: ['env-fake-prod-b2'] };
 const ALL = { operation: 'update-function-code', functions: FUNCTION_NAMES.slice() };
@@ -21,7 +23,7 @@ let prodArtifact;
 
 beforeAll(() => {
   root = tempSource();
-  const base = { root, sourceVersion: 'src-fake-0001', registry: registry() };
+  const base = { root, sourceVersion: COMMIT, registry: registry() };
   testArtifact = buildArtifact(Object.assign({ profile: 'test', releaseId: 't-1' }, base)).outDir;
   prodArtifact = buildArtifact(
     Object.assign({ profile: 'production', releaseId: 'p-1' }, base)
@@ -67,6 +69,7 @@ function approvalFor(plan, over) {
       status: 'approved',
       scope: {
         targetEnvId: plan.targetEnvId,
+        commit: plan.sourceVersion,
         artifactHash: plan.artifactHash,
         planHash: plan.planHash,
         operationScope: plan.operationScope
@@ -187,10 +190,15 @@ describe('V011 批准记录', () => {
     ['缺审批人', { approver: '' }],
     ['审批人为占位', { approver: 'TODO' }],
     ['缺时间', { approvedAt: undefined }],
+    ['无时区的时间', { approvedAt: '2026-11-03T07:00:00' }],
     ['未来时间', { approvedAt: '2099-01-01T00:00:00Z' }],
+    ['刚好晚 1 秒（未来）', { approvedAt: '2026-11-03T08:00:01Z' }],
+    ['已过期（超过 24 小时）', { approvedAt: '2026-11-02T07:59:59Z' }],
     ['已撤销', { status: 'revoked' }],
     ['布尔批准', { status: true }],
     ['目标不符', { scope: 'target' }],
+    ['提交号不符', { scope: 'commit' }],
+    ['缺提交号', { scope: 'no-commit' }],
     ['产物哈希不符', { scope: 'artifact' }],
     ['计划哈希不符', { scope: 'plan' }],
     ['操作范围不符', { scope: 'ops' }]
@@ -202,6 +210,8 @@ describe('V011 批准记录', () => {
     else if (kind && kind.scope) {
       approval = approvalFor(plan);
       if (kind.scope === 'target') approval.scope.targetEnvId = 'env-fake-test-a1';
+      if (kind.scope === 'commit') approval.scope.commit = 'fa1ce0de0002';
+      if (kind.scope === 'no-commit') delete approval.scope.commit;
       if (kind.scope === 'artifact') approval.scope.artifactHash = 'a'.repeat(64);
       if (kind.scope === 'plan') approval.scope.planHash = 'b'.repeat(64);
       if (kind.scope === 'ops')
@@ -221,6 +231,63 @@ describe('V011 批准记录', () => {
       )
     );
     expect(a.updateFunctionCode).not.toHaveBeenCalled();
+  });
+
+  test('批准时间恰在 24 小时边界内 → 通过', async () => {
+    const { a, promise } = run({}, { approvedAt: '2026-11-02T08:00:00Z' });
+    expect((await promise).completed).toBe(true);
+    expect(a.updateFunctionCode).toHaveBeenCalledTimes(13);
+  });
+
+  test('产物不是由提交号构建（sourceVersion 非提交号）→ 批准无法绑定，拒绝', async () => {
+    const out = buildArtifact({
+      root,
+      profile: 'production',
+      releaseId: 'p-noncommit',
+      sourceVersion: 'src-fake-0001',
+      registry: registry()
+    }).outDir;
+    const input = prodInput({ artifactDir: out });
+    const plan = guard.planDeployment(input);
+    const a = adapter();
+    await expectRejected(
+      guard.executeDeployment(
+        Object.assign(input, {
+          adapter: a,
+          approval: approvalFor(plan),
+          expectedPlanHash: plan.planHash,
+          confirmTargetEnvId: 'env-fake-prod-b2',
+          ledgerDir: tempDir(),
+          now: NOW
+        })
+      )
+    );
+    expect(a.updateFunctionCode).not.toHaveBeenCalled();
+  });
+
+  test('Test 部署使用同一套批准：环境字段指向 Production 或过期均拒绝', async () => {
+    for (const over of [
+      (p) => (p.scope.targetEnvId = 'env-fake-prod-b2'),
+      (p) => (p.approvedAt = '2026-11-01T00:00:00Z')
+    ]) {
+      const input = testInput();
+      const plan = guard.planDeployment(input);
+      const approval = approvalFor(plan);
+      over(approval);
+      const a = adapter();
+      await expectRejected(
+        guard.executeDeployment(
+          Object.assign(input, {
+            adapter: a,
+            approval,
+            expectedPlanHash: plan.planHash,
+            ledgerDir: tempDir(),
+            now: NOW
+          })
+        )
+      );
+      expect(a.updateFunctionCode).not.toHaveBeenCalled();
+    }
   });
 
   test('缺少或输错 Production 完整 ID 确认 → 拒绝', async () => {
@@ -278,7 +345,7 @@ describe('V011 批准记录', () => {
       root: r2,
       profile: 'production',
       releaseId: 'p-tamper',
-      sourceVersion: 'src-fake-0001',
+      sourceVersion: COMMIT,
       registry: registry()
     }).outDir;
     const input = prodInput({ artifactDir: out });
@@ -326,7 +393,7 @@ describe('V012 部分失败', () => {
       ['success', 'success', 'failed'].concat(Array(10).fill('skipped'))
     );
     for (const r of res.records) {
-      expect(r).toMatchObject({ targetEnvId: 'env-fake-test-a1', sourceVersion: 'src-fake-0001' });
+      expect(r).toMatchObject({ targetEnvId: 'env-fake-test-a1', sourceVersion: COMMIT });
       expect(r.planHash).toBe(res.planHash);
     }
   });

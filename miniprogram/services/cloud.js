@@ -12,7 +12,7 @@
 const sessionState = require('../utils/session-state');
 const config = require('../utils/config');
 
-/** 候选环境错误码（contracts/environment.md §2，命名待用户确认；调用方不应依赖具体字符串）。 */
+/** 正式环境错误码（contracts/environment.md §6，PM 于 11-03 决定；只增不改名）。 */
 const ENV_ERROR = Object.freeze({
   CONFIG_INVALID: 'ENV_CONFIG_INVALID',
   TARGET_MISMATCH: 'ENV_TARGET_MISMATCH'

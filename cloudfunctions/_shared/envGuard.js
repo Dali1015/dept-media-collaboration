@@ -14,7 +14,7 @@ const PLACEHOLDER_RE =
 /** 平台本地/未知运行环境标识，一律视为非真实云环境。 */
 const NON_CLOUD_ENVS = ['local', 'unknown', 'undefined', 'null'];
 
-/** 候选环境错误码（命名待用户确认；调用方与测试不依赖具体字符串）。 */
+/** 正式环境错误码（contracts/environment.md §6，PM 于 11-03 决定；只增不改名）。 */
 const ENV_ERRORS = Object.freeze({
   CONFIG_INVALID: 'ENV_CONFIG_INVALID',
   TARGET_MISMATCH: 'ENV_TARGET_MISMATCH'
@@ -71,4 +71,21 @@ function environmentInfo(target, actualEnv) {
   };
 }
 
-module.exports = { loadBuildTarget, matchesActual, environmentInfo, isPlaceholder, ENV_ERRORS };
+/**
+ * 探针入参白名单（PM 于 11-03 决定：多余输入 fail closed）。只允许路由字段 action，
+ * 以及平台在小程序端调用时自动注入的 userInfo（不由调用方填写；是否注入待 TV-01 实测）。
+ */
+const PROBE_INPUT_KEYS = Object.freeze(['action', 'userInfo']);
+
+function probeInputAllowed(event) {
+  return Object.keys(event || {}).every((k) => PROBE_INPUT_KEYS.indexOf(k) >= 0);
+}
+
+module.exports = {
+  loadBuildTarget,
+  matchesActual,
+  environmentInfo,
+  probeInputAllowed,
+  isPlaceholder,
+  ENV_ERRORS
+};

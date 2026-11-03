@@ -8,16 +8,17 @@
  * - 对象 ID 由 runId 与数据包 key 确定性生成，重试不会重复创建；清理以 collection + id + 批次标记
  *   三者同时匹配，不按姓名/前缀/条件模糊匹配；整个 Test 重置不在本工具范围。
  * - 文件归属在 TV-05 关闭前无法证明：样片上传与文件清理只列入清单并标记 blocked，不执行。
- * - 批次标记字段名 testRunId 为本工具的候选命名（规格未指定），待确认。
+ * - 批次标记字段 testRunId；runId 格式 YYYYMMDD-HHmmss-xxxx（xxxx 为 4 位小写字母数字）；
+ *   对象 ID = runId-key（PM 于 11-03 决定）。批准与部署同一套：一次性、24 小时内、绑定目标环境。
  */
 const fs = require('fs');
 const path = require('path');
 const policy = require('./environment-policy');
-const { assertNoForbiddenArgs, consumeApproval } = require('./deploy-guard');
+const { assertNoForbiddenArgs, assertApprovalBasics, consumeApproval } = require('./deploy-guard');
 
 const { EnvPolicyError, ENV_CODES, sha256, canonicalJson } = policy;
 
-/** 候选批次标记字段（待确认）。 */
+/** 批次标记字段（PM 于 11-03 决定）。 */
 const RUN_MARKER_FIELD = 'testRunId';
 /** 与 cloudfunctions/_shared/constants.js COLLECTIONS 一致的候选 20 集合。 */
 const KNOWN_COLLECTIONS = Object.freeze([
@@ -47,11 +48,10 @@ const PROTECTED_COLLECTIONS = Object.freeze(['auditLogs']);
 /** 生产邀请/绑定凭证类集合不允许出现在虚拟数据包中。 */
 const FIXTURE_FORBIDDEN_COLLECTIONS = Object.freeze(['auditLogs', 'invitations', 'bindCodes']);
 const EXAMPLE_HOST_RE = /^([a-z0-9-]+\.)*(example\.(com|org|net)|[a-z0-9-]+\.example)$/i;
-const RUN_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$/;
+const RUN_ID_RE = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})-[a-z0-9]{4}$/;
 const KEY_RE = /^[a-z0-9][a-z0-9-]{0,47}$/;
 const EXACT_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const FUZZY_KEYS = ['name', 'prefix', 'filter', 'where', 'query', 'match', 'pattern'];
-const APPROVAL_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const REF_PREFIX = '@ref:';
 
 function reject(code, message, details) {
@@ -68,9 +68,25 @@ function resolveTestTarget(registry, profile, targetEnvId) {
   return policy.resolveTarget(registry, 'test', targetEnvId).entry;
 }
 
+/** runId 必须是 YYYYMMDD-HHmmss-xxxx，且日期时间真实存在（PM 于 11-03 决定）。 */
+function isValidRunId(runId) {
+  const m = typeof runId === 'string' ? RUN_ID_RE.exec(runId) : null;
+  if (!m) return false;
+  const [y, mo, d, h, mi, se] = m.slice(1, 7).map(Number);
+  const t = new Date(Date.UTC(y, mo - 1, d, h, mi, se));
+  return (
+    t.getUTCFullYear() === y &&
+    t.getUTCMonth() === mo - 1 &&
+    t.getUTCDate() === d &&
+    h < 24 &&
+    mi < 60 &&
+    se < 60
+  );
+}
+
 function assertRunId(runId) {
-  if (!policy.isConcrete(runId) || !RUN_ID_RE.test(runId)) {
-    reject(ENV_CODES.CONFIG_INVALID, 'explicit concrete runId required');
+  if (!isValidRunId(runId)) {
+    reject(ENV_CODES.CONFIG_INVALID, 'runId must match YYYYMMDD-HHmmss-xxxx');
   }
 }
 
@@ -210,23 +226,12 @@ function planSeed(input) {
 }
 
 function validateDataApproval(record, plan, now) {
-  if (!isPlainObject(record)) reject(ENV_CODES.APPROVAL_REQUIRED, 'structured approval required');
-  if (!APPROVAL_ID_RE.test(record.approvalId || '')) {
-    reject(ENV_CODES.APPROVAL_REQUIRED, 'approvalId required');
-  }
-  if (!policy.isConcrete(record.approver)) reject(ENV_CODES.APPROVAL_REQUIRED, 'approver required');
-  const t = Date.parse(record.approvedAt);
-  if (typeof record.approvedAt !== 'string' || isNaN(t) || t > now.getTime()) {
-    reject(ENV_CODES.APPROVAL_REQUIRED, 'approvedAt must be a past ISO time');
-  }
-  if (record.status !== 'approved') reject(ENV_CODES.APPROVAL_REQUIRED, 'approval not active');
+  assertApprovalBasics(record, now);
   const s = record.scope || {};
-  if (
-    s.operation !== plan.operation ||
-    s.targetEnvId !== plan.targetEnvId ||
-    s.runId !== plan.runId ||
-    s.planHash !== plan.planHash
-  ) {
+  if (s.targetEnvId !== plan.targetEnvId) {
+    reject(ENV_CODES.APPROVAL_REQUIRED, 'approval target does not match');
+  }
+  if (s.operation !== plan.operation || s.runId !== plan.runId || s.planHash !== plan.planHash) {
     reject(ENV_CODES.APPROVAL_REQUIRED, 'approval scope does not match this plan');
   }
 }
@@ -456,6 +461,7 @@ if (require.main === module) {
 
 module.exports = {
   RUN_MARKER_FIELD,
+  isValidRunId,
   PROTECTED_COLLECTIONS,
   scanFixture,
   planSeed,

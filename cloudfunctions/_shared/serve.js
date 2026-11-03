@@ -8,7 +8,7 @@
 
 const { ok, err, BizError } = require('./errors');
 const { runAction } = require('./dispatch');
-const { loadBuildTarget, matchesActual, ENV_ERRORS } = require('./envGuard');
+const { loadBuildTarget, matchesActual, probeInputAllowed, ENV_ERRORS } = require('./envGuard');
 
 /** 从 callFunction event 中提取业务参数：去掉路由字段 action，其余同层字段即 payload。 */
 function extractPayload(event) {
@@ -36,7 +36,8 @@ async function handleEvent(actions, store, openid, event, functionName) {
 /**
  * 生产入口（006 T009）：每次请求先核验构建目标与请求内实际 ENV，一致后才创建业务 store、
  * 解析调用方与进入原鉴权分发；不一致时直接返回环境错误，业务 store / 成员解析 / 审计调用为零。
- * options.probes：仅在环境核验后、无需 store 即可返回的白名单纯元数据 action（config.environmentInfo）。
+ * options.probes：仅在环境核验后、无需 store 即可返回的白名单纯元数据 action（config.environmentInfo）；
+ *   探针入参只允许 action（及平台注入的 userInfo），多余输入拒绝。
  * options.loadBuildTarget：测试注入构建目标读取器；生产读取产物内 shared/build-target.json。
  */
 function makeMain(actions, functionName, options) {
@@ -61,6 +62,9 @@ function makeMain(actions, functionName, options) {
     }
     const action = (event && event.action) || '';
     if (Object.prototype.hasOwnProperty.call(probes, action)) {
+      // 探针不接受任何业务/目标参数：多余输入直接拒绝，不返回元数据（PM 11-03 决定）。
+      if (!probeInputAllowed(event))
+        return err(ENV_ERRORS.CONFIG_INVALID, 'unexpected probe input');
       return ok(probes[action](target, actualEnv.trim()));
     }
     let store;

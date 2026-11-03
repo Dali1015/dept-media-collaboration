@@ -18,6 +18,9 @@ const { EnvPolicyError, ENV_CODES, FUNCTION_NAMES, sha256, canonicalJson } = pol
 const FORBIDDEN_ARG_RES = [/^-{0,2}(y|yes|force|f)$/i, /approv|批准|confirm(ed)?\s*=|=\s*true$/i];
 const APPROVAL_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const OPERATIONS = ['update-function-code'];
+/** PM 于 11-03 决定：批准一次性有效，批准时间须在过去 24 小时内。 */
+const APPROVAL_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const COMMIT_RE = /^[0-9a-f]{7,40}$/;
 
 function reject(code, message, details) {
   throw new EnvPolicyError(code, message, details);
@@ -81,15 +84,18 @@ function planDeployment(input) {
 }
 
 function isIsoTime(v) {
-  return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v) && !isNaN(Date.parse(v));
+  return (
+    typeof v === 'string' &&
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/.test(v) &&
+    !isNaN(Date.parse(v))
+  );
 }
 
 /**
- * 校验结构化批准记录。必须为对象，含 approvalId、approver、approvedAt、status=approved 与
- * scope{targetEnvId, artifactHash, planHash, operationScope}，且与本次计划逐项一致。
+ * 批准记录的共同字段（部署与测试数据共用）：approvalId、具体审批人、status=approved，
+ * approvedAt 为过去 24 小时内的 ISO 时间（PM 11-03 决定）。
  */
-function validateApproval(record, plan, opts) {
-  const now = (opts && opts.now) || new Date();
+function assertApprovalBasics(record, now) {
   if (!record || typeof record !== 'object' || Array.isArray(record)) {
     reject(ENV_CODES.APPROVAL_REQUIRED, 'structured approval record required');
   }
@@ -97,13 +103,30 @@ function validateApproval(record, plan, opts) {
     reject(ENV_CODES.APPROVAL_REQUIRED, 'approvalId required');
   }
   if (!policy.isConcrete(record.approver)) reject(ENV_CODES.APPROVAL_REQUIRED, 'approver required');
-  if (!isIsoTime(record.approvedAt) || Date.parse(record.approvedAt) > now.getTime()) {
-    reject(ENV_CODES.APPROVAL_REQUIRED, 'approvedAt must be a past ISO time');
+  if (!isIsoTime(record.approvedAt)) {
+    reject(ENV_CODES.APPROVAL_REQUIRED, 'approvedAt must be an ISO time');
   }
+  const age = now.getTime() - Date.parse(record.approvedAt);
+  if (age < 0) reject(ENV_CODES.APPROVAL_REQUIRED, 'approvedAt is in the future');
+  if (age > APPROVAL_MAX_AGE_MS) reject(ENV_CODES.APPROVAL_REQUIRED, 'approval expired (24h)');
   if (record.status !== 'approved') reject(ENV_CODES.APPROVAL_REQUIRED, 'approval not active');
+}
+
+/**
+ * 校验结构化部署批准记录（Test 与 Production 同一套，PM 11-03 决定）。scope 须与本次计划逐项一致：
+ * targetEnvId、commit（= 产物 sourceVersion，须为 git 提交号）、artifactHash、planHash、operationScope。
+ */
+function validateApproval(record, plan, opts) {
+  const now = (opts && opts.now) || new Date();
+  assertApprovalBasics(record, now);
   const s = record.scope || {};
+  if (s.targetEnvId !== plan.targetEnvId) {
+    reject(ENV_CODES.APPROVAL_REQUIRED, 'approval target does not match');
+  }
+  if (!COMMIT_RE.test(s.commit || '') || s.commit !== plan.sourceVersion) {
+    reject(ENV_CODES.APPROVAL_REQUIRED, 'approval commit does not match the artifact');
+  }
   if (
-    s.targetEnvId !== plan.targetEnvId ||
     s.artifactHash !== plan.artifactHash ||
     s.planHash !== plan.planHash ||
     canonicalJson(s.operationScope || null) !== canonicalJson(plan.operationScope)
@@ -380,5 +403,7 @@ module.exports = {
   executeDeployment,
   planSchema,
   runCli,
-  assertNoForbiddenArgs
+  assertNoForbiddenArgs,
+  assertApprovalBasics,
+  APPROVAL_MAX_AGE_MS
 };

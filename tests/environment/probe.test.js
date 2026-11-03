@@ -77,15 +77,28 @@ test('环境一致：只返回 5 个白名单字段，业务读写为零', async
   expect(mockSdk.collection).not.toHaveBeenCalled();
 });
 
-test('探针输入不能切换目标：附带 env/target 参数被忽略', async () => {
+test.each([
+  ['env/target 参数', { env: 'env-fake-prod-b2', targetEnvId: 'env-fake-prod-b2' }],
+  ['单个多余字段', { foo: 1 }],
+  ['空值多余字段', { profile: undefined }]
+])('探针多余输入（%s）→ 拒绝，不返回元数据，业务读写为零', async (_l, extra) => {
+  const { main } = configMain(TARGET.targetEnvId);
+  const res = await main(Object.assign({ action: 'config.environmentInfo' }, extra));
+  expect(res.ok).toBe(false);
+  expect(res.data).toBeUndefined();
+  expect(JSON.stringify(res)).not.toContain(TARGET.targetEnvId);
+  expect(mockSdk.database).not.toHaveBeenCalled();
+  expect(mockSdk.collection).not.toHaveBeenCalled();
+});
+
+test('平台注入的 userInfo 不算多余输入：仍返回 5 个字段', async () => {
   const { main } = configMain(TARGET.targetEnvId);
   const res = await main({
     action: 'config.environmentInfo',
-    env: 'env-fake-prod-b2',
-    targetEnvId: 'env-fake-prod-b2'
+    userInfo: { appId: 'wx-fake-app-test', openId: 'wx-fake-openid' }
   });
-  expect(res.data.actualEnvId).toBe(TARGET.targetEnvId);
-  expect(res.data.buildTargetEnvId).toBe(TARGET.targetEnvId);
+  expect(res.ok).toBe(true);
+  expect(Object.keys(res.data).sort()).toEqual(FIELDS);
 });
 
 test.each([['local'], ['env-fake-prod-b2'], [''], [undefined]])(
