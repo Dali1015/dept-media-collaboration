@@ -107,3 +107,61 @@
 10. **文件归属**：TV-05 关闭前只断言"拒绝"（V015）。
 11. **V024**："兼容版本"未定义前标"未验证"，不判通过。
 12. **V020 分两步**：先按当前代码实际行为做回归基线；CR-004 收紧（4482ec4，CR004-FR-009～011）实现后，再按 FR-009～011 验收。task.scope 中"首次完整发布向全部影像干事发送通知"（直接分派任务通知 3 名干事）的测试由开发按 AC14 修改。
+
+## G0 离线验收执行记录（测试 bot，2026-11-03）
+
+本节为追加记录，不改上文任何行；上文验收矩阵"未执行"状态只对 T/R/P 部分继续有效。本节只记录离线（O）部分的实际执行结果；未运行或未通过的项不写为通过。未进行任何云端操作。
+
+### 基线与执行
+
+- 验收基线：`290e0e1`（feat(env): 006 Phase 4 虚拟测试数据工具 (T017-T020)），对应开发提交 ca625f4、46234a0、88d9afe、c4c8e49、290e0e1。
+- 运行前：HEAD=290e0e1；`git status --short` 只有两处 wxss 行尾改动（activities.wxss、tasks.wxss，非本轮）。
+- 第 1 次（仓库工作区，15:29:34～15:30:37 北京时间，Node v24.16.0）：`npm test` 43/43 套件、520/520 通过；`npm run lint` 无输出、退出码 0；`npm run format:check` 全部符合。工作区第一处新改动的时间为 15:31:54，晚于本次运行结束，因此本次运行对应干净的 290e0e1。
+- 第 2 次（复核，15:35 北京时间）：用 `git archive 290e0e1` 导出到临时目录，复用仓库的 node_modules，`sync-shared` 后运行 jest/eslint/prettier。结果 43/43 套件、520/520 通过，0 失败、0 跳过；lint 退出码 0；format 退出码 0。
+- 分目录计数（第 2 次）：unit 5 个文件/51 项，contract 26/182，integration 4/34，以上合计 35/267；environment 8/253（test-data 65、startup 44、deploy 40、policy 33、build 28、runtime 18、schema-plan 15、probe 10）。
+- 运行后（约 15:45 北京时间复查）：HEAD 已前进到 061f4f6。开发者在测试运行后提交了 ebe2480（docs，PM 11-03 决定）和 061f4f6（fix，批准时效、批次格式、探针收紧、Production 三通道）。工作区另有他人未提交的 007/CR-004 改动（cloudfunctions/task/logic.js、tests/contract/task.scope.test.js、specs/007-publish-notify-time-picker/tasks.md）和 wxss 行尾改动。本轮验收仍以 290e0e1 为准，ebe2480 和 061f4f6 未验收，待补验。
+- 原 267 项回归：`git diff 4482ec4 290e0e1 -- tests/contract tests/unit tests/integration tests/helpers/fake-store.js tests/helpers/role-workflow.js` 为空，计数仍为 267 且全部通过。jest.config.js 只新增 setupFiles（离线适配器）和 environment 目录的 testMatch。
+
+### 离线用例结论（只针对 O 部分）
+
+| 用例 | 结论 | 依据（测试） |
+| --- | --- | --- |
+| V001 | 通过 | startup.test.js V001：wx.cloud.init/callFunction/uploadFile 计数为 0；未注入适配器时拒绝 |
+| V002 | 通过 | policy.test.js 和 startup.test.js 的占位表：空、空白、undefined、TODO、your-env-id、xxx、尖括号；runtime.test.js 覆盖服务端构建目标 |
+| V004 | 通过 | startup.test.js V004：页面参数、缓存、调用方 env 不改变目标；上下文冻结；源码旁路扫描 |
+| V006 | 通过 | runtime.test.js：ENV 缺失、空、local、unknown 时业务读写为 0；每次请求重读 ENV |
+| V008 | 通过 | build.test.js：13 个函数、清单哈希、篡改拒绝、私人配置与秘密内容扫描 |
+| V009 | 通过 | deploy.test.js V009、policy.test.js：适配器和客户端构造为 0 |
+| V011 | 通过（24h 限制见下） | deploy.test.js V011：结构化批准、"已批准=true" 拒绝、一次性、哈希变化须重新批准 |
+| V017 | 部分 | test-data.test.js V017 通过；数据包含 wechatBindings 绑定，与 PM 11-03 第 6 项"test_ 虚拟绑定只用于离线"不符（缺陷 G0-D1） |
+| V018 | 通过 | test-data.test.js V018：SDK 加载、子进程和适配器计数为 0 |
+| V003 | 部分（离线） | startup.test.js V003 通道矩阵；Production 改为接受开发版、体验版、正式版，待开发修改后补验；TV-07 未关闭 |
+| V005 | 通过（离线） | runtime.test.js：ENV 不符时 database/collection/uploadFile/callFunction/action 均为 0；Test 实测待 T022 |
+| V007 | 部分（离线） | probe.test.js/startup.test.js：5 个字段，失败时不调用 auth.login/profile；探针多余输入的拒绝待补验 |
+| V012 | 部分（离线） | deploy.test.js V012：失败或结果未知时停止并记录；触发器、运行配置、秘密变量保留差异没有离线用例 |
+| V013 | 通过（离线） | schema-plan.test.js：相同定义 skip，冲突和删除 block，Production 不自动应用 |
+| V015 | 部分（离线） | 只有样片和文件清理在 TV-05 前 blocked，数据包拒绝 cloud://；存储校验（T024）未实现 |
+| V019 | 通过（离线） | test-data.test.js T019/T020 内存适配器：重试、部分失败、三重匹配清理；Test 实测待 T026 |
+| V020 | 第一步通过 | 001～005 和 CR-004 的 267 项未改动且通过；CR004-FR-009～011 尚未实现，未验证 |
+| V024 | 未验证 | "兼容版本"未定义（口径第 11 条） |
+| V010 | 部分（离线） | 本地身份范围声明拒绝（policy/deploy）；平台 IAM 待 TV-03 |
+| V021 | 部分（离线） | 工具拒绝 Production 目标；证据链待 T027 |
+| V022 | 未覆盖 | T028～T030 不在 G0 |
+| V023 | 未覆盖 | T029、T031 不在 G0 |
+| V026 | 未验证 | 待 TV-07 和 Production 通道新口径 |
+| V028 | 部分 | 产物和登记有秘密扫描；D/L/V 证据分级属于流程审查，未执行 |
+
+### 待开发按 PM 11-03 新口径修改后补验（不记为缺陷）
+
+- 第 3 项：批准为一次性，须在过去 24 小时内，并绑定目标环境和 commit。290e0e1 没有 24h 限制，scope 也不含 commit（deploy-guard.js validateApproval）。
+- 第 5 项：探针 config.environmentInfo 须拒绝多余输入。290e0e1 忽略多余输入（serve.js 探针分支；probe.test.js"附带 env/target 参数被忽略"）。
+- Production 运行通道改为接受开发版、体验版、正式版（PM 11-03 补充决定）。290e0e1 默认拒绝开发版和体验版（miniprogram/utils/config.js CHANNELS；environment-policy.js DEFAULT_CHANNELS 和登记 allowedChannels 校验）。
+- 第 4 项 runId 格式 YYYYMMDD-HHmmss-xxxx：290e0e1 为自由格式（manage-test-data.js RUN_ID_RE）。工作区已在修改，提交后补验（同时记为缺陷 G0-D2，由 PM 确认是否撤销）。
+
+### 已保留的保护（已确认）
+
+- 服务端：13 个 index.js 都是 `makeMain(actions, name)`。顺序为构建目标 → 请求内 ENV → 探针 → openid、store、业务和审计。源码树没有 build-target.json，13 个入口实测全部失败关闭，SDK init 和 database 调用为 0。
+- build-target.json 由 `node scripts/build-environment.js --profile <test|production> --release-id <id> --source-version <ver> --registry <登记文件>` 离线生成，写入 build/<profile>/<releaseId>/ 下 13 个函数的 shared/，并替换产物内的 miniprogram/utils/build-target.js。
+- Production 目标可以离线生成：deploy.test.js 的 beforeAll 用合成登记在临时目录构建了 Production 产物并通过 verifyArtifact。前提是登记里 Production 条目为 verified，且 allowedChannels 等于当前默认值。本轮没有在仓库上执行该脚本，仓库内也没有 config/environments.local.json 和 build/ 目录。
+
+缺陷清单见测试 bot 的 006-g0-defects.md（G0-D1～D7）。
