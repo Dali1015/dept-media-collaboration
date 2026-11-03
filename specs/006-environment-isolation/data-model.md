@@ -22,7 +22,7 @@
 - test/production：cloudEnvId必须是非空字符串且无首尾空白，禁止模板占位值，两个ID必须不同；不编造平台ID正则，以实际归属登记和精确匹配验证。
 - appId、region、storageResourceIds、ownershipEvidence：Test/Production必填已核实值/证据引用；不靠名称含test推定资源归属。
 - verificationState：pending/verified/blocked；pending或blocked不能作为云端执行授权。
-- allowedChannels：Test默认develop/trial；Production默认release；其他拒绝，TV-07例外必须单独更新设计并批准。
+- allowedChannels：Test默认develop/trial（Test 不适用，见 README）；Production 接受 release、trial、develop（Nywa 11-03 决定 Production 接受正式版、体验版、开发版（见 decisions.md ADR-009 更新）；release.md 第 1 步）；其他拒绝。原要求：Test默认develop/trial；Production默认release；其他拒绝，TV-07例外必须单独更新设计并批准（已由上述决定取代）。
 - credentialReference：只能是受控凭据位置的引用名，不存值；普通前端产物不包含此字段。
 
 本地实际登记文件未来加入忽略规则。环境ID和AppID不是密钥，但任何映射本身都不能证明权限。

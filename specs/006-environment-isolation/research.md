@@ -21,7 +21,7 @@
 | [S01 微信客户端初始化](https://developers.weixin.qq.com/miniprogram/dev/wxcloud/reference-sdk-api/init/client.init.html) | 可明确指定环境；默认实例可被单次调用的env覆盖，也支持专属环境实例。因此仅修改app.js不足以防止其他调用绕过。具体基础库兼容性待TV-01。 |
 | [S02 微信云函数初始化](https://developers.weixin.qq.com/miniprogram/dev/wxcloud/reference-sdk-api/init/server.init.html) | DYNAMIC_CURRENT_ENV指向函数所在环境，文档注明SDK v1.1.0起支持。调用参数仍可覆盖目标，项目须封闭此绕过路径。 |
 | [S03 getWXContext](https://developers.weixin.qq.com/miniprogram/dev/wxcloud/reference-sdk-api/utils/Cloud.getWXContext.html) | ENV表示当前函数环境；本地调试可能为local；必须在exports.main请求上下文内读取，不能在模块初始化时缓存调用上下文。~2.6.3实际返回待TV-01。 |
-| [S04 小程序账号信息](https://developers.weixin.qq.com/miniprogram/dev/api/open-api/account-info/wx.getAccountInfoSync.html) | envVersion含develop/trial/release。文档同时说明提审默认使用开发版，不能假定审核始终为release；TV-07阻塞正式发布。 |
+| [S04 小程序账号信息](https://developers.weixin.qq.com/miniprogram/dev/api/open-api/account-info/wx.getAccountInfoSync.html) | envVersion含develop/trial/release。文档同时说明提审默认使用开发版，不能假定审核始终为release；Nywa 11-03 决定 Production 接受正式版、体验版、开发版（见 decisions.md ADR-009 更新），TV-07 不再阻塞正式发布。原要求：TV-07阻塞正式发布（已由上述决定取代）。 |
 | [S05 微信开发者工具CLI](https://developers.weixin.qq.com/miniprogram/dev/devtools/cli.html) | 云函数部署/下载支持显式--env目标；目录和项目路径另有参数。云函数部署与小程序上传不是同一个目标选择。可视化工具的实际选择行为、版本和项目状态待TV-02。 |
 | [S06 CloudBase CLI全局选项](https://docs.cloudbase.net/cli-v1/global-options) | 当前文档提供-e/--env-id，旧--envId为兼容别名；--config-file选择配置，--mode会加载对应.env；--yes会跳过确认。本项目不依赖隐含默认、不读取通用.env来猜目标。 |
 | [S07 CLI默认环境](https://docs.cloudbase.net/cli-v1/envs/use) | 全局默认、项目cloudbaserc.json、命令行环境目标存在优先级。S06和S07对省略后的最终交互描述有差异；006不依赖任何省略行为。 |
@@ -92,9 +92,9 @@ TV-01/02 离线部分：本次实现的离线适配器测试只证明项目代�
 | TV-03 | 账号能否创建独立Test；部署身份和执行角色能否同时限制tcb/SCF/COS/CLS及相关能力 | 用户提供批准后的控制台元数据和脱敏策略审查；不向Production试写。没有足够隔离则不启用测试自动化，不能用全权账号降级。 |
 | TV-04 | 当前文档库索引和ACL的可读差异接口、幂等适配、异步状态与唯一索引冲突 | 单独获批Test临时合成集合验证；相同定义必须跳过，变更/删除必须独立审批；未关闭不执行批量业务结构应用。 |
 | TV-05 | 传统存储模式/资源归属、角色级受控上传读取、现有SDK授权方式、规则生效与文件ID识别 | Test独立文件和角色矩阵；无受控可行路径则阻塞相关界面，禁止公开读写兜底。 |
-| TV-06 | 当前套餐备份窗口、导出范围、对象完整性、加密与专用恢复空间的真实恢复链 | 先以合成资料验证工具；真实备份演练另行批准，不能用同环境回档冒充跨环境恢复。未满足阻塞生产发布门禁。 |
-| TV-07 | 平台审核、开发/体验/正式通道与同一候选包的安全环境映射 | 核对实际提审流程并经用户批准；当前默认拒绝非release的生产构建，不能保证能通过审核。未解决禁止正式发布；不得临时放开生产。 |
-| TV-08 | Production准确资源归属、线上版本和仍使用旧体验包的人群 | 用户核实的控制台只读记录与发布清单；本轮不查云。关闭前不制作或部署生产补丁。 |
+| TV-06 | 当前套餐备份窗口、导出范围、对象完整性、加密与专用恢复空间的真实恢复链 | 先以合成资料验证工具；真实备份演练另行批准，不能用同环境回档冒充跨环境恢复。不适用：NC-01 已简化（Nywa 11-03）：上线前导出一次数据库，不另定 RPO/RTO，不阻塞生产发布。原要求：未满足阻塞生产发布门禁（已由上述决定取代）。 |
+| TV-07 | 平台审核、开发/体验/正式通道与同一候选包的安全环境映射 | 核对实际提审流程并经用户批准；Nywa 11-03 决定 Production 接受正式版、体验版、开发版（见 decisions.md ADR-009 更新），不再阻塞正式发布。原要求：当前默认拒绝非release的生产构建，不能保证能通过审核。未解决禁止正式发布；不得临时放开生产（已由上述决定取代）。 |
+| TV-08 | Production准确资源归属、线上版本和仍使用旧体验包的人群 | 用户核实的控制台只读记录与发布清单；本轮不查云。不适用（Nywa 11-03 决定：不建 Test 环境，上线前做一次数据导出后直接发布到现有正式环境）；上线前只读盘点见 release.md。原要求：关闭前不制作或部署生产补丁（已由上述决定取代）。 |
 
 ## 用户政策待确认
 
