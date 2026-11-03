@@ -60,7 +60,7 @@
 | Test（不适用，见 README） | 明确Test环境的13个函数、数据库、存储 | 测试构建的develop/trial |
 | Production | 明确现有生产环境，保留业务资料 | 获批生产构建的release |
 
-测试构建在release中拒绝，生产构建在develop/trial中默认拒绝。**这会影响平台审核**，TV-07关闭之前不发布正式版（不适用，见 README）；任何审核专用安全路由须补充设计并经用户批准，不在实现时临时放开生产。
+测试构建在release中拒绝（不适用，见 README）。Nywa 11-03 决定（ADR-009）：Production 接受 develop、trial、release 三种版本。原要求：测试构建在release中拒绝，生产构建在develop/trial中默认拒绝。**这会影响平台审核**，TV-07关闭之前不发布正式版（不适用，见 README）（已由上述决定取代）。任何审核专用安全路由须补充设计并经用户批准，不在实现时临时放开生产。
 
 buildProfile、targetEnvId、sourceCommit、resourceInventoryHash、artifactHash等是拟定的项目文件字段，不是微信内置环境变量。平台来源明确的是请求内getWXContext().ENV、客户端envVersion和DYNAMIC_CURRENT_ENV；仍需当前SDK适配验证。
 

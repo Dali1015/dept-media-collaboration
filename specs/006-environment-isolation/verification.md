@@ -20,7 +20,7 @@
 | --- | --- | --- | --- |
 | V001 | O | Development运行正常业务测试；只有FakeStore/模拟接口，真实SDK/网络调用为零 | ENV-001 |
 | V002 | O | 缺失/占位/无效ID、相同Test/Production、缺资源归属时构建和启动拒绝，无默认连接 | ENV-002/004 |
-| V003 | O→T（T 不适用，见 README） | Test develop/trial→Test；Test release、Production develop/trial默认拒绝；获批正式包release只指向Production，未获G5不实际连接生产 | ENV-003/013 |
+| V003 | O→T（T 不适用，见 README） | Nywa 11-03 决定（ADR-009）：Production 接受 develop、trial、release 三种版本。Test develop/trial→Test；获批正式包release只指向Production，未获G5不实际连接生产。原要求：Test develop/trial→Test；Test release、Production develop/trial默认拒绝；获批正式包release只指向Production，未获G5不实际连接生产（已由上述决定取代） | ENV-003/013 |
 | V004 | O | 篡改页面参数、二维码、缓存、event.env和单次SDK env；不能改变目标或放开权限，零错误目标请求 | ENV-004/005 |
 | V005 | O→T（T 不适用，见 README） | actual ENV与构建不符；store、成员解析、审计和存储调用全部为零；Test实测用Test目标与不匹配的非生产占位期望值 | ENV-005 |
 | V006 | O | ENV缺失、local、unknown及请求外缓存上下文全部拒绝真实云业务访问；原FakeStore路径继续离线 | ENV-001/005 |
@@ -43,8 +43,8 @@
 | V023 | O→R | NC-01 已简化（Nywa 11-03）：上线前导出一次数据库，不另定 RPO/RTO，恢复演练不作为上线前提。原要求：先合成资料验证工具，真实备份只在受限恢复空间验证；保持关联ID，重建副本文件映射，不访问生产桶，达到获批RPO/RTO；TV-06未知保持阻塞（不适用，见 README）（已由上述决定取代） | ENV-015 |
 | V024 | O→T（T 不适用，见 README） | 同环境回退到兼容代码，数据无自动回滚；Test故障不切Production；不兼容组合拒绝 | ENV-016 |
 | V025 | T＋记录（T 不适用，见 README） | 新体验包明确进入Test；记录旧包停止使用/替换范围和未阻断风险；未单独验证前不宣称旧包失效 | ENV-019 |
-| V026 | O＋审核记录 | 按TV-07核实（不适用，见 README）审核通道和候选包映射；安全方案经人工批准并证明审核不访问生产；不能临时放开develop/trial生产连接 | ENV-003/012 |
-| V027 | P-read＋候选审查 | 核实线上代码/SDK/资源；不自动补建第20集合。Nywa 11-03 决定：本次直接发布 main 全部已验收提交（含 003–005、CR-004、006），具体功能清单列入上线方案由 Nywa 一并审批。原要求：核实线上代码/SDK/资源，制作最小治理补丁；不因main合并带入未上线业务或自动补建第20集合（已由上述决定取代） | ENV-017 |
+| V026 | O＋审核记录 | （不适用，见 README）Nywa 11-03 决定（ADR-009）：Production 接受 develop、trial、release 三种版本。原要求：按TV-07核实审核通道和候选包映射；安全方案经人工批准并证明审核不访问生产；不能临时放开develop/trial生产连接（已由上述决定取代） | ENV-003/012 |
+| V027 | P-read＋候选审查 | 核实线上代码/SDK/资源；不自动补建第20集合。Nywa 11-03 决定：本次直接发布 main 全部已验收提交（含 003–005、CR-004、006），具体功能清单列入上线方案由 Nywa 一并审批。原要求：核实线上代码/SDK/资源，制作最小治理补丁；不因main合并带入未上线业务（已由上述决定取代） | ENV-017 |
 | V028 | O＋证据审查 | 每项验收区分D/L/V等级；审批/目标/版本/差异/执行结果齐全，日志产物不含密钥/AppSecret/敏感变量值，未执行项不标通过 | ENV-018 |
 
 ## 需求—场景—任务追踪
@@ -102,7 +102,7 @@
 5. **秘密混入**：采用文件名黑名单（project.private.config.json、.env*）加内容关键字扫描（V008）。
 6. **批准记录离线模拟**：使用带审批人、时间和范围的结构化记录；命令行"已批准=true"一律拒绝（V011）。
 7. **V017**：放在 tests/environment/test-data.test.js；测试数据只允许以 `test_` 开头的 openid 和示例域名。
-8. **运行通道**：按 ADR-009，Production 默认拒绝开发版和体验版，不做审核演示模式；V003 只测离线部分，标"待 TV-07"（不适用，见 README）。
+8. **运行通道**：Nywa 11-03 决定（ADR-009）：Production 接受 develop、trial、release 三种版本。不做审核演示模式；V003 只测离线部分（不适用，见 README）。原要求：按 ADR-009，Production 默认拒绝开发版和体验版，不做审核演示模式；V003 只测离线部分，标"待 TV-07"（已由上述决定取代）。
 9. **环境握手**：只按规格（contracts/environment.md §2）列出的 5 个字段断言：profile、actualEnvId、buildTargetEnvId、sourceVersion、resourceInventoryHash，多出字段一律拒绝；如需新增字段，须先在项目频道提出。
 10. **文件归属**：TV-05 关闭前（不适用，见 README）只断言"拒绝"（V015）。
 11. **V024**："兼容版本"未定义前标"未验证"，不判通过。
