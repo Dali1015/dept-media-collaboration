@@ -36,7 +36,7 @@
 - manifestHash：对规范化清单（排除自身hash字段）计算；artifactHash：对最终固定包计算，避免自引用。
 - state：planned→built→verified；任何源文件、依赖、目标或配置改变都生成新候选并使原批准失效。
 
-Test与Production的目标化产物不同，可以来自同一候选来源，但Production来源必须与实际线上基线兼容；不能从main推定生产已具备这些功能。
+Test与Production的目标化产物不同，可以来自同一候选来源，但Production来源必须与实际线上基线兼容；不能从main推定生产已具备这些功能。Nywa 11-03 决定：本次将 main 全部已验收提交（含 003–005、CR-004、006）发布至 Production，具体功能清单列入上线方案由 Nywa 一并审批。
 
 ## ApprovalRecord / DeploymentRecord
 

@@ -71,7 +71,7 @@
 
 - [ ] T034 [US6] 在 verification.md 对照001～005规格及CR-004（specs/007，8358115发布通知）执行适用的全部离线和Test业务回归（Test 部分不适用，见 README），确认无准入/角色/任务/快照/审核/关闭/补充任务/发布通知变化
 - [ ] T035 [US6] 在 docs/environment-isolation.md 获准后上传独立Test体验包并替换测试入口，登记旧包仍可连接Production的风险及处理范围，不宣称旧包已自动失效（不适用，见 README）
-- [ ] T036 [US6] 在 docs/environment-isolation.md 基于T030核实的生产代码制作环境治理最小候选/回退清单，经过Test兼容验收；不得捎带main未上线功能（不适用，见 README）
+- [ ] T036 [US6] 在 docs/environment-isolation.md 基于T030核实的生产代码制作环境治理最小候选/回退清单，经过Test兼容验收（不适用，见 README）。Nywa 11-03 决定：本次直接发布 main 全部已验收提交（含 003–005、CR-004、006），具体功能清单列入上线方案由 Nywa 一并审批。原要求：不得捎带main未上线功能（已由上述决定取代）
 - [ ] T037 [US6] 在 docs/environment-isolation.md 仅G5单次批准后执行本次Production治理发布并记录逐项结果；本任务默认禁用，不迁移/清理/重建生产数据，旧客户端准入另行评审（不适用，见 README）
 
 独立验收：新Test入口可用，Production保持业务连续性，既有旧包风险按证据准确表述。（不适用，见 README）
