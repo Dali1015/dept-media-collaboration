@@ -6,7 +6,7 @@
 
 1. README.md：范围、依赖、门禁及当前检查结论。
 2. spec.md：六个故事、19项需求和验收。
-3. research.md：官方证据、TV-01～08、NC-01。
+3. research.md：官方证据、TV-01～08、NC-01（已简化（Nywa 11-03））。
 4. plan.md、decisions.md：技术方案、选择理由和未决边界。
 5. data-model.md、contracts/environment.md：工程记录和自定义接口契约。
 6. tasks.md、verification.md：40项后续任务和28项验收。

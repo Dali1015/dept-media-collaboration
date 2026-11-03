@@ -68,7 +68,7 @@ Test与Production的目标化产物不同，可以来自同一候选来源，但
 ## BackupManifest / RecoveryEvidence
 
 - sourceEnv、sourceRelease、approvedReadScope、snapshotTime/consistencyLimit、collection/object清单与完整性、索引规则版本、encryptedLocationReference。
-- policyReference：NC-01批准值；没有保留期、RPO/RTO不能标policyReady。
+- policyReference：NC-01（已简化（Nywa 11-03））批准值；没有保留期、RPO/RTO不能标policyReady。
 - recoveryTarget：专用受限空间及授权，不得为Production或日常Test。
 - 文件引用映射仅作用于恢复副本；原生产编号/对象不改写，也不让副本访问生产桶。
 - state：planned/captured/integrityChecked/recovered/validated/blocked；captured不等于validated。

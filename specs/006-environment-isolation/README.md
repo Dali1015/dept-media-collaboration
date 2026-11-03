@@ -13,7 +13,7 @@
 | [plan.md](plan.md) | 三环境架构、构建/服务端/部署/数据/存储/恢复方案、G0～G5门禁 |
 | [tasks.md](tasks.md) | 40项依赖排序任务，全部未执行 |
 | [verification.md](verification.md) | 28项验收和需求—场景—任务追踪，全部运行用例未执行 |
-| [research.md](research.md) | 七类平台能力研究，21个官方来源编号、TV-01～08及NC-01 |
+| [research.md](research.md) | 七类平台能力研究，21个官方来源编号、TV-01～08及NC-01（已简化（Nywa 11-03）） |
 | [decisions.md](decisions.md) | 十项设计决策、备选方案、安全边界、Spec Kit作用域例外 |
 | [data-model.md](data-model.md) | 仅工程元数据模型，不新建业务集合 |
 | [contracts/environment.md](contracts/environment.md) | 拟定环境探针/本地工程操作契约，明确区分平台能力 |
@@ -60,7 +60,7 @@ Development默认无云连接；联调明确选Test。测试版只Test，正式�
 ## 未决项与实施顺序
 
 - TV-01实际SDK/基础库环境身份、TV-02工具目标和配置保留、TV-03账号/权限、TV-04索引ACL、TV-05存储授权、TV-06恢复、TV-07审核通道、TV-08生产真实基线/旧客户端。
-- NC-01备份保留期、RPO/RTO、责任人和受限恢复空间须人工批准。
+- NC-01（已简化（Nywa 11-03））备份保留期、RPO/RTO、责任人和受限恢复空间须人工批准。
 - 顺序：审核006并授权离线实现→先建立拒绝保护和固定产物→单独批准创建Test与最小权限→Test纯探针→结构/存储/虚拟资料→业务回归与入口切换→单独核实生产基线/备份/审核流程→单次生产治理审批。
 - 每一云端阶段必须单独授权；不把任务清单当作执行命令。当前不进入任何实现或云操作。
 

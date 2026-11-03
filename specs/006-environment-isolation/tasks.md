@@ -58,10 +58,10 @@
 
 ## Phase 6 — US5 生产保护、恢复与发布门禁（P1）
 
-- [ ] T028 [US5] 在 specs/006-environment-isolation/research.md 取得NC-01的保留期、RPO/RTO、责任人和专用恢复空间批准，未批准不填默认值
+- [ ] T028 [US5] 在 specs/006-environment-isolation/research.md 取得NC-01（已简化（Nywa 11-03））的保留期、RPO/RTO、责任人和专用恢复空间批准，未批准不填默认值
 - [ ] T029 [US5] 在 tests/environment/recovery.test.js、docs/environment-isolation.md 先以合成数据验证备份清单、加密/校验、文件引用映射、同环境代码回退和失败处理
 - [ ] T030 [US5] 在 docs/environment-isolation.md 经单独批准记录Production只读基线及受控备份证据，关闭TV-08的版本/归属部分；不导出秘密值，不把main推定为线上版本（不适用，见 README）
-- [ ] T031 [US5] 在 verification.md 经另行批准使用专用受限恢复空间验证真实备份恢复与NC-01目标，关闭TV-06；禁止Production回档或导入日常Test，能力不足即阻塞（不适用，见 README）
+- [ ] T031 [US5] 在 verification.md 经另行批准使用专用受限恢复空间验证真实备份恢复与NC-01（已简化（Nywa 11-03））目标，关闭TV-06；禁止Production回档或导入日常Test，能力不足即阻塞（不适用，见 README）
 - [ ] T032 [US5] 在 decisions.md 结合微信审核流程关闭TV-07，经用户批准确定候选包通道方案，再在 tests/environment/channel.test.js 验证；不得临时放行生产（不适用，见 README）
 - [ ] T033 [US5] 在 tests/environment/approval.test.js、verification.md 验证单次生产批准、产物变更失效、秘密/触发器保留及同环境兼容回退，不执行生产发布
 
