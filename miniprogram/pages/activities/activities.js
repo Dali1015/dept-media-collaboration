@@ -178,6 +178,7 @@ Page(
     },
 
     async onSave() {
+      if (this.data.saving) return; // F5：提交进行中，防止连点重复创建
       const d = this.data;
       const time =
         d.timeDate && d.timeClock ? composeTime(d.timeDate, d.timeClock) : (d.time || '').trim();

@@ -346,6 +346,7 @@
         class="btn"
         type="primary"
         loading="{{saving}}"
+        disabled="{{saving}}"
         bindtap="onSave"
       >
         {{editingId ? '保存修改' : '创建活动'}}
