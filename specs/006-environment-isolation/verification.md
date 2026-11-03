@@ -165,3 +165,77 @@
 - Production 目标可以离线生成：deploy.test.js 的 beforeAll 用合成登记在临时目录构建了 Production 产物并通过 verifyArtifact。前提是登记里 Production 条目为 verified，且 allowedChannels 等于当前默认值。本轮没有在仓库上执行该脚本，仓库内也没有 config/environments.local.json 和 build/ 目录。
 
 缺陷清单见测试 bot 的 006-g0-defects.md（G0-D1～D7）。
+## 离线补验汇总（a8b3103 → 0abef82，QA，2026-11-03 Asia/Shanghai）
+
+本节是追加记录，不改上文。记录 a8b3103 到 0abef82 八轮离线补验的结果。每轮都用 `git archive` 导出干净副本执行，不动工作区；没有任何云端操作，没读凭据、private 配置或真实登记文件。真机部分不在本节，按 [launch-checklist.md](launch-checklist.md) 进行。
+
+### 各轮基线
+
+| 轮次 | HEAD | 套件 / 用例 | lint / format | 用例名对比 |
+| --- | --- | --- | --- | --- |
+| 1 | a8b3103 | 46 / 612 通过 | 0 / 0 | 290e0e1 的 520 个：510 个原样保留；10 个按 PM 口径改名或改期望（通道表、AC14 等），没有放宽 |
+| 2 | 6a5d64d | 52 / 654 通过 | 0 / 0 | 删 2 个（按 F3/F4 决定替换），增 44 个；store.test 连跑 20 次，20/20 通过 |
+| 3 | c2cfb9e | 52 / 668 通过 | 0 / 0 | 删 1 个（F12 改需求后有替代用例），增 15 个；cancelled-visibility 断言跟着实现更新 |
+| 4 | 75507c9 | 54 / 686 通过 | 0 / 0 | 删 0 个，增 18 个（env-footer）；closed 徽标断言变严 |
+| 5 | 8d65b46 | 54 / 688 通过 | 0 / 0 | 删 0 个，改名 1 个（页脚文案改为「正式环境」），增 2 个 |
+| 6 | 6d4ab8b | 54 / 688 通过（box 和用户电脑各跑一遍） | 0 / 0 | 与 8d65b46 完全相同；三个提交只改 specs/006 的 10 个 .md |
+| 7 | 8260bf8 | 54 / 688 通过（box 和用户电脑各跑一遍） | 0 / 0 | 与 6d4ab8b 完全相同；只改 specs/006 的 5 个 .md |
+| 8 | 0abef82（1a37608 + 0abef82） | 54 / 688 通过（box 和用户电脑各跑一遍） | 0 / 0 | 与 8260bf8 完全相同；两个提交只改 specs/006 的 8 个 .md |
+
+### 功能与规则（离线）
+
+| 项 | 结果 | 依据 |
+| --- | --- | --- |
+| 批准：一次性、24 小时内有效、绑定环境和 commit | 通过 | deploy-guard.js；deploy.test.js、test-data.test.js |
+| 探针拒绝多余输入；握手只有 5 个字段 | 通过 | serve.js envGuard；probe.test.js；env-footer 没有新增握手字段 |
+| Production 接受开发版、体验版、正式版；''、preview 拒绝 | 通过 | config.js CHANNELS；startup.test.js、policy 测试 |
+| 只登记 Production；build-target.json 缺失时失败关闭；各层拒绝 undefined/null/local | 通过 | production-only.test.js 等 |
+| build:prod：自动生成 project.config.json，AppID 不一致就拒绝，不读、也不带上 private 配置 | 通过 | build-prod-project-config.test；QA 用假 root 加金丝雀做检查，各轮结果一致 |
+| R1 credentialReference=devtools-login | 通过（6a5d64d） | 中文、混合、带空格的写法仍然拒绝 |
+| R2 setDoc 保留 createdAt | 通过（6a5d64d） | store.test.js，包括事务内 |
+| F1 停用：只在本人行、最后一位在岗管理员行隐藏 | 通过（c2cfb9e） | member.disable.test、admin 页面测试 |
+| F3 ENV_NETWORK_ERROR 可以重试 | 通过（6a5d64d） | handshake-retry.test、startup.test |
+| F4 发布失败后重试复用同一份草稿；确认框标「（草稿）」；改了表单会先提示，旧草稿不随本次发布 | 通过（c2cfb9e）；已知限制 R8 已登记在 007 spec.md | save-and-publish.test、publish-confirm.test |
+| F5 提交时按钮置灰并转圈 | 通过（6a5d64d） | submit-guards.test |
+| F7 活动结束或取消后，未认领的开放任务隐藏；参与过的人（包括已退出的）仍能看到，卡片标「活动已关闭」或「活动已取消」 | 通过（75507c9） | task.cancelled-visibility.test；activityStatus 每次读取时推导，Production 不需要回填 |
+| F12 成员按 owner → 管理员 → 行政 → 负责人 → 干事排，同一角色先加入的在前；活动和任务按最新在前 | 通过（c2cfb9e） | list-order.test |
+| 环境页脚：底部栏 5 个页面都显示「正式环境 · <环境 ID>」，取自构建目标；离线显示「离线」，未配置显示「未配置」；正在确认身份或无法进入页面时不显示；不调用云端 | 通过（8d65b46） | env-footer.test、env-footer-pages.test；产物里有这个组件 |
+| CR004-FR-009～011（007 CV01～CV15 的离线部分） | 通过 | task.scope.test、supplement.test、save-and-publish.test；CV01/CV05 已在 6a5d64d 上通过 |
+| 001～005 主链路（FakeStore） | 通过（6 轮） | flow 复现脚本；cr004、env006 复现结果和 6a5d64d 一致；6d4ab8b 复跑结果不变 |
+
+### 文档
+
+| 项 | 结果 |
+| --- | --- |
+| 006 中 Test、TV、G1–G5 门禁标「（不适用，见 README）」（R3/R5/R6/R7） | 通过（5afef84；R7 的 spec.md:74/:79 在 6d4ab8b 修好）；data-model.md:25 allowedChannels 与代码一致（release/trial/develop） |
+| NC-01 标「已简化（Nywa 11-03）」 | 通过（6d4ab8b）：33 条冲突句中 31 条已改写并保留「原要求…（已由上述决定取代）」；spec.md:133 已关闭；requirements 16/16 与勾选一致；T028 已勾；V022/V023 已简化，T029/T031 不适用 |
+| verification.md:149/150 | V022/V023 在 Nywa 11-03 简化后已改为「已简化」（:42/:43），G0 执行记录保留原样 |
+| 发布范围（QA-R8） | AC20、ADR-008、plan:155、V027 已写明「Nywa 11-03 决定：本次直接发布 main 全部已验收提交（含 003–005、CR-004、006）」，README:65 已改为现状（8260bf8）；README:50、T036、ENV-017、data-model:39（PM 批准：原句保留，句末补决定）、contracts:35（1a37608），quickstart:23/:35（0abef82）全部改好 |
+| 运行通道（QA-R9） | V003、V026、verification:105、plan:63 已改为「Nywa 11-03 决定（ADR-009）：Production 接受 develop、trial、release 三种版本」，与 config.js CHANNELS 和 environment-policy DEFAULT_CHANNELS 一致（0abef82） |
+| 已知、上线后处理 | AC12/SC-002/plan:128 安全条款保留；恢复空间 R（verification:9/31/84/68–71）以及零散旧句并入 Notion「006 文档收尾（上线后）」 |
+| 007 状态更新（R4）、CV13、AppID 确认 | 通过（c2cfb9e） |
+| release.md 引用入库清单；核对环境改为看页脚 | 通过（75507c9、8d65b46） |
+| 入库清单 launch-checklist.md | 通过（1043c48），与测试定稿逐字一致 |
+
+### 缺陷状态
+
+| 编号 | 级别 | 状态 |
+| --- | --- | --- |
+| R1 credentialReference | 中 | 已关闭（6a5d64d） |
+| R2 setDoc createdAt | 低 | 已关闭（6a5d64d） |
+| R3 007 依赖 Test | 低 | 已关闭（6a5d64d） |
+| R4 007 状态过时 | 低 | 已关闭（c2cfb9e） |
+| R5 006 标注没有覆盖全部 | 低 | 已关闭（75507c9） |
+| R6 R5 漏标 | 低 | 已关闭（5afef84） |
+| R7 spec.md:74/:79 没标注 | 低 | 已关闭（6d4ab8b） |
+| QA-R8 AC20/ADR-008/plan:155/V027「不夹带 main 未上线功能」与 release.md「main 含全部要上线提交」矛盾 | 中（文档） | 已关闭（8260bf8 + 1a37608 + 0abef82） |
+| QA-R9 verification:23/46/105、plan:63 仍写「Production 拒绝 develop/trial」 | 低（文档） | 已关闭（0abef82） |
+
+### 收尾措辞（不算缺陷，归入「006 文档收尾（上线后）」）
+
+- plan:144、:145，tasks:20 T007、:70、:75 T037，verification:11、:138、:158，decisions:64–67，contracts:35（同一格里重复写了两遍）。
+- PM 已定的三类已知项：AC12、SC-002、plan:128 安全条款；恢复空间 R；零散项。
+
+### 结论
+
+R1–R9 全部关闭（QA-R8、QA-R9 在 0abef82 关闭）。8 轮离线测试结果一致（最终 54 套件 / 688 用例，lint 0，format 0），文档扫描没有会让人以为上线被挡的句子。**离线范围通过，可以上线准备。** 上线按 release.md 逐步经 PM/Nywa 批准执行，真机部分按 launch-checklist.md 进行。
