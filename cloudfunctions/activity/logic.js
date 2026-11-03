@@ -69,11 +69,16 @@ function assertOpen(a) {
   }
 }
 
+/** F12（PM 11-03）：列表按创建时间倒序，最新的在前。 */
+function newestFirst(a, b) {
+  return (new Date(b.createdAt).getTime() || 0) - (new Date(a.createdAt).getTime() || 0);
+}
+
 const actions = {
   /** VIEW-001、CL-010：按角色裁剪返回活动列表（行政/负责人全量，干事仅必要字段）。 */
   'activity.list': async (store, ctx, args) => {
     const filter = (args && args.filter) || {};
-    const activities = await store.find('activities', filter);
+    const activities = (await store.find('activities', filter)).sort(newestFirst);
     const cropped = activities
       .map((a) => cropDoc(ctx.roles, OBJECTS.ACTIVITY, a))
       .filter((a) => a != null);

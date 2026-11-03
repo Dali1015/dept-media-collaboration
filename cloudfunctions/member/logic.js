@@ -33,6 +33,11 @@ function assertValidDepartment(department) {
     fail(CODES.CONF_BAD_ROLE, 'invalid department: ' + department);
 }
 
+/** F12（PM 11-03）：列表按创建时间倒序，最新的在前。 */
+function newestFirst(a, b) {
+  return (new Date(b.createdAt).getTime() || 0) - (new Date(a.createdAt).getTime() || 0);
+}
+
 const actions = {
   /** AUTH-001：管理员预建成员档案（字段见 data-model.md members）。 */
   'member.createMember': async (store, ctx, args) => {
@@ -142,7 +147,7 @@ const actions = {
   /** VIEW-001、CL-010：列举成员并依当前角色裁剪字段。 */
   'member.listMembers': async (store, ctx, args) => {
     const filter = (args && args.filter) || {};
-    const members = await store.find('members', filter);
+    const members = (await store.find('members', filter)).sort(newestFirst);
     const cropped = members
       .map((m) => cropDoc(ctx.roles, OBJECTS.MEMBER, m))
       .filter((m) => m != null);
