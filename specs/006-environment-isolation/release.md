@@ -19,7 +19,7 @@
    - `development.cloudEnvId` 保持 `""`。
    - **删除整个 `test` 段**（不建 Test）。若保留则必须是真实且已核实的值，否则整份登记被拒绝。
    - `production.cloudEnvId`：`dept-media-collaboration-d063585`。
-   - `production.appId`：`wxc415e05d82b87d26`（取本机 `project.config.json` 的 `appid`；**上线前 PM 再与 Nywa 确认**）。不要读取 `project.private.config.json`。`build:prod` 会核对本机 `project.config.json` 的 `appid` 与此值一致，不一致即拒绝。
+   - `production.appId`：`wxc415e05d82b87d26`（取本机 `project.config.json` 的 `appid`；**已确认（Nywa 11-03，开发者工具「详情」核对）**）。不要读取 `project.private.config.json`。`build:prod` 会核对本机 `project.config.json` 的 `appid` 与此值一致，不一致即拒绝。
    - `production.region`、`production.storageResourceIds`：在**上线前只读盘点**（☁️读，云开发控制台查看环境概览与云存储）中查出实际值再填。不要猜，占位值会被拒绝。
    - `production.ownershipEvidence`：写「Nywa 确认 + 日期」，如 `Nywa 确认 2026-11-xx`（日期填 Nywa 实际确认当天）。
    - `production.allowedChannels`：`["release","trial","develop"]`（顺序不限）。
