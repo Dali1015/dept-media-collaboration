@@ -155,8 +155,8 @@ describe('握手（V007 前端部分）', () => {
     ['源版本不符', probeReply(TEST_BUILD, { sourceVersion: 'src-other' })],
     ['资源清单不符', probeReply(TEST_BUILD, { resourceInventoryHash: 'sha256-other' })],
     ['服务端拒绝', { result: { ok: false, error: { code: 'ANY' } } }],
-    ['空响应', {}],
-    ['调用异常', () => Promise.reject(new Error('network'))]
+    ['空响应', {}]
+    // F3（PM 11-03）：调用本身失败（超时/传输失败）不再算校验失败，见 handshake-retry.test.js
   ];
   test.each(failures)('%s：拒绝且不调用 auth.login/profile/业务，失败持续', async (_l, probe) => {
     const { wx, cloud, calls } = boot({ build: TEST_BUILD, envVersion: 'develop', probe });

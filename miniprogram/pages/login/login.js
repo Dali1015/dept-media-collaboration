@@ -22,6 +22,14 @@ function friendly(code) {
   return map[code] || '操作失败，请稍后重试';
 }
 
+function loadErrorMessage(error) {
+  const code = error && error.code;
+  if (code === 'ENV_NETWORK_ERROR') return '网络异常，请检查网络后点「刷新登录状态」重试';
+  if (code === 'ENV_TARGET_MISMATCH' || code === 'ENV_CONFIG_INVALID')
+    return '运行环境校验未通过，请关闭小程序后重新进入；仍有问题请联系管理员';
+  return '状态加载失败，请刷新重试';
+}
+
 Page({
   data: {
     token: '',
@@ -69,8 +77,8 @@ Page({
       }
       this.setData(patch);
     } catch (error) {
-      // 网络失败时保留已填表单及申请状态，允许明确重试。
-      this.setData({ errorMessage: '状态加载失败，请刷新重试' });
+      // 网络失败时保留已填表单及申请状态，允许明确重试（F3：网络问题与环境不一致分开提示）。
+      this.setData({ errorMessage: loadErrorMessage(error) });
     } finally {
       this.setData({ checking: false, refreshing: false });
     }

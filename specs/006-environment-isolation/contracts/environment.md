@@ -59,3 +59,4 @@ CLI环境变量及触发器保留无法确定时失败；不读取/输出敏感�
 2. 批准：Test 与 Production 同一套结构化批准，一次性；approvedAt 须带时区且在执行前 24 小时内；须绑定 targetEnvId 和 commit（= 产物 sourceVersion），任一不符拒绝。
 3. 测试批次：标记字段 `testRunId`；runId 格式 `YYYYMMDD-HHmmss-xxxx`（xxxx 为 4 位小写字母数字）；对象 ID 为 `runId-key`。
 4. 探针：`config.environmentInfo` 只接受 action（及平台注入的 userInfo），多余输入拒绝。
+5. 新增 `ENV_NETWORK_ERROR`（F3，按只增不改规则）：小程序握手调用本身失败（超时/传输失败）时返回，可重试、不记为校验失败；握手返回不一致仍为 `ENV_TARGET_MISMATCH` 并在本进程内永久拒绝。

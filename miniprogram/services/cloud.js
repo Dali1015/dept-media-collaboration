@@ -6,7 +6,8 @@
  * - 全项目只有本文件可以使用 wx.cloud.* / cloud.init（源码扫描测试强制）。
  * - 每次调用显式传入启动时锁定的目标环境（config.env），忽略调用方传入的任何 env/目标字段。
  * - Test/Production：首个业务调用前先完成 config.environmentInfo 纯元数据握手；
- *   字段必须恰为规格 5 项且与构建目标一致，失败后本进程内持续拒绝，不自动切换环境、不调用 auth.login/profile。
+ *   字段必须恰为规格 5 项且与构建目标一致，不一致后本进程内持续拒绝，不自动切换环境、不调用 auth.login/profile；
+ *   握手调用本身失败（网络超时/传输失败）返回 ENV_NETWORK_ERROR，不记为失败，下次调用重新握手（F3）。
  * - Development：离线，不初始化云能力；仅接受显式注入的离线适配器（测试/本地模拟），否则拒绝。
  */
 const sessionState = require('../utils/session-state');
@@ -15,7 +16,9 @@ const config = require('../utils/config');
 /** 正式环境错误码（contracts/environment.md §6，PM 于 11-03 决定；只增不改名）。 */
 const ENV_ERROR = Object.freeze({
   CONFIG_INVALID: 'ENV_CONFIG_INVALID',
-  TARGET_MISMATCH: 'ENV_TARGET_MISMATCH'
+  TARGET_MISMATCH: 'ENV_TARGET_MISMATCH',
+  // F3（PM 11-03 新增）：握手调用本身失败（超时/传输失败），可重试，不是校验失败。
+  NETWORK_ERROR: 'ENV_NETWORK_ERROR'
 });
 const PROBE = { name: 'config', action: 'config.environmentInfo' };
 const HANDSHAKE_FIELDS = [
@@ -117,8 +120,11 @@ function ensureEnvironment() {
         throw failure;
       },
       () => {
-        failure = envError(ENV_ERROR.TARGET_MISMATCH);
-        throw failure;
+        // 未拿到握手结果：不记为校验失败，清空本次握手以便重试（F3，PM 11-03）。
+        handshake = null;
+        const err = envError(ENV_ERROR.NETWORK_ERROR, '网络异常，请检查网络后重试');
+        err.retryable = true;
+        throw err;
       }
     );
   }
@@ -190,6 +196,7 @@ module.exports = {
   init,
   ensureEnvironment,
   setOfflineAdapter,
+  ENV_ERROR,
   HANDSHAKE_FIELDS,
   OFFLINE_KEY
 };
