@@ -24,7 +24,7 @@
 ## Phase 4 验证与收尾
 
 - [ ] T011 获授权后运行 sync-shared（如涉及 _shared）与 Jest 全量测试，记录结果至 verification.md（CV10、CV11、CV14 及原 CV01～CV05）
-- [ ] T012 在006 Test环境完成 CV12、CV13、CV15 真机验收，并入006 V020/T034回归记录；不在Production执行
+- [ ] T012 上线后在 Production 上做真机验收：CV12、CV13、CV15（006 Test 相关门禁不适用，Nywa 11-03 决定）
 
 ## 依赖
 
