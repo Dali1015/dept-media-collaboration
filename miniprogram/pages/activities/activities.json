@@ -1,4 +1,7 @@
 {
   "navigationBarTitleText": "活动对接",
-  "enablePullDownRefresh": true
+  "enablePullDownRefresh": true,
+  "usingComponents": {
+    "env-footer": "/components/env-footer/index"
+  }
 }

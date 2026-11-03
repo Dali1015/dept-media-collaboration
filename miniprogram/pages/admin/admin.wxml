@@ -120,6 +120,7 @@
         </view>
       </view>
     </view>
+    <env-footer />
   </view>
 </block>
 <view wx:elif="{{sessionReady}}" class="page"

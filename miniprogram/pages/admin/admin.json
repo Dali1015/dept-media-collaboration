@@ -1,3 +1,6 @@
 {
-  "navigationBarTitleText": "成员管理"
+  "navigationBarTitleText": "成员管理",
+  "usingComponents": {
+    "env-footer": "/components/env-footer/index"
+  }
 }

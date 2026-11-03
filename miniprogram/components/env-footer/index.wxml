@@ -1,0 +1,1 @@
+<view class="env-footer">{{text}}</view>
