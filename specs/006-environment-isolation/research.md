@@ -1,0 +1,70 @@
+# 006 技术研究与待验证事项
+
+日期：2026-11-03。只读取本地代码和公开官方文档；未登录/调用云管理接口，未运行CLI、SDK或项目测试。文档描述能力不等于当前账号、套餐、部署或wx-server-sdk ~2.6.3已经实测支持。
+
+检索工具连接失败后，通过无凭据HTTP GET直接读取下列官方网页。只引用成功读取且具有对应正文的页面；状态200但只有导航/空页面不作为证据。未保存网页、凭据或敏感变量。
+
+## 证实等级
+
+- L：本地静态源码事实，不能代表线上。
+- D：官方文档证实一般能力，不代表本机版本、账号授权或线上可用。
+- V：当前项目指定环境实测。本轮没有任何V级证据。
+- P：拟采用的项目设计，不能冒充平台API或已实现功能。
+- TV：必须在相应阶段验证的事项；无法验证则失败关闭。
+
+## 官方来源与核实结论
+
+| 来源 | 文档已证实的能力及边界 |
+| --- | --- |
+| [S01 微信客户端初始化](https://developers.weixin.qq.com/miniprogram/dev/wxcloud/reference-sdk-api/init/client.init.html) | 可明确指定环境；默认实例可被单次调用的env覆盖，也支持专属环境实例。因此仅修改app.js不足以防止其他调用绕过。具体基础库兼容性待TV-01。 |
+| [S02 微信云函数初始化](https://developers.weixin.qq.com/miniprogram/dev/wxcloud/reference-sdk-api/init/server.init.html) | DYNAMIC_CURRENT_ENV指向函数所在环境，文档注明SDK v1.1.0起支持。调用参数仍可覆盖目标，项目须封闭此绕过路径。 |
+| [S03 getWXContext](https://developers.weixin.qq.com/miniprogram/dev/wxcloud/reference-sdk-api/utils/Cloud.getWXContext.html) | ENV表示当前函数环境；本地调试可能为local；必须在exports.main请求上下文内读取，不能在模块初始化时缓存调用上下文。~2.6.3实际返回待TV-01。 |
+| [S04 小程序账号信息](https://developers.weixin.qq.com/miniprogram/dev/api/open-api/account-info/wx.getAccountInfoSync.html) | envVersion含develop/trial/release。文档同时说明提审默认使用开发版，不能假定审核始终为release；TV-07阻塞正式发布。 |
+| [S05 微信开发者工具CLI](https://developers.weixin.qq.com/miniprogram/dev/devtools/cli.html) | 云函数部署/下载支持显式--env目标；目录和项目路径另有参数。云函数部署与小程序上传不是同一个目标选择。可视化工具的实际选择行为、版本和项目状态待TV-02。 |
+| [S06 CloudBase CLI全局选项](https://docs.cloudbase.net/cli-v1/global-options) | 当前文档提供-e/--env-id，旧--envId为兼容别名；--config-file选择配置，--mode会加载对应.env；--yes会跳过确认。本项目不依赖隐含默认、不读取通用.env来猜目标。 |
+| [S07 CLI默认环境](https://docs.cloudbase.net/cli-v1/envs/use) | 全局默认、项目cloudbaserc.json、命令行环境目标存在优先级。S06和S07对省略后的最终交互描述有差异；006不依赖任何省略行为。 |
+| [S08 函数部署](https://docs.cloudbase.net/cli-v1/functions/deploy) | 可指定函数和--dir；--force可能覆盖配置与触发器。环境变量处理有CLI版本差异，旧版可能整体覆盖。禁止自动采用--force或空变量配置，必须锁定工具版本和保留策略。 |
+| [S09 CAM访问管理](https://docs.cloudbase.net/cam/access-manage) | 有环境资源级授权，完整部署还涉及SCF命名空间、COS及CLS等资源。只限制tcb资源或只隐藏按钮不足以隔离。当前微信账号是否可配置相应策略、执行角色和关联资源范围待TV-03。 |
+| [S10 文档库索引](https://docs.cloudbase.net/database/data-index) | 官方说明控制台支持单字段、组合、地理和唯一索引；字段顺序影响语义。不是SQL/PG迁移方案。 |
+| [S11 Manager SDK数据库](https://docs.cloudbase.net/api-reference/manager/node/database) | updateCollection支持索引操作，但同名创建可能先删后建，多项操作可能部分成功。它不是项目现用wx-server-sdk的现成接口，也不是安全幂等保证。适配器与实际权限待TV-04。 |
+| [S12 数据库基础权限](https://docs.cloudbase.net/database/data-permission) | 集合可设客户端无权限。本地buildSecurityRules声明不等于线上已应用；管理端仍须角色与环境保护。 |
+| [S13 云存储规则](https://docs.cloudbase.net/storage/security-rules) | 传统存储有文件级规则；规则约束客户端，不约束服务端和控制台。规则更新生效有延迟，必须等待后复核，不能用固定等待替代验证。 |
+| [S14 云存储基础权限](https://docs.cloudbase.net/storage/data-permission) | 私有读取与直接公开URL展示并不等价；不能为显示图片开放公共权限。该文档区分传统和PG模式，本项目不迁移PG。 |
+| [S15 获取存储规则](https://docs.cloudbase.net/cli-v1/storage/classic/rules-get)、[S16 更新存储规则](https://docs.cloudbase.net/cli-v1/storage/classic/rules-update) | 当前CLI文档有传统存储规则读取/更新；实际安装版支持情况和结构待TV-02/05。不要把数据库ACL作为存储规则。 |
+| [S17 存储下载](https://docs.cloudbase.net/cli-v1/storage/classic/download)、[S18 存储列表](https://docs.cloudbase.net/cli-v1/storage/classic/list) | 有文件/目录下载及列表能力；不证明一键备份全环境、对象版本回溯、元数据保全或一致性快照。备份校验与恢复待TV-06。 |
+| [S19 数据库回档](https://docs.cloudbase.net/database/backup) | 传统文档库描述自动备份和生成新集合回档；可用时间以控制台为准。不是跨环境恢复或不写生产的保证，不能据此在Production试回档。套餐保留窗口不冒充项目承诺。 |
+| [S20 数据导出](https://docs.cloudbase.net/cli-v1/db/nosql/dump)、[S21 CLI回档](https://docs.cloudbase.net/cli-v1/db/nosql/restore) | 导出与时间点回档是不同能力；restore参数描述原/新集合映射，不证明可指定另一环境作为恢复目的地。跨环境恢复链需单独验证。 |
+
+所有链接只支持对应一般能力结论；没有引用营销描述推定当前套餐可用。未确认函数运行时版本、当前计费、生产部署版本或控制台权限。
+
+## 本地事实（L级）
+
+- app.js经utils/config.js取得空CLOUD_ENV，传入undefined；没有明确的三环境映射。
+- services/cloud.js沿用默认上下文；guidance.uploadSample直接上传，模板接收fileId时未核验环境。
+- 13个index.js均复用shared/serve，规范db.js使用DYNAMIC_CURRENT_ENV；本地13份db/serve副本哈希与规范相同。
+- 13个函数依赖声明为wx-server-sdk ~2.6.3，各自没有package-lock；不得由声明推断云端实际安装版本。
+- sync-shared.js只复制本地代码；npm pretest和Jest globalSetup会调用它，因此本轮没有运行测试。
+- 集合清单为20；历史文档曾记生产19，不能据此自动补建生产集合或断言线上缺失。
+- auth.login可能写绑定码；拒绝路径可能写审计；initFirstAdmin会在初始化守卫之前尝试建集合，不是只读探针。
+- 未发现完整部署目标门禁、索引/存储规则部署清单、备份恢复流程；001–005和本地main不代表线上版本。
+
+## 待验证登记
+
+| 编号 | 待验证内容 | 所需证据与阻塞阶段 |
+| --- | --- | --- |
+| TV-01 | 现用SDK/基础库的ENV、local、DYNAMIC_CURRENT_ENV和明确环境实例行为 | 离线适配器测试后，获批Test用无业务副作用探针验证；真实云业务联调前必须关闭。 |
+| TV-02 | 本机CloudBase/微信CLI版本、显式目标及参数优先级；可视化工具选择；安装依赖、环境变量和触发器保留策略 | 实施获准后先看帮助/版本和只读计划；Test指定目录部署证据。未通过不开放自动部署。 |
+| TV-03 | 账号能否创建独立Test；部署身份和执行角色能否同时限制tcb/SCF/COS/CLS及相关能力 | 用户提供批准后的控制台元数据和脱敏策略审查；不向Production试写。没有足够隔离则不启用测试自动化，不能用全权账号降级。 |
+| TV-04 | 当前文档库索引和ACL的可读差异接口、幂等适配、异步状态与唯一索引冲突 | 单独获批Test临时合成集合验证；相同定义必须跳过，变更/删除必须独立审批；未关闭不执行批量业务结构应用。 |
+| TV-05 | 传统存储模式/资源归属、角色级受控上传读取、现有SDK授权方式、规则生效与文件ID识别 | Test独立文件和角色矩阵；无受控可行路径则阻塞相关界面，禁止公开读写兜底。 |
+| TV-06 | 当前套餐备份窗口、导出范围、对象完整性、加密与专用恢复空间的真实恢复链 | 先以合成资料验证工具；真实备份演练另行批准，不能用同环境回档冒充跨环境恢复。未满足阻塞生产发布门禁。 |
+| TV-07 | 平台审核、开发/体验/正式通道与同一候选包的安全环境映射 | 核对实际提审流程并经用户批准；当前默认拒绝非release的生产构建，不能保证能通过审核。未解决禁止正式发布；不得临时放开生产。 |
+| TV-08 | Production准确资源归属、线上版本和仍使用旧体验包的人群 | 用户核实的控制台只读记录与发布清单；本轮不查云。关闭前不制作或部署生产补丁。 |
+
+## 用户政策待确认
+
+**NC-01**：备份保留期限、RPO、RTO、备份责任人及受限恢复空间。没有默认数值，不把平台默认保留窗口视为用户承诺。该问题阻塞恢复指标和Production发布，不阻止编写本轮文档。
+
+## 研究完成状态
+
+七类指定研究均有官方资料或明确的待验证边界；文档研究已完成，当前项目实测没有进行。006是带门禁的准备稿，不满足“全部技术疑点已消除”的实现入口条件。
