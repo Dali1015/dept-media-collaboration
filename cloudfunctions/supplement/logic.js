@@ -116,6 +116,10 @@ const actions = {
     const { supplementActivityId, taskSpec } = args || {};
     if (!supplementActivityId) fail(CODES.GEN_INVALID, 'supplementActivityId required');
 
+    // CR004-FR-011：开放认领补充任务需通知全部有效干事；事务内不支持 where，事务外解析接收人。
+    const wantsOpenClaim = !!taskSpec && taskSpec.mode === TASK_MODE.OPEN_CLAIM;
+    const staffIds = wantsOpenClaim ? await roleRecipients(store, ['image_staff']) : [];
+
     return store.runTransaction(async (tx) => {
       const a = await tx.get('activities', supplementActivityId);
       if (!a) fail(CODES.GEN_INVALID, 'supplement activity not found');
@@ -167,6 +171,21 @@ const actions = {
         actorId: ctx.memberId,
         publishAction: 'supplement_accept'
       });
+
+      // 与普通活动首次发布同一口径：仅开放认领任务通知全员（同一事务，失败则一并回滚）。
+      if (spec.mode === TASK_MODE.OPEN_CLAIM) {
+        await writeNotify(tx, {
+          eventId: 'task_published:' + supplementActivityId,
+          recipients: staffIds,
+          type: 'task_published',
+          summary: {
+            activityId: supplementActivityId,
+            activityName: a.name,
+            taskIds: [task._id],
+            taskNames: [spec.name]
+          }
+        });
+      }
 
       await writeNotify(tx, {
         eventId: 'supplement-accept:' + supplementActivityId,

@@ -213,3 +213,109 @@ test('非待承接状态不可重复承接（ACT_BAD_STATE）', async () => {
     })
   ).rejects.toMatchObject({ code: 'ACT_BAD_STATE' });
 });
+
+// ---------------------------------------------------------------------------
+// CR-004 补充工作承接通知（CR004-FR-011，AC15～AC16，CV14）
+// ---------------------------------------------------------------------------
+
+async function seedWithStaff() {
+  const store = seed({ activities: [closedActivity('act1')] });
+  await store.setDoc('members', 'staff2', {
+    name: '干事2',
+    department: 'image',
+    roles: [ROLES.IMAGE_STAFF],
+    status: 'active'
+  });
+  await store.setDoc('members', 'staffOff', {
+    name: '停用干事',
+    department: 'image',
+    roles: [ROLES.IMAGE_STAFF],
+    status: 'disabled'
+  });
+  return store;
+}
+
+async function createSupplement(store) {
+  const r = await runAction(supplementActions, store, 'admin-openid', 'supplement.create', {
+    originActivityId: 'act1',
+    requirement: '补拍'
+  });
+  return r.supplementActivityId;
+}
+
+describe('CR-004 补充工作承接通知', () => {
+  test('CV14：开放认领承接后通知全部有效干事（停用排除），摘要含补充活动与任务', async () => {
+    const store = await seedWithStaff();
+    const supId = await createSupplement(store);
+    const r = await runAction(supplementActions, store, 'director-openid', 'supplement.accept', {
+      supplementActivityId: supId,
+      taskSpec: taskSpec({ mode: 'open_claim', quota: 2 })
+    });
+    const notifs = await store.find('notifications', { type: 'task_published' });
+    expect(notifs.map((n) => n.recipientId).sort()).toEqual(['staff', 'staff2']);
+    for (const n of notifs) {
+      expect(n.eventId).toBe('task_published:' + supId);
+      expect(n.summary).toEqual({
+        activityId: supId,
+        activityName: '原活动',
+        taskIds: [r.taskId],
+        taskNames: ['补充摄影']
+      });
+    }
+    // 原有承接通知保持不变。
+    const accepted = await store.find('notifications', { type: 'supplement_accepted' });
+    expect(accepted.map((n) => n.recipientId)).toEqual(['admin']);
+  });
+
+  test('CV14：直接分派承接不发全员通知，supplement_accepted 保持', async () => {
+    const store = await seedWithStaff();
+    const supId = await createSupplement(store);
+    await runAction(supplementActions, store, 'director-openid', 'supplement.accept', {
+      supplementActivityId: supId,
+      taskSpec: taskSpec()
+    });
+    expect(await store.find('notifications', { type: 'task_published' })).toEqual([]);
+    const accepted = await store.find('notifications', { type: 'supplement_accepted' });
+    expect(accepted.map((n) => n.recipientId)).toEqual(['admin']);
+  });
+
+  test('CV14：重复承接被拒绝，通知不重复', async () => {
+    const store = await seedWithStaff();
+    const supId = await createSupplement(store);
+    const args = { supplementActivityId: supId, taskSpec: taskSpec({ mode: 'open_claim' }) };
+    await runAction(supplementActions, store, 'director-openid', 'supplement.accept', args);
+    await expect(
+      runAction(supplementActions, store, 'director-openid', 'supplement.accept', args)
+    ).rejects.toMatchObject({ code: 'ACT_BAD_STATE' });
+    expect((await store.find('notifications', { type: 'task_published' })).length).toBe(2);
+    expect((await store.find('notifications', { type: 'supplement_accepted' })).length).toBe(1);
+  });
+
+  test('CV14：承接失败（任务字段非法）整体回滚，不留下任何承接或发布通知', async () => {
+    const store = await seedWithStaff();
+    const supId = await createSupplement(store);
+    await expect(
+      runAction(supplementActions, store, 'director-openid', 'supplement.accept', {
+        supplementActivityId: supId,
+        taskSpec: taskSpec({ mode: 'open_claim', quota: 0 })
+      })
+    ).rejects.toMatchObject({ code: 'GEN_INVALID' });
+    expect(await store.find('notifications', { type: 'task_published' })).toEqual([]);
+    expect(await store.find('notifications', { type: 'supplement_accepted' })).toEqual([]);
+    expect(await store.find('tasks', { activityId: supId })).toEqual([]);
+    expect((await store.get('activities', supId)).reviewStatus).toBe('pending_review');
+  });
+
+  test('CV14：原活动被重新打开时承接失败，不留下通知', async () => {
+    const store = await seedWithStaff();
+    const supId = await createSupplement(store);
+    await store.update('activities', 'act1', { closeStatus: 'open' });
+    await expect(
+      runAction(supplementActions, store, 'director-openid', 'supplement.accept', {
+        supplementActivityId: supId,
+        taskSpec: taskSpec({ mode: 'open_claim' })
+      })
+    ).rejects.toMatchObject({ code: 'ACT_NOT_CLOSED' });
+    expect(await store.find('notifications', { type: 'task_published' })).toEqual([]);
+  });
+});
