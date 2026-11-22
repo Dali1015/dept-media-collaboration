@@ -4,7 +4,23 @@ const { homePath } = require('./navigation');
 
 function syncTabs(page, profile) {
   const tab = page.getTabBar && page.getTabBar();
-  if (tab && tab.sync) tab.sync(profile, page.route);
+  const app = typeof getApp === 'function' ? getApp() : null;
+  const unread = (app && app.globalData && app.globalData.unreadCount) || 0;
+  if (tab && tab.sync) tab.sync(profile, page.route, unread);
+}
+
+function setUnreadCount(count) {
+  const app = typeof getApp === 'function' ? getApp() : null;
+  const unread = count > 0 ? count : 0;
+  if (app) {
+    app.globalData = app.globalData || {};
+    app.globalData.unreadCount = unread;
+  }
+  if (typeof getCurrentPages === 'function') {
+    const pages = getCurrentPages();
+    const top = pages && pages[pages.length - 1];
+    if (top) syncTabs(top, cache.state().profile);
+  }
 }
 
 function goHome() {
@@ -177,4 +193,4 @@ function withGuard(capability, definition) {
   return guarded;
 }
 
-module.exports = { withGuard, remember: cache.remember, goHome, openTaskActivity };
+module.exports = { withGuard, remember: cache.remember, goHome, openTaskActivity, setUnreadCount };

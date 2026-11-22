@@ -1,26 +1,229 @@
 <block wx:if="{{sessionReady && accessAllowed}}">
   <view class="page">
-    <view class="hero"
-      ><view class="eyebrow">融媒同频 · 交付</view><view class="page-title">成果交付</view
-      ><view class="page-subtitle">记录工作进展，提交成果，跟进审核。</view></view
-    >
-    <view class="card">
-      <view class="section-top"
-        ><view class="title">任务交付</view
-        ><text class="section-count">{{tasks.length}} 项</text></view
+    <view class="hero">
+      <view class="eyebrow">融媒同频 · 交付</view>
+      <view class="page-title">成果交付</view>
+      <view class="page-subtitle">记录工作进展，提交成果，跟进审核。</view>
+    </view>
+
+    <!-- 负责人：待我审核 / 待老师终审 / 任务进度 分段导航 -->
+    <block wx:if="{{capabilities.reviewDeliverables}}">
+      <view class="segmented">
+        <view
+          class="seg-item {{directorTab === 'pendingReview' ? 'active' : ''}}"
+          bindtap="onSwitchDirectorTab"
+          data-tab="pendingReview"
+        >
+          待我审核<text class="seg-count">{{pendingReviews.length}}</text>
+        </view>
+        <view
+          class="seg-item {{directorTab === 'teacherReview' ? 'active' : ''}}"
+          bindtap="onSwitchDirectorTab"
+          data-tab="teacherReview"
+        >
+          老师终审<text class="seg-count">{{teacherPending.length}}</text>
+        </view>
+        <view
+          class="seg-item {{directorTab === 'tasks' ? 'active' : ''}}"
+          bindtap="onSwitchDirectorTab"
+          data-tab="tasks"
+        >
+          任务进度<text class="seg-count">{{tasks.length}}</text>
+        </view>
+      </view>
+
+      <!-- Tab 1: 待我审核 -->
+      <view class="card" wx:if="{{directorTab === 'pendingReview'}}">
+        <view class="section-top">
+          <view class="title">待负责人审核</view>
+          <text class="section-count">{{pendingReviews.length}} 条</text>
+        </view>
+        <view class="section-caption"
+          >普通素材确认即完成任务；含剪辑成片初审通过后将转待老师终审。</view
+        >
+        <view wx:if="{{loading && !pendingReviews.length}}" class="checking">正在加载…</view>
+        <view wx:elif="{{!pendingReviews.length}}" class="empty-state">
+          <view class="empty-symbol" aria-hidden="true"></view>
+          <view class="empty-title">暂无待审核成果</view>
+          <view class="empty-note">交付责任人完成最终提交后，会出现在这里。</view>
+        </view>
+        <view wx:else>
+          <view class="sub-card" wx:for="{{pendingReviews}}" wx:key="_id">
+            <view class="row-heading">
+              <view class="row-name">{{item.taskName || item.taskId}}</view>
+              <text class="badge badge-director_review">v{{item.version}}</text>
+            </view>
+            <view class="row-meta">
+              {{item.activityName ? item.activityName + ' · ' : ''}}提交人：{{item.submittedByName
+              || item.submittedById}}
+            </view>
+            <view class="badge-line">
+              <text class="badge {{item.needsTeacherReview ? 'badge-major' : 'badge-accepted'}}">
+                {{item.needsTeacherReview ? '含成片 · 需老师终审' : '普通素材 · 确认即完成'}}
+              </text>
+            </view>
+            <view class="contrib-list" wx:if="{{item.contributions.length}}">
+              <view class="contrib-item" wx:for="{{item.contributions}}" wx:for-item="c" wx:key="key">
+                <view class="contrib-author">{{c.contributorName}}</view>
+                <view class="contrib-note" wx:if="{{c.note}}">{{c.note}}</view>
+                <view class="contrib-loc" wx:if="{{c.location}}">
+                  <text class="contrib-loc-text">位置：{{c.location}}</text>
+                  <text
+                    class="copy-btn"
+                    data-location="{{c.location}}"
+                    bindtap="onCopyLocation"
+                    >复制</text
+                  >
+                </view>
+                <view class="contrib-note" wx:if="{{c.fallbackText}}">{{c.fallbackText}}</view>
+              </view>
+            </view>
+            <view class="note-panel" wx:else>该版本无个人贡献明细（由责任人直接最终提交）。</view>
+            <view class="row-actions">
+              <button
+                hover-class="button-hover"
+                hover-start-time="0"
+                hover-stay-time="80"
+                class="mini-btn mini-btn-primary"
+                size="mini"
+                data-id="{{item._id}}"
+                bindtap="onApproveReview"
+              >
+                批准通过
+              </button>
+              <button
+                hover-class="button-hover"
+                hover-start-time="0"
+                hover-stay-time="80"
+                class="mini-btn mini-btn-danger"
+                size="mini"
+                data-id="{{item._id}}"
+                bindtap="onOpenRejectSheet"
+              >
+                退回重改
+              </button>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <!-- Tab 2: 待老师终审 -->
+      <view class="card" wx:if="{{directorTab === 'teacherReview'}}">
+        <view class="section-top">
+          <view class="title">待老师终审</view>
+          <text class="section-count">{{teacherPending.length}} 条</text>
+        </view>
+        <view class="section-caption">线下老师终审完成后，在此登记老师姓名、时间、结论与依据。</view>
+        <view wx:if="{{loading && !teacherPending.length}}" class="checking">正在加载…</view>
+        <view wx:elif="{{!teacherPending.length}}" class="empty-state">
+          <view class="empty-symbol" aria-hidden="true"></view>
+          <view class="empty-title">暂无待终审成片</view>
+          <view class="empty-note">成片初审通过后，会出现在这里。</view>
+        </view>
+        <view wx:else>
+          <view class="sub-card" wx:for="{{teacherPending}}" wx:key="_id">
+            <view class="row-heading">
+              <view class="row-name">{{item.taskName || item.taskId}}</view>
+              <text class="badge badge-teacher_review_pending">待老师终审</text>
+            </view>
+            <view class="row-meta">
+              {{item.activityName ? item.activityName + ' · ' : ''}}v{{item.version}} ·
+              提交人：{{item.submittedByName || item.submittedById}}
+            </view>
+            <view class="contrib-list" wx:if="{{item.contributions.length}}">
+              <view class="contrib-item" wx:for="{{item.contributions}}" wx:for-item="c" wx:key="key">
+                <view class="contrib-author">{{c.contributorName}}</view>
+                <view class="contrib-note" wx:if="{{c.note}}">{{c.note}}</view>
+                <view class="contrib-loc" wx:if="{{c.location}}">
+                  <text class="contrib-loc-text">位置：{{c.location}}</text>
+                  <text
+                    class="copy-btn"
+                    data-location="{{c.location}}"
+                    bindtap="onCopyLocation"
+                    >复制</text
+                  >
+                </view>
+              </view>
+            </view>
+            <view class="row-actions">
+              <button
+                hover-class="button-hover"
+                hover-start-time="0"
+                hover-stay-time="80"
+                class="mini-btn mini-btn-primary"
+                size="mini"
+                data-id="{{item._id}}"
+                bindtap="onOpenTeacherSheet"
+              >
+                登记老师终审
+              </button>
+            </view>
+          </view>
+        </view>
+      </view>
+    </block>
+
+    <!-- 干事视图分段 -->
+    <view class="segmented" wx:if="{{!capabilities.reviewDeliverables}}">
+      <view
+        class="seg-item {{staffTab === 'active' ? 'active' : ''}}"
+        bindtap="onSwitchStaffTab"
+        data-tab="active"
       >
-      <view wx:if="{{loading && !tasks.length}}" class="checking">加载中…</view>
-      <view wx:elif="{{!tasks.length}}" class="checking">暂无已发布任务</view>
+        进行中<text class="seg-count">{{activeTasks.length}}</text>
+      </view>
+      <view
+        class="seg-item {{staffTab === 'done' ? 'active' : ''}}"
+        bindtap="onSwitchStaffTab"
+        data-tab="done"
+      >
+        已完结<text class="seg-count">{{doneTasks.length}}</text>
+      </view>
+    </view>
+
+    <!-- 任务交付列表（负责人切到「任务进度」时或干事视图） -->
+    <view
+      class="card"
+      wx:if="{{!capabilities.reviewDeliverables || directorTab === 'tasks'}}"
+    >
+      <view class="section-top">
+        <view class="title">任务交付</view>
+        <text class="section-count">
+          {{capabilities.reviewDeliverables ? tasks.length : (staffTab === 'active' ?
+          activeTasks.length : doneTasks.length)}} 项
+        </text>
+      </view>
+      <block wx:if="{{loading && !tasks.length}}">
+        <view class="skeleton-bar"></view>
+        <view class="skeleton-bar mid"></view>
+        <view class="skeleton-bar short"></view>
+      </block>
+      <view
+        wx:elif="{{capabilities.reviewDeliverables ? !tasks.length : (staffTab === 'active' ? !activeTasks.length : !doneTasks.length)}}"
+        class="empty-state"
+      >
+        <view class="empty-symbol" aria-hidden="true"></view>
+        <view class="empty-title">暂无相关任务</view>
+        <view class="empty-note">任务发布并参与后，可在此反馈进度并提交成果。</view>
+      </view>
       <view wx:else>
-        <view class="row" wx:for="{{tasks}}" wx:key="_id">
-          <view class="row-info">
-            <view class="row-name">{{item.name}}</view>
-            <view class="row-meta"
-              >{{item.category === 'photo' ? '摄影' : item.category === 'video' ? '摄像' :
-              item.category === 'editing' ? '剪辑' : item.category === 'composite' ? '整体小组' :
-              item.category}} · 名额 {{item.quota}}</view
-            >
-            <view class="row-status">{{item.statusLabel}}</view>
+        <view
+          class="row"
+          wx:for="{{capabilities.reviewDeliverables ? tasks : (staffTab === 'active' ? activeTasks : doneTasks)}}"
+          wx:key="_id"
+        >
+          <view class="row-info" bindtap="goTaskDetail" data-id="{{item._id}}">
+            <view class="row-heading">
+              <view class="row-name">{{item.name}}</view>
+              <text class="badge badge-{{item.status}}">{{item.statusLabel}}</text>
+            </view>
+            <view class="row-meta">
+              {{item.activityName ? item.activityName + ' · ' : ''}}{{item.categoryLabel}} ·
+              {{item.activeCount || 0}}/{{item.quota}} 人
+            </view>
+            <view class="row-meta" wx:if="{{item.deliverOwnerName}}">
+              交付责任人：{{item.deliverOwnerName}}
+            </view>
           </view>
           <view class="row-actions">
             <button
@@ -33,7 +236,7 @@
               bindtap="onProgress"
               data-id="{{item._id}}"
             >
-              进度
+              进度/异常
             </button>
             <button
               hover-class="button-hover"
@@ -76,45 +279,298 @@
       </view>
     </view>
 
-    <view class="card" wx:if="{{capabilities.reviewDeliverables}}">
-      <view class="title">负责人审核</view>
-      <view class="hint"
-        >待审 {{pendingReviews.length}} 条。普通素材确认后完成；成片初审通过后转待老师终审。</view
-      >
-      <button
-        hover-class="button-hover"
-        hover-start-time="0"
-        hover-stay-time="80"
-        class="btn"
-        type="primary"
-        bindtap="onReview"
-      >
-        审核交付物
-      </button>
+    <!-- 退回审核抽屉 -->
+    <view class="sheet-mask" wx:if="{{rejectSheetOpen}}" bindtap="onCloseRejectSheet">
+      <view class="sheet-panel" catchtap="noop">
+        <view class="sheet-handle"></view>
+        <view class="sheet-header">
+          <view class="sheet-title">退回重改 · {{rejectTaskName}}</view>
+          <button class="sheet-close" bindtap="onCloseRejectSheet">关闭</button>
+        </view>
+        <scroll-view class="sheet-body" scroll-y="true">
+          <view class="field-label">快捷原因</view>
+          <view class="chip-group">
+            <view
+              class="chip {{rejectReason === item ? 'active' : ''}}"
+              wx:for="{{rejectPresets}}"
+              wx:key="*this"
+              data-text="{{item}}"
+              bindtap="onPickRejectPreset"
+            >
+              {{item}}
+            </view>
+          </view>
+          <view class="field">
+            <view class="field-label">退回原因说明<text class="field-note">必填</text></view>
+            <textarea
+              class="input textarea"
+              placeholder="说明需要调整的具体问题"
+              value="{{rejectReason}}"
+              bindinput="onRejectReasonInput"
+            />
+          </view>
+        </scroll-view>
+        <view class="sheet-footer">
+          <button
+            class="btn btn-danger"
+            loading="{{submitting}}"
+            disabled="{{submitting}}"
+            bindtap="onConfirmReject"
+          >
+            确认退回
+          </button>
+        </view>
+      </view>
     </view>
 
-    <view class="card" wx:if="{{capabilities.reviewDeliverables}}">
-      <view class="title">老师终审登记</view>
-      <view class="hint"
-        >待终审 {{teacherPending.length}} 条。线下终审后登记老师、时间、结论与依据。</view
-      >
-      <button
-        hover-class="button-hover"
-        hover-start-time="0"
-        hover-stay-time="80"
-        class="btn"
-        type="primary"
-        bindtap="onTeacherReview"
-      >
-        登记终审
-      </button>
+    <!-- 老师终审单页抽屉 -->
+    <view class="sheet-mask" wx:if="{{teacherSheetOpen}}" bindtap="onCloseTeacherSheet">
+      <view class="sheet-panel" catchtap="noop">
+        <view class="sheet-handle"></view>
+        <view class="sheet-header">
+          <view class="sheet-title">老师终审登记 · {{teacherTaskName}}</view>
+          <button class="sheet-close" bindtap="onCloseTeacherSheet">关闭</button>
+        </view>
+        <scroll-view class="sheet-body" scroll-y="true">
+          <view class="field-label">终审结论</view>
+          <view class="chip-group">
+            <view
+              class="chip {{teacherConclusion === 'passed' ? 'active' : ''}}"
+              data-value="passed"
+              bindtap="onPickTeacherConclusion"
+            >
+              ✓ 终审通过
+            </view>
+            <view
+              class="chip {{teacherConclusion === 'failed' ? 'active' : ''}}"
+              data-value="failed"
+              bindtap="onPickTeacherConclusion"
+            >
+              ✕ 不通过退回
+            </view>
+          </view>
+          <view class="field">
+            <view class="field-label">终审老师姓名<text class="field-note">必填</text></view>
+            <input
+              class="input"
+              placeholder="填写可辨认的老师姓名"
+              value="{{teacherName}}"
+              data-field="teacherName"
+              bindinput="onTeacherInput"
+            />
+          </view>
+          <view class="field">
+            <view class="field-label">实际审核日期<text class="field-note">必填</text></view>
+            <picker mode="date" value="{{teacherReviewDate}}" bindchange="onPickTeacherDate">
+              <view class="picker-value">{{teacherReviewDate || '选择日期'}}</view>
+            </picker>
+          </view>
+          <view class="field">
+            <view class="field-label">依据说明<text class="field-note">必填</text></view>
+            <textarea
+              class="input textarea"
+              placeholder="记录老师的审批意见或修改依据"
+              value="{{teacherBasis}}"
+              data-field="teacherBasis"
+              bindinput="onTeacherInput"
+            />
+          </view>
+        </scroll-view>
+        <view class="sheet-footer">
+          <button
+            class="btn"
+            type="primary"
+            loading="{{submitting}}"
+            disabled="{{submitting}}"
+            bindtap="onSubmitTeacherReview"
+          >
+            提交终审登记
+          </button>
+        </view>
+      </view>
+    </view>
+
+    <!-- 提交个人贡献抽屉 -->
+    <view class="sheet-mask" wx:if="{{contributeSheetOpen}}" bindtap="onCloseContribute">
+      <view class="sheet-panel" catchtap="noop">
+        <view class="sheet-handle"></view>
+        <view class="sheet-header">
+          <view class="sheet-title">提交个人贡献 · {{contributeTaskName}}</view>
+          <button class="sheet-close" bindtap="onCloseContribute">关闭</button>
+        </view>
+        <scroll-view class="sheet-body" scroll-y="true">
+          <view class="field">
+            <view class="field-label">成果说明<text class="field-note">必填</text></view>
+            <textarea
+              class="input textarea"
+              placeholder="说明已拍摄/剪辑的成果内容、数量或完成情况"
+              value="{{contributeNote}}"
+              data-field="contributeNote"
+              bindinput="onContributeInput"
+            />
+          </view>
+          <view class="field">
+            <view class="field-label"
+              >原始素材位置 / 网盘链接<text class="field-note">选填</text></view
+            >
+            <input
+              class="input"
+              placeholder="例如 NAS 路径、网盘链接及提取码"
+              value="{{contributeLocation}}"
+              data-field="contributeLocation"
+              bindinput="onContributeInput"
+            />
+            <view class="note-panel">此字段仅影像部负责人审核时可见，行政部成员不可见。</view>
+          </view>
+        </scroll-view>
+        <view class="sheet-footer">
+          <button
+            class="btn"
+            type="primary"
+            loading="{{submitting}}"
+            disabled="{{submitting}}"
+            bindtap="onSubmitContribute"
+          >
+            提交个人贡献
+          </button>
+        </view>
+      </view>
+    </view>
+
+    <!-- 进度与异常抽屉 -->
+    <view class="sheet-mask" wx:if="{{progressSheetOpen}}" bindtap="onCloseProgress">
+      <view class="sheet-panel" catchtap="noop">
+        <view class="sheet-handle"></view>
+        <view class="sheet-header">
+          <view class="sheet-title">进度与异常 · {{progressTaskName}}</view>
+          <button class="sheet-close" bindtap="onCloseProgress">关闭</button>
+        </view>
+        <scroll-view class="sheet-body" scroll-y="true">
+          <block wx:if="{{progressCanUpdateStatus}}">
+            <view class="field-label">更新任务执行状态</view>
+            <view class="chip-group">
+              <button
+                class="mini-btn {{progressStatus === 'pending_exec' ? 'mini-btn-primary' : ''}}"
+                size="mini"
+                disabled="{{submitting}}"
+                data-status="pending_exec"
+                bindtap="onSetExecStatus"
+              >
+                待执行
+              </button>
+              <button
+                class="mini-btn {{progressStatus === 'executing' ? 'mini-btn-primary' : ''}}"
+                size="mini"
+                disabled="{{submitting}}"
+                data-status="executing"
+                bindtap="onSetExecStatus"
+              >
+                开始执行 / 执行中
+              </button>
+            </view>
+            <view class="section-label">或上报异常</view>
+          </block>
+          <view class="field">
+            <view class="field-label">异常或冲突说明</view>
+            <textarea
+              class="input textarea"
+              placeholder="如设备故障、时间冲突或人员不足，提交后将通知交付责任人"
+              value="{{progressAnomaly}}"
+              bindinput="onAnomalyInput"
+            />
+          </view>
+        </scroll-view>
+        <view class="sheet-footer">
+          <button
+            class="btn"
+            type="primary"
+            loading="{{submitting}}"
+            disabled="{{submitting}}"
+            bindtap="onSubmitAnomaly"
+          >
+            上报异常
+          </button>
+        </view>
+      </view>
+    </view>
+
+    <!-- 追加历史贡献抽屉 -->
+    <view class="sheet-mask" wx:if="{{historicalSheetOpen}}" bindtap="onCloseHistorical">
+      <view class="sheet-panel" catchtap="noop">
+        <view class="sheet-handle"></view>
+        <view class="sheet-header">
+          <view class="sheet-title">登记历史贡献 · {{historicalTaskName}}</view>
+          <button class="sheet-close" bindtap="onCloseHistorical">关闭</button>
+        </view>
+        <scroll-view class="sheet-body" scroll-y="true">
+          <view class="field-label">选择实际贡献人<text class="field-note">必选</text></view>
+          <view
+            class="picker-row {{historicalMemberId === item._id ? 'selected' : ''}}"
+            wx:for="{{members}}"
+            wx:key="_id"
+            data-id="{{item._id}}"
+            bindtap="onPickHistoricalMember"
+          >
+            <view class="picker-avatar">{{item.initial}}</view>
+            <view class="picker-main">
+              <view class="picker-name">{{item.name}}</view>
+              <view class="picker-meta">{{item.department === 'image' ? '影像部' : '行政部'}}</view>
+            </view>
+            <view class="picker-check">
+              <text wx:if="{{historicalMemberId === item._id}}">✓</text>
+            </view>
+          </view>
+          <view class="field">
+            <view class="field-label">成果说明<text class="field-note">必填</text></view>
+            <textarea
+              class="input textarea"
+              placeholder="描述已发生的部分成果"
+              value="{{historicalNote}}"
+              data-field="historicalNote"
+              bindinput="onHistoricalInput"
+            />
+          </view>
+          <view class="field">
+            <view class="field-label">素材位置<text class="field-note">选填</text></view>
+            <input
+              class="input"
+              placeholder="存放路径或链接"
+              value="{{historicalLocation}}"
+              data-field="historicalLocation"
+              bindinput="onHistoricalInput"
+            />
+          </view>
+          <view class="field">
+            <view class="field-label">补充备注<text class="field-note">选填</text></view>
+            <input
+              class="input"
+              placeholder="活动取消或关闭后的登记说明"
+              value="{{historicalRemark}}"
+              data-field="historicalRemark"
+              bindinput="onHistoricalInput"
+            />
+          </view>
+        </scroll-view>
+        <view class="sheet-footer">
+          <button
+            class="btn"
+            type="primary"
+            loading="{{submitting}}"
+            disabled="{{submitting}}"
+            bindtap="onSubmitHistorical"
+          >
+            确认登记历史贡献
+          </button>
+        </view>
+      </view>
     </view>
   </view>
 </block>
-<view wx:elif="{{sessionReady}}" class="page"
-  ><view class="card"
-    ><view class="title">无法进入此页面</view><view class="desc">{{accessMessage}}</view
-    ><button class="btn" bindtap="goHome">返回我的工作台</button></view
-  ></view
->
+<view wx:elif="{{sessionReady}}" class="page">
+  <view class="card">
+    <view class="title">无法进入此页面</view>
+    <view class="desc">{{accessMessage}}</view>
+    <button class="btn" bindtap="goHome">返回我的工作台</button>
+  </view>
+</view>
 <view wx:else class="page"><view class="checking">正在确认身份…</view></view>

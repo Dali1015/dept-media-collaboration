@@ -1,60 +1,105 @@
 <block wx:if="{{sessionReady && accessAllowed}}">
   <view class="page">
-    <view class="hero"
-      ><view class="eyebrow">活动档案</view
-      ><view class="page-title">{{activity ? activity.name : '活动详情'}}</view
-      ><view class="page-subtitle">活动信息与影像需求，一目了然。</view></view
-    >
-    <view wx:if="{{loading && !activity}}" class="hint">加载中…</view>
-    <view wx:elif="{{!activity}}" class="hint">活动不存在或无权查看</view>
-    <view wx:else class="card">
-      <view class="title">活动信息</view>
-      <view class="row"
-        ><text class="label">状态</text
-        ><text class="value">{{reviewLabel}} · {{closeLabel}}</text></view
-      >
-      <view class="row" wx:if="{{activity.time}}"
-        ><text class="label">时间</text><text class="value">{{activity.time}}</text></view
-      >
-      <view class="row" wx:if="{{activity.place}}"
-        ><text class="label">地点</text><text class="value">{{activity.place}}</text></view
-      >
-      <view class="row" wx:if="{{activity.form}}"
-        ><text class="label">形式</text><text class="value">{{activity.form}}</text></view
-      >
-      <view class="row" wx:if="{{activity.host}}"
-        ><text class="label">主办部门</text><text class="value">{{activity.host}}</text></view
-      >
-      <view class="row" wx:if="{{activity.externalContact}}"
-        ><text class="label">外部对接</text
-        ><text class="value">{{activity.externalContact}}</text></view
-      >
-      <view class="row" wx:if="{{activity.mediaRequirement}}"
-        ><text class="label">影像需求</text
-        ><text class="value">{{activity.mediaRequirement}}</text></view
-      >
-      <view class="row" wx:if="{{activity.mediaUsage}}"
-        ><text class="label">素材用途</text><text class="value">{{activity.mediaUsage}}</text></view
-      >
-      <view class="row" wx:if="{{activity.shootingFocus}}"
-        ><text class="label">拍摄重点</text
-        ><text class="value">{{activity.shootingFocus}}</text></view
-      >
-      <view class="row" wx:if="{{activity.deliverDeadline}}"
-        ><text class="label">交付截止</text
-        ><text class="value">{{activity.deliverDeadline}}</text></view
-      >
-      <view class="row" wx:if="{{activity.attachmentNote}}"
-        ><text class="label">附件说明</text
-        ><text class="value">{{activity.attachmentNote}}</text></view
-      >
+    <view class="hero">
+      <view class="eyebrow">活动档案</view>
+      <view class="page-title">{{activity ? activity.name : '活动详情'}}</view>
+      <view class="page-subtitle">活动信息与影像需求，一目了然。</view>
+      <view class="badge-line" wx:if="{{activity}}">
+        <text class="badge badge-{{activity.reviewStatus}}">{{reviewLabel}}</text>
+        <text class="badge badge-{{activity.closeStatus}}">{{closeLabel}}</text>
+        <text wx:if="{{activity.type === 'supplement'}}" class="badge badge-supplement"
+          >补充需求</text
+        >
+        <text wx:if="{{activity.majorChangeStatus === 'major_change_pending'}}" class="badge badge-major"
+          >重大变更待复核</text
+        >
+      </view>
     </view>
+
+    <block wx:if="{{loading && !activity}}">
+      <view class="skeleton-card">
+        <view class="skeleton-bar"></view>
+        <view class="skeleton-bar mid"></view>
+        <view class="skeleton-bar short"></view>
+      </view>
+    </block>
+    <view wx:elif="{{!activity}}" class="hint">活动不存在或无权查看</view>
+    <block wx:else>
+      <view class="card">
+        <view class="title">基本概况</view>
+        <view class="row" wx:if="{{activity.time}}">
+          <text class="label">时间</text><text class="value">{{activity.time}}</text>
+        </view>
+        <view class="row" wx:if="{{activity.place}}">
+          <text class="label">地点</text><text class="value">{{activity.place}}</text>
+        </view>
+        <view class="row" wx:if="{{activity.form}}">
+          <text class="label">形式</text><text class="value">{{activity.form}}</text>
+        </view>
+        <view class="row" wx:if="{{activity.host}}">
+          <text class="label">主办部门</text><text class="value">{{activity.host}}</text>
+        </view>
+        <view class="row" wx:if="{{activity.externalContact}}">
+          <text class="label">外部对接</text><text class="value">{{activity.externalContact}}</text>
+        </view>
+      </view>
+
+      <view class="card">
+        <view class="title">影像与交付要求</view>
+        <view class="row" wx:if="{{activity.mediaRequirement}}">
+          <text class="label">影像需求</text
+          ><text class="value">{{activity.mediaRequirement}}</text>
+        </view>
+        <view class="row" wx:if="{{activity.mediaUsage}}">
+          <text class="label">素材用途</text><text class="value">{{activity.mediaUsage}}</text>
+        </view>
+        <view class="row" wx:if="{{activity.shootingFocus}}">
+          <text class="label">拍摄重点</text><text class="value">{{activity.shootingFocus}}</text>
+        </view>
+        <view class="row" wx:if="{{activity.deliverDeadline}}">
+          <text class="label">交付截止</text><text class="value">{{activity.deliverDeadline}}</text>
+        </view>
+        <view class="row" wx:if="{{activity.attachmentNote}}">
+          <text class="label">附件说明</text><text class="value">{{activity.attachmentNote}}</text>
+        </view>
+      </view>
+
+      <view class="card" wx:if="{{majorDiffs.length}}">
+        <view class="section-top">
+          <view class="title">待复核变更内容</view>
+          <text class="badge badge-major">待复核</text>
+        </view>
+        <view class="diff-box">
+          <view class="diff-item" wx:for="{{majorDiffs}}" wx:key="key">
+            <view class="diff-label">{{item.label}}</view>
+            <view class="diff-old">原：{{item.oldVal}}</view>
+            <view class="diff-new">新：{{item.newVal}}</view>
+          </view>
+        </view>
+        <view class="note-panel" wx:if="{{activity.majorChangeRequest.reason}}"
+          >变更原因：{{activity.majorChangeRequest.reason}}</view
+        >
+      </view>
+
+      <button
+        wx:if="{{canArrangeTasks}}"
+        hover-class="button-hover"
+        hover-start-time="0"
+        hover-stay-time="80"
+        class="btn"
+        type="primary"
+        bindtap="goTaskWorkspace"
+      >
+        前往任务工作台安排 ›
+      </button>
+    </block>
   </view>
 </block>
-<view wx:elif="{{sessionReady}}" class="page"
-  ><view class="card"
-    ><view class="title">无法进入此页面</view><view class="desc">{{accessMessage}}</view
-    ><button class="btn" bindtap="goHome">返回我的工作台</button></view
-  ></view
->
+<view wx:elif="{{sessionReady}}" class="page">
+  <view class="card">
+    <view class="title">无法进入此页面</view>
+    <view class="desc">{{accessMessage}}</view>
+    <button class="btn" bindtap="goHome">返回我的工作台</button>
+  </view>
+</view>
 <view wx:else class="page"><view class="checking">正在确认身份…</view></view>

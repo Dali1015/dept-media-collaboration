@@ -119,9 +119,34 @@ test('负责人实际页面选择模板并按真实成员列表完成分派', as
   await page.onPickGuidance({ detail: { value: 1 } });
   expect((await store.get('activities', 'act')).guidanceTemplateId).toBe('template');
   page.onAssign({ currentTarget: { dataset: { id: 'assigned' } } });
-  await Promise.all(pendingDialogs);
+  expect(page.data.assignSheetOpen).toBe(true);
+  page.onPickAssignMember({ currentTarget: { dataset: { id: 'staff' } } });
+  await page.onConfirmAssign();
+  expect(page.data.assignSheetOpen).toBe(false);
   expect((await store.get('tasks', 'assigned')).activeParticipantMemberIds).toContain('staff');
   expect(calls).toContain('task.assignParticipant');
+});
+
+test('负责人分派抽屉突破 ActionSheet 6 人限制：8 名干事均可展示并分派第 8 人', async () => {
+  for (let i = 3; i <= 6; i++) {
+    await store.setDoc('members', 'staff' + i, {
+      _id: 'staff' + i,
+      name: '干事' + i,
+      department: 'image',
+      roles: ['image_staff'],
+      status: 'active'
+    });
+  }
+  actor = 'director';
+  const page = pageAt('tasks/tasks');
+  await page.onShow();
+  expect(page.data.staffMembers).toHaveLength(8);
+  page.onPickActivity({ detail: { value: 0 } });
+  page.onAssign({ currentTarget: { dataset: { id: 'assigned' } } });
+  expect(page.data.assignFilteredCandidates).toHaveLength(8);
+  page.onPickAssignMember({ currentTarget: { dataset: { id: 'staff6' } } });
+  await page.onConfirmAssign();
+  expect((await store.get('tasks', 'assigned')).activeParticipantMemberIds).toContain('staff6');
 });
 
 test('补充需求从活动跳转到完整安排页，发布人数和模式由负责人填写', async () => {

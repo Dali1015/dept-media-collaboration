@@ -1,4 +1,9 @@
-/* Shared Apple-style cards and action groups come from app.wxss. */
 .row-info .row-meta + .row-meta {
   margin-top: 8rpx;
+}
+.detail-arrow {
+  color: var(--label-tertiary);
+  font-size: 36rpx;
+  font-weight: 400;
+  flex-shrink: 0;
 }

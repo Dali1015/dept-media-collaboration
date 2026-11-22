@@ -87,6 +87,10 @@ function createStoreOver(data, seq, opts) {
       Object.assign(d, deepClone(patch), { updatedAt: now() });
       return 1;
     },
+    async remove(name, id) {
+      const m = coll(name);
+      return m.delete(id) ? 1 : 0;
+    },
     async setDoc(name, id, doc) {
       const m = coll(name);
       const prev = m.get(id);
@@ -148,6 +152,9 @@ class FakeStore {
   }
   update(name, id, p) {
     return this.store.update(name, id, p);
+  }
+  remove(name, id) {
+    return this.store.remove(name, id);
   }
   setDoc(name, id, d) {
     return this.store.setDoc(name, id, d);

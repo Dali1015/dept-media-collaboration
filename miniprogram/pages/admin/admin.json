@@ -1,5 +1,6 @@
 {
   "navigationBarTitleText": "成员管理",
+  "enablePullDownRefresh": true,
   "usingComponents": {
     "env-footer": "/components/env-footer/index"
   }

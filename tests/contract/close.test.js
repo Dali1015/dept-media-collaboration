@@ -123,3 +123,16 @@ test('反例：存在待复核重大变更，不关闭（CL-011）', async () =>
   });
   expect(res.closed).toBe(false);
 });
+
+test('反例：requiredTaskIds 中存在读取不到的任务时绝不误关闭活动', async () => {
+  const store = seedClose([doneTask('t1')]);
+  await store.update('activities', 'act1', {
+    firstPublishedAt: new Date('2026-10-01'),
+    requiredTaskIds: ['t1', 'missing-task']
+  });
+  const res = await runAction(closeActions, store, 'director-openid', 'close.judgeAutoClose', {
+    activityId: 'act1'
+  });
+  expect(res.closed).toBe(false);
+  expect((await store.get('activities', 'act1')).closeStatus).toBe('open');
+});

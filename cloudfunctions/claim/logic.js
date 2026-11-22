@@ -51,20 +51,33 @@ const actions = {
   /** R10：退出申请查询，供负责人从列表选择审批，不再要求手工输入内部 ID。 */
   'claim.listExitRequests': async (store, ctx, args) => {
     const filter = (args && args.filter) || {};
-    const items = await store.find('exitRequests', filter);
-    const tasks = await store.find('tasks', {});
+    const [items, tasks, members] = await Promise.all([
+      store.find('exitRequests', filter),
+      store.find('tasks', {}),
+      store.find('members', {})
+    ]);
     const taskMap = {};
     tasks.forEach((t) => {
       taskMap[t._id] = t;
+    });
+    const memberMap = {};
+    members.forEach((m) => {
+      memberMap[m._id] = m.name || '';
     });
     const out = items
       .map((r) => cropDoc(ctx.roles, OBJECTS.EXIT_REQUEST, r))
       .filter((r) => r != null)
       .map((r) => ({
         ...r,
-        taskName: taskMap[r.taskId] ? taskMap[r.taskId].name : null
+        taskName: taskMap[r.taskId] ? taskMap[r.taskId].name : null,
+        memberName: memberMap[r.memberId] || ''
       }));
-    out.sort((a, b) => (a.status === 'pending' ? -1 : 1) - (b.status === 'pending' ? -1 : 1));
+    out.sort((a, b) => {
+      const pa = a.status === 'pending' ? 0 : 1;
+      const pb = b.status === 'pending' ? 0 : 1;
+      if (pa !== pb) return pa - pb;
+      return (new Date(b.createdAt).getTime() || 0) - (new Date(a.createdAt).getTime() || 0);
+    });
     return { exitRequests: out };
   },
 

@@ -6,8 +6,9 @@ page {
   --surface-tinted: #edf3fc;
   --label: #1d1d1f;
   --label-secondary: #626570;
-  --label-tertiary: #6e727c;
+  --label-tertiary: #8e929e;
   --accent: #0066d6;
+  --accent-hover: #0055b8;
   --accent-soft: #e9f1ff;
   --on-accent: #ffffff;
   --success: #187144;
@@ -19,7 +20,11 @@ page {
   --separator: #e5e7ec;
   --rim: rgba(255, 255, 255, 0.9);
   --material: rgba(255, 255, 255, 0.88);
-  --shadow: 0 4rpx 16rpx rgba(20, 32, 56, 0.025), 0 1rpx 3rpx rgba(20, 32, 56, 0.035);
+  --glass: rgba(255, 255, 255, 0.86);
+  --mask: rgba(15, 23, 42, 0.44);
+  --shadow: 0 4rpx 16rpx rgba(20, 32, 56, 0.03), 0 1rpx 3rpx rgba(20, 32, 56, 0.04);
+  --shadow-float: 0 12rpx 36rpx rgba(15, 23, 42, 0.12);
+  --shadow-sheet: 0 -8rpx 40rpx rgba(15, 23, 42, 0.14);
   --radius-card: 36rpx;
   --radius-control: 24rpx;
   --space-1: 8rpx;
@@ -40,8 +45,9 @@ page {
     --surface-tinted: #162435;
     --label: #f5f5f7;
     --label-secondary: #b0b2bb;
-    --label-tertiary: #a2a5b0;
+    --label-tertiary: #8e919d;
     --accent: #78b7ff;
+    --accent-hover: #5ea5f8;
     --accent-soft: #172e4c;
     --on-accent: #071a32;
     --success: #79d6a2;
@@ -53,6 +59,10 @@ page {
     --separator: #38383d;
     --rim: rgba(255, 255, 255, 0.08);
     --material: rgba(28, 28, 30, 0.94);
-    --shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.15);
+    --glass: rgba(28, 28, 30, 0.88);
+    --mask: rgba(0, 0, 0, 0.65);
+    --shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.22);
+    --shadow-float: 0 12rpx 36rpx rgba(0, 0, 0, 0.4);
+    --shadow-sheet: 0 -8rpx 40rpx rgba(0, 0, 0, 0.48);
   }
 }

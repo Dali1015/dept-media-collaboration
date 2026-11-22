@@ -5,9 +5,19 @@
 
 const { callFunction } = require('./cloud');
 
-/** 当前成员的通知列表：返回 { items: [...] }。 */
+/** 当前成员的通知列表：返回 { items: [...], unreadCount }。 */
 function listNotifications() {
   return callFunction('notify', 'notify.list', {});
 }
 
-module.exports = { listNotifications };
+/** 标记单条通知为已读。 */
+function markRead(notificationId) {
+  return callFunction('notify', 'notify.markRead', { notificationId });
+}
+
+/** 标记全部本人未读通知为已读。 */
+function markAllRead() {
+  return callFunction('notify', 'notify.markAllRead', {});
+}
+
+module.exports = { listNotifications, markRead, markAllRead };

@@ -1,6 +1,20 @@
 const session = require('../../utils/session');
 const activitySvc = require('../../services/activity');
 
+const FIELD_LABELS = {
+  time: '活动时间',
+  place: '活动地点',
+  form: '活动形式',
+  mediaRequirement: '影像需求',
+  deliverDeadline: '交付截止'
+};
+const REASON_PRESETS = [
+  '活动时间或地点信息不完整',
+  '影像需求范围不明确，请补充',
+  '当天已有重点拍摄档期冲突',
+  '需补充现场对接人联系方式'
+];
+
 function friendly(code) {
   const map = {
     AUTH_DENIED: '无权限操作',
@@ -12,37 +26,76 @@ function friendly(code) {
   return map[code] || '操作失败，请重试';
 }
 
+function buildDiffItems(req) {
+  if (!req || !req.after) return [];
+  const before = req.before || {};
+  return Object.keys(req.after).map((k) => ({
+    key: k,
+    label: FIELD_LABELS[k] || k,
+    oldVal: before[k] || '（未填写）',
+    newVal: req.after[k] || '（已清空）'
+  }));
+}
+
 Page(
   session.withGuard('reviewActivities', {
     data: {
       loading: false,
+      submitting: false,
       pending: [],
-      majorPending: []
+      majorPending: [],
+      decisionSheetOpen: false,
+      decisionKind: '',
+      decisionId: '',
+      decisionAction: '',
+      decisionTitle: '',
+      decisionActivityName: '',
+      decisionReason: '',
+      reasonPresets: REASON_PRESETS
     },
 
     onShow() {
       return this.load();
     },
 
+    onPullDownRefresh() {
+      return this.load().finally(() => wx.stopPullDownRefresh());
+    },
+
+    noop() {},
+
     async load() {
       this.setData({ loading: true });
       try {
         const res = await activitySvc.listActivities();
         const all = res.activities || [];
-        this.setData({
-          pending: all.filter(
-            (a) =>
-              a.type !== 'supplement' &&
-              a.closeStatus === 'open' &&
-              a.reviewStatus === 'pending_review'
-          ),
-          majorPending: all.filter((a) => a.majorChangeStatus === 'major_change_pending')
-        });
+        const pending = all.filter(
+          (a) =>
+            a.type !== 'supplement' &&
+            a.closeStatus === 'open' &&
+            a.reviewStatus === 'pending_review'
+        );
+        const majorPending = all
+          .filter((a) => a.majorChangeStatus === 'major_change_pending')
+          .map((a) => {
+            const req = a.majorChangeRequest || {};
+            const diffItems = buildDiffItems(req);
+            const affectsDelivery = diffItems.some(
+              (d) => d.key === 'mediaRequirement' || d.key === 'deliverDeadline'
+            );
+            return { ...a, diffItems, affectsDelivery };
+          });
+        this.setData({ pending, majorPending });
       } catch (e) {
         wx.showToast({ title: friendly(e.code), icon: 'none' });
       } finally {
         this.setData({ loading: false });
       }
+    },
+
+    goDetail(e) {
+      const id = e.currentTarget.dataset.id;
+      if (id) wx.navigateTo({ url: '/pages/activities/activity-detail?id=' + id });
     },
 
     async onDecide(e) {
@@ -57,31 +110,39 @@ Page(
         }
         return;
       }
-      wx.showModal({
-        title: decision === 'reject' ? '拒绝原因' : '补充说明',
-        editable: true,
-        placeholderText: '请填写原因',
-        success: async (r) => {
-          if (!r.confirm) return;
-          const reason = (r.content || '').trim();
-          if (!reason) {
-            wx.showToast({ title: '请填写原因', icon: 'none' });
-            return;
-          }
-          try {
-            await activitySvc.reviewDecision(id, decision, reason);
-            wx.showToast({ title: '已处理', icon: 'success' });
-            this.load();
-          } catch (err) {
-            wx.showToast({ title: friendly(err.code), icon: 'none' });
-          }
-        }
+      const act = this.data.pending.find((a) => a._id === id);
+      this.setData({
+        decisionSheetOpen: true,
+        decisionKind: 'review',
+        decisionId: id,
+        decisionAction: decision,
+        decisionTitle: decision === 'reject' ? '拒绝活动申请' : '要求补充信息',
+        decisionActivityName: act ? act.name : '',
+        decisionReason: ''
       });
     },
 
     async onMajorDecide(e) {
       const { id, decision } = e.currentTarget.dataset;
+      const act = this.data.majorPending.find((a) => a._id === id);
       if (decision === 'approved') {
+        if (act && act.affectsDelivery) {
+          wx.showModal({
+            title: '确认通过重大变更',
+            content: '本次变更涉及影像需求或交付截止，通过后该活动已完成的任务将退回重审。',
+            success: async (r) => {
+              if (!r.confirm) return;
+              try {
+                await activitySvc.reviewMajorChange(id, 'approved');
+                wx.showToast({ title: '已通过', icon: 'success' });
+                this.load();
+              } catch (err) {
+                wx.showToast({ title: friendly(err.code), icon: 'none' });
+              }
+            }
+          });
+          return;
+        }
         try {
           await activitySvc.reviewMajorChange(id, 'approved');
           wx.showToast({ title: '已通过', icon: 'success' });
@@ -91,26 +152,56 @@ Page(
         }
         return;
       }
-      wx.showModal({
-        title: '拒绝变更原因',
-        editable: true,
-        placeholderText: '请填写拒绝原因',
-        success: async (r) => {
-          if (!r.confirm) return;
-          const reason = (r.content || '').trim();
-          if (!reason) {
-            wx.showToast({ title: '请填写原因', icon: 'none' });
-            return;
-          }
-          try {
-            await activitySvc.reviewMajorChange(id, 'rejected', reason);
-            wx.showToast({ title: '已拒绝', icon: 'success' });
-            this.load();
-          } catch (err) {
-            wx.showToast({ title: friendly(err.code), icon: 'none' });
-          }
-        }
+      this.setData({
+        decisionSheetOpen: true,
+        decisionKind: 'major',
+        decisionId: id,
+        decisionAction: 'rejected',
+        decisionTitle: '拒绝重大变更',
+        decisionActivityName: act ? act.name : '',
+        decisionReason: ''
       });
+    },
+
+    onCloseDecisionSheet() {
+      this.setData({ decisionSheetOpen: false, decisionReason: '' });
+    },
+
+    onPickReasonPreset(e) {
+      this.setData({ decisionReason: e.currentTarget.dataset.text || '' });
+    },
+
+    onDecisionReasonInput(e) {
+      this.setData({ decisionReason: e.detail.value });
+    },
+
+    async onSubmitDecisionReason() {
+      if (this.data.submitting) return;
+      const reason = (this.data.decisionReason || '').trim();
+      if (!reason) {
+        wx.showToast({ title: '请填写原因', icon: 'none' });
+        return;
+      }
+      this.setData({ submitting: true });
+      try {
+        if (this.data.decisionKind === 'major') {
+          await activitySvc.reviewMajorChange(
+            this.data.decisionId,
+            this.data.decisionAction,
+            reason
+          );
+          wx.showToast({ title: '已拒绝变更', icon: 'success' });
+        } else {
+          await activitySvc.reviewDecision(this.data.decisionId, this.data.decisionAction, reason);
+          wx.showToast({ title: '已处理', icon: 'success' });
+        }
+        this.onCloseDecisionSheet();
+        await this.load();
+      } catch (err) {
+        wx.showToast({ title: friendly(err.code), icon: 'none' });
+      } finally {
+        this.setData({ submitting: false });
+      }
     }
   })
 );

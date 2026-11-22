@@ -8,10 +8,15 @@
     aria-label="{{item.text}}"
     aria-selected="{{route === item.pagePath}}"
   >
-    <image
-      class="icon"
-      src="/assets/icons/{{item.icon}}{{route === item.pagePath && item.icon !== 'members' ? '-active' : ''}}.png"
-    />
-    <text>{{item.text}}</text>
+    <view class="tab-icon-wrap">
+      <image
+        class="icon"
+        src="/assets/icons/{{item.icon}}{{route === item.pagePath && item.icon !== 'members' ? '-active' : ''}}.png"
+      />
+      <text wx:if="{{item.icon === 'notifications' && unreadBadge}}" class="tab-badge"
+        >{{unreadBadge}}</text
+      >
+    </view>
+    <text class="tab-text">{{item.text}}</text>
   </button>
 </view>

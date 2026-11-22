@@ -8,6 +8,13 @@ function currentMonth() {
   const d = new Date();
   return d.getFullYear() + '-' + pad(d.getMonth() + 1);
 }
+function shiftMonth(monthStr, delta) {
+  const parts = String(monthStr || currentMonth()).split('-');
+  const y = Number(parts[0]) || new Date().getFullYear();
+  const m = (Number(parts[1]) || 1) - 1 + delta;
+  const d = new Date(y, m, 1);
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1);
+}
 
 Page(
   session.withGuard('viewStats', {
@@ -32,11 +39,21 @@ Page(
     },
 
     onPullDownRefresh() {
-      this.load().finally(() => wx.stopPullDownRefresh());
+      return this.load().finally(() => wx.stopPullDownRefresh());
     },
 
     onMonthChange(e) {
       this.setData({ month: e.detail.value });
+      this.load();
+    },
+
+    onPrevMonth() {
+      this.setData({ month: shiftMonth(this.data.month, -1) });
+      this.load();
+    },
+
+    onNextMonth() {
+      this.setData({ month: shiftMonth(this.data.month, 1) });
       this.load();
     },
 

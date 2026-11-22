@@ -286,3 +286,74 @@ test('交付审核完成最后一个必要任务后自动关闭活动（T048、C
   const a = await store.get('activities', 'act1');
   expect(a.closeStatus).toBe('closed');
 });
+
+test('delivery.listSubmissions 附带姓名与成片标记，并保持行政对素材位置的隔离', async () => {
+  const store = seedDelivery({
+    members: [
+      {
+        _id: 'director',
+        name: '负责人',
+        department: 'image',
+        roles: [ROLES.IMAGE_DIRECTOR],
+        status: 'active'
+      },
+      {
+        _id: 'office',
+        name: '行政老师',
+        department: 'office',
+        roles: [ROLES.ADMIN_DEPARTMENT],
+        status: 'active'
+      },
+      {
+        _id: 'staff1',
+        name: '干事1',
+        department: 'image',
+        roles: [ROLES.IMAGE_STAFF],
+        status: 'active'
+      }
+    ],
+    wechatBindings: [
+      { _id: 'b-director', memberId: 'director', openid: 'director-openid', status: 'active' },
+      { _id: 'b-office', memberId: 'office', openid: 'office-openid', status: 'active' },
+      { _id: 'b-staff1', memberId: 'staff1', openid: 'staff1-openid', status: 'active' }
+    ]
+  });
+  await runAction(deliveryActions, store, 'staff1-openid', 'delivery.submitContribution', {
+    taskId: 't_video',
+    content: { note: '已剪辑完成', location: 'NAS://video/final.mp4' }
+  });
+  const { submissionId } = await runAction(
+    deliveryActions,
+    store,
+    'staff1-openid',
+    'delivery.finalSubmit',
+    { taskId: 't_video' }
+  );
+
+  const byDirector = await runAction(
+    deliveryActions,
+    store,
+    'director-openid',
+    'delivery.listSubmissions',
+    {}
+  );
+  const finalSub = byDirector.submissions.find((s) => s._id === submissionId);
+  expect(finalSub.submittedByName).toBe('干事1');
+  expect(finalSub.needsTeacherReview).toBe(true);
+  expect(finalSub.content.contributions[0]).toMatchObject({
+    contributorName: '干事1',
+    content: { note: '已剪辑完成', location: 'NAS://video/final.mp4' }
+  });
+
+  const byOffice = await runAction(
+    deliveryActions,
+    store,
+    'office-openid',
+    'delivery.listSubmissions',
+    {}
+  );
+  const officeFinal = byOffice.submissions.find((s) => s._id === submissionId);
+  expect(officeFinal.submittedByName).toBe('干事1');
+  expect(officeFinal.content.contributions[0].contributorName).toBe('干事1');
+  expect(officeFinal.content.contributions[0].content.location).toBeUndefined();
+});

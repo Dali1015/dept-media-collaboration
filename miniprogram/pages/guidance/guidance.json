@@ -1,3 +1,4 @@
 {
-  "navigationBarTitleText": "拍摄指导维护"
+  "navigationBarTitleText": "拍摄指导维护",
+  "enablePullDownRefresh": true
 }

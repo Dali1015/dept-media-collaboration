@@ -200,6 +200,8 @@ const ACTION_ROLES = {
   'activity.selectGuidanceTemplate': [ROLES.IMAGE_DIRECTOR],
   'task.list': [ROLES.ADMIN_DEPARTMENT, ROLES.IMAGE_DIRECTOR, ROLES.IMAGE_STAFF],
   'task.createTask': [ROLES.IMAGE_DIRECTOR],
+  'task.updateDraft': [ROLES.IMAGE_DIRECTOR],
+  'task.deleteDraft': [ROLES.IMAGE_DIRECTOR],
   'task.publishFirstFullSet': [ROLES.IMAGE_DIRECTOR],
   'task.changeScope': [ROLES.IMAGE_DIRECTOR],
   'task.assignParticipant': [ROLES.IMAGE_DIRECTOR],
@@ -229,6 +231,13 @@ const ACTION_ROLES = {
   'config.initFirstAdmin': [],
   'config.update': [ROLES.ADMIN],
   'notify.list': [ROLES.ADMIN, ROLES.ADMIN_DEPARTMENT, ROLES.IMAGE_DIRECTOR, ROLES.IMAGE_STAFF],
+  'notify.markRead': [ROLES.ADMIN, ROLES.ADMIN_DEPARTMENT, ROLES.IMAGE_DIRECTOR, ROLES.IMAGE_STAFF],
+  'notify.markAllRead': [
+    ROLES.ADMIN,
+    ROLES.ADMIN_DEPARTMENT,
+    ROLES.IMAGE_DIRECTOR,
+    ROLES.IMAGE_STAFF
+  ],
   'audit.query': [ROLES.ADMIN, ROLES.ADMIN_DEPARTMENT, ROLES.IMAGE_DIRECTOR],
   'close.judgeAutoClose': [ROLES.IMAGE_DIRECTOR, ROLES.ADMIN_DEPARTMENT]
 };

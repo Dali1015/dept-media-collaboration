@@ -10,7 +10,6 @@
 .detail-arrow {
   flex-shrink: 0;
 }
-
 .time-pickers {
   display: flex;
   gap: 16rpx;
@@ -18,12 +17,21 @@
 .time-pickers picker {
   flex: 1;
 }
+.deadline-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+.deadline-input {
+  flex: 1;
+  min-width: 0;
+}
 .input-invalid {
-  border-color: #d92d20 !important;
+  border-color: var(--danger) !important;
 }
 .field-error {
   margin-top: 10rpx;
-  color: #d92d20;
+  color: var(--danger);
   font-size: 24rpx;
   line-height: 1.4;
 }

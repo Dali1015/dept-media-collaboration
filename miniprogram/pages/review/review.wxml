@@ -1,23 +1,34 @@
 <block wx:if="{{sessionReady && accessAllowed}}">
   <view class="page">
-    <view class="hero"
-      ><view class="eyebrow">融媒同频 · 审核</view><view class="page-title">审核工作台</view
-      ><view class="page-subtitle">审核活动需求，确认每一次重要调整。</view></view
-    >
+    <view class="hero">
+      <view class="eyebrow">融媒同频 · 审核</view>
+      <view class="page-title">审核工作台</view>
+      <view class="page-subtitle">审核活动需求，确认每一次重要调整。</view>
+    </view>
+
     <view class="card">
-      <view class="section-top"
-        ><view class="title">待审核活动</view
-        ><text class="section-count">{{pending.length}} 条</text></view
-      >
-      <view wx:if="{{loading && !pending.length && !majorPending.length}}" class="checking"
-        >加载中…</view
-      >
-      <view wx:elif="{{!pending.length}}" class="checking">暂无待审核活动</view>
+      <view class="section-top">
+        <view class="title">待审核活动</view>
+        <text class="section-count">{{pending.length}} 条</text>
+      </view>
+      <block wx:if="{{loading && !pending.length && !majorPending.length}}">
+        <view class="skeleton-bar"></view>
+        <view class="skeleton-bar mid"></view>
+      </block>
+      <view wx:elif="{{!pending.length}}" class="empty-state">
+        <view class="empty-symbol" aria-hidden="true"></view>
+        <view class="empty-title">暂无待审核活动</view>
+        <view class="empty-note">行政提交的新活动需求会显示在这里。</view>
+      </view>
       <view wx:else>
         <view class="row" wx:for="{{pending}}" wx:key="_id">
-          <view class="row-info">
-            <view class="row-name">{{item.name}}</view>
-            <view class="row-meta">{{item.time}} · {{item.place}}</view>
+          <view class="row-info" bindtap="goDetail" data-id="{{item._id}}">
+            <view class="row-heading">
+              <view class="row-name">{{item.name}}</view>
+              <text class="detail-arrow">›</text>
+            </view>
+            <view class="row-meta">{{item.time || '时间待定'}} · {{item.place || '地点待定'}}</view>
+            <view class="row-meta" wx:if="{{item.host}}">主办：{{item.host}}</view>
             <view class="row-meta">需求：{{item.mediaRequirement}}</view>
           </view>
           <view class="row-actions">
@@ -63,20 +74,35 @@
     </view>
 
     <view class="card">
-      <view class="section-top"
-        ><view class="title">重大变更复核</view
-        ><text class="section-count">{{majorPending.length}} 条</text></view
-      >
-      <view wx:if="{{!majorPending.length}}" class="checking">暂无待复核变更</view>
+      <view class="section-top">
+        <view class="title">重大变更复核</view>
+        <text class="section-count">{{majorPending.length}} 条</text>
+      </view>
+      <view wx:if="{{!majorPending.length}}" class="empty-state">
+        <view class="empty-symbol" aria-hidden="true"></view>
+        <view class="empty-title">暂无待复核变更</view>
+        <view class="empty-note">已承接活动调整关键信息后需要在此确认。</view>
+      </view>
       <view wx:else>
         <view class="row" wx:for="{{majorPending}}" wx:key="_id">
-          <view class="row-info">
-            <view class="row-name">{{item.name}}</view>
-            <view class="row-meta"
-              >{{item.majorChangeRequest.before.time || ''}} → {{item.majorChangeRequest.after.time
-              || ''}}</view
+          <view class="row-info" bindtap="goDetail" data-id="{{item._id}}">
+            <view class="row-heading">
+              <view class="row-name">{{item.name}}</view>
+              <text class="badge badge-major">待复核</text>
+            </view>
+            <view class="diff-box" wx:if="{{item.diffItems.length}}">
+              <view class="diff-item" wx:for="{{item.diffItems}}" wx:for-item="d" wx:key="key">
+                <view class="diff-label">{{d.label}}</view>
+                <view class="diff-old">原：{{d.oldVal}}</view>
+                <view class="diff-new">新：{{d.newVal}}</view>
+              </view>
+            </view>
+            <view class="note-panel" wx:if="{{item.majorChangeRequest.reason}}"
+              >变更原因：{{item.majorChangeRequest.reason}}</view
             >
-            <view class="row-meta">原因：{{item.majorChangeRequest.reason}}</view>
+            <view class="warn-panel" wx:if="{{item.affectsDelivery}}"
+              >提示：涉及影像需求或交付截止变更，通过后已完成任务将退回重审。</view
+            >
           </view>
           <view class="row-actions">
             <button
@@ -89,7 +115,7 @@
               data-id="{{item._id}}"
               data-decision="approved"
             >
-              通过
+              通过变更
             </button>
             <button
               hover-class="button-hover"
@@ -101,18 +127,63 @@
               data-id="{{item._id}}"
               data-decision="rejected"
             >
-              拒绝
+              拒绝变更
             </button>
           </view>
         </view>
       </view>
     </view>
+
+    <!-- 审核意见底部抽屉 -->
+    <view class="sheet-mask" wx:if="{{decisionSheetOpen}}" bindtap="onCloseDecisionSheet">
+      <view class="sheet-panel" catchtap="noop">
+        <view class="sheet-handle"></view>
+        <view class="sheet-header">
+          <view class="sheet-title">{{decisionTitle}} · {{decisionActivityName}}</view>
+          <button class="sheet-close" bindtap="onCloseDecisionSheet">关闭</button>
+        </view>
+        <scroll-view class="sheet-body" scroll-y="true">
+          <view class="field-label">快捷说明</view>
+          <view class="chip-group">
+            <view
+              class="chip {{decisionReason === item ? 'active' : ''}}"
+              wx:for="{{reasonPresets}}"
+              wx:key="*this"
+              data-text="{{item}}"
+              bindtap="onPickReasonPreset"
+            >
+              {{item}}
+            </view>
+          </view>
+          <view class="field">
+            <view class="field-label">详细原因<text class="field-note">必填</text></view>
+            <textarea
+              class="input textarea"
+              placeholder="请填写说明，便于行政修改或对接"
+              value="{{decisionReason}}"
+              bindinput="onDecisionReasonInput"
+            />
+          </view>
+        </scroll-view>
+        <view class="sheet-footer">
+          <button
+            class="btn btn-danger"
+            loading="{{submitting}}"
+            disabled="{{submitting}}"
+            bindtap="onSubmitDecisionReason"
+          >
+            确认提交
+          </button>
+        </view>
+      </view>
+    </view>
   </view>
 </block>
-<view wx:elif="{{sessionReady}}" class="page"
-  ><view class="card"
-    ><view class="title">无法进入此页面</view><view class="desc">{{accessMessage}}</view
-    ><button class="btn" bindtap="goHome">返回我的工作台</button></view
-  ></view
->
+<view wx:elif="{{sessionReady}}" class="page">
+  <view class="card">
+    <view class="title">无法进入此页面</view>
+    <view class="desc">{{accessMessage}}</view>
+    <button class="btn" bindtap="goHome">返回我的工作台</button>
+  </view>
+</view>
 <view wx:else class="page"><view class="checking">正在确认身份…</view></view>

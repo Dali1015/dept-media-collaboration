@@ -456,8 +456,23 @@ const actions = {
       ROLES.IMAGE_DIRECTOR
     ]);
     const tasksPreview = await store.find('tasks', { activityId });
-    const participantsPreview = await store.find('taskParticipants', {});
-    const pendingExitPreview = await store.find('exitRequests', { status: EXIT_STATUS.PENDING });
+    const taskIdList = tasksPreview.map((t) => t._id);
+    const [partBatches, exitBatches] = taskIdList.length
+      ? await Promise.all([
+          Promise.all(
+            taskIdList.map((tid) =>
+              store.find('taskParticipants', { taskId: tid, state: PARTICIPANT_STATE.ACTIVE })
+            )
+          ),
+          Promise.all(
+            taskIdList.map((tid) =>
+              store.find('exitRequests', { taskId: tid, status: EXIT_STATUS.PENDING })
+            )
+          )
+        ])
+      : [[], []];
+    const participantsPreview = [].concat(...partBatches);
+    const pendingExitPreview = [].concat(...exitBatches);
 
     await store.runTransaction(async (tx) => {
       const a = await tx.get('activities', activityId);

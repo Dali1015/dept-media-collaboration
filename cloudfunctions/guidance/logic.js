@@ -333,11 +333,29 @@ const actions = {
       activity.closeStatus === ACTIVITY_CLOSE.OPEN
     );
 
+    const [members, activeParts] = await Promise.all([
+      store.find('members', {}),
+      store.find('taskParticipants', { taskId, state: PARTICIPANT_STATE.ACTIVE })
+    ]);
+    const memberMap = {};
+    members.forEach((m) => {
+      memberMap[m._id] = m.name || '';
+    });
+    const activeIds = Array.isArray(task.activeParticipantMemberIds)
+      ? task.activeParticipantMemberIds
+      : activeParts.map((p) => p.memberId);
+
     const result = {
       applicable: isApplicable(task),
       readOnly: !editable,
       unconfigured: !snapshot && task.publishStatus === TASK_PUBLISH.PUBLISHED,
       task: cropDoc(ctx.roles, OBJECTS.TASK, task),
+      activityName: activity ? activity.name || '' : '',
+      activityTime: activity ? activity.time || '' : '',
+      activityPlace: activity ? activity.place || '' : '',
+      deliverOwnerName: task.deliverOwnerId ? memberMap[task.deliverOwnerId] || '' : '',
+      activeCount: activeIds.length,
+      participantNames: activeIds.map((id) => memberMap[id]).filter(Boolean),
       snapshot: snapshot ? cropDoc(ctx.roles, OBJECTS.GUIDANCE_SNAPSHOT, snapshot) : null
     };
 
@@ -351,7 +369,11 @@ const actions = {
       const checks = await store.find('taskCheckStates', { taskId });
       result.checks = checks
         .map((c) => cropDoc(ctx.roles, OBJECTS.TASK_CHECK, c))
-        .filter((c) => c != null);
+        .filter((c) => c != null)
+        .map((c) => ({
+          ...c,
+          memberName: memberMap[c.memberId] || ''
+        }));
     }
     return result;
   },

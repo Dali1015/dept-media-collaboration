@@ -19,14 +19,6 @@ const DEPT_OPTIONS = [
   { value: 'image', label: '影像部' }
 ];
 
-// R17：调整成员时常用的固定角色组合（V1 不运行时创建角色）。
-const ROLE_PRESETS = [
-  { label: '行政部成员', roles: ['admin_department'] },
-  { label: '影像部负责人', roles: ['image_director'] },
-  { label: '影像部干事', roles: ['image_staff'] },
-  { label: '负责人+干事', roles: ['image_director', 'image_staff'] }
-];
-
 const ROLE_LABELS = ROLE_OPTIONS.reduce((m, r) => {
   m[r.value] = r.label;
   return m;
@@ -55,6 +47,7 @@ function friendly(code) {
 // 给成员记录补上中文标签，方便模板直接展示。
 function decorate(m) {
   return Object.assign({}, m, {
+    initial: (m.name || '?').slice(0, 1),
     departmentLabel: DEPT_LABELS[m.department] || m.department,
     roleLabels: (m.roles || [])
       .map((r) => (r === 'admin' ? '系统管理员' : ROLE_LABELS[r] || r))
@@ -62,12 +55,37 @@ function decorate(m) {
   });
 }
 
+function computeMemberView(members, memberFilter, memberKeyword) {
+  const kw = (memberKeyword || '').trim().toLowerCase();
+  const counts = { all: members.length, office: 0, image: 0, disabled: 0 };
+  members.forEach((m) => {
+    if (m.status === 'disabled') counts.disabled += 1;
+    if (m.department === 'office') counts.office += 1;
+    if (m.department === 'image') counts.image += 1;
+  });
+  const filteredMembers = members.filter((m) => {
+    if (memberFilter === 'office' && m.department !== 'office') return false;
+    if (memberFilter === 'image' && m.department !== 'image') return false;
+    if (memberFilter === 'disabled' && m.status !== 'disabled') return false;
+    if (!kw) return true;
+    return [m.name, m.departmentLabel, m.roleLabels].some(
+      (f) => f && String(f).toLowerCase().indexOf(kw) >= 0
+    );
+  });
+  return { memberCounts: counts, filteredMembers };
+}
+
 Page(
   session.withGuard('manageMembers', {
     data: {
       loading: false,
       creating: false,
+      adjustSaving: false,
       members: [],
+      filteredMembers: [],
+      memberFilter: 'all',
+      memberKeyword: '',
+      memberCounts: { all: 0, office: 0, image: 0, disabled: 0 },
       applications: [],
       linkOptions: [{ value: '', label: '新建成员档案' }],
       selectedCount: 0,
@@ -86,12 +104,38 @@ Page(
       roleOptions: ROLE_OPTIONS.map((r) => Object.assign({}, r, { checked: false })),
       deptOptions: DEPT_OPTIONS,
 
+      // 调整成员部门与角色底部抽屉
+      adjustSheetOpen: false,
+      adjustMemberId: '',
+      adjustMemberName: '',
+      adjustIsSelf: false,
+      adjustDepartment: '',
+      adjustRoles: [],
+      adjustRoleOptions: ROLE_OPTIONS.map((r) => ({ ...r, checked: false })),
+
       queueLoaded: false,
       queueError: ''
     },
 
     onShow() {
       return this.loadMembers();
+    },
+
+    onPullDownRefresh() {
+      return this.loadMembers().finally(() => wx.stopPullDownRefresh());
+    },
+
+    noop() {},
+
+    applyMemberView(members, filterArg, keywordArg) {
+      const memberFilter = filterArg !== undefined ? filterArg : this.data.memberFilter;
+      const memberKeyword = keywordArg !== undefined ? keywordArg : this.data.memberKeyword;
+      const { memberCounts, filteredMembers } = computeMemberView(
+        members,
+        memberFilter,
+        memberKeyword
+      );
+      this.setData({ members, memberFilter, memberKeyword, memberCounts, filteredMembers });
     },
 
     async loadMembers() {
@@ -102,8 +146,6 @@ Page(
           authSvc.listJoinApplications()
         ]);
         const self = this.data.currentMemberId;
-        // F1（PM 11-03）：与服务端一致，只在「本人」和「最后一位在岗管理员」两行隐藏「停用」；
-        // 其他管理员行照常显示（服务端拒绝停用自己/最后一名在职管理员）。
         const list = res.members || [];
         const activeAdmins = list.filter(
           (m) => m.status === 'active' && (m.roles || []).indexOf('admin') >= 0
@@ -132,8 +174,8 @@ Page(
             label: m.name + ' · ' + (DEPT_LABELS[m.department] || '') + ' · ' + m._id.slice(-4)
           }))
         );
+        this.applyMemberView(members);
         this.setData({
-          members,
           applications,
           linkOptions,
           queueLoaded: true,
@@ -145,6 +187,22 @@ Page(
       } finally {
         this.setData({ loading: false });
       }
+    },
+
+    onMemberFilterChange(e) {
+      this.applyMemberView(
+        this.data.members,
+        e.currentTarget.dataset.filter || 'all',
+        this.data.memberKeyword
+      );
+    },
+
+    onMemberSearchInput(e) {
+      this.applyMemberView(this.data.members, this.data.memberFilter, e.detail.value || '');
+    },
+
+    onClearMemberSearch() {
+      this.applyMemberView(this.data.members, this.data.memberFilter, '');
     },
 
     onNameInput(e) {
@@ -316,37 +374,85 @@ Page(
       });
     },
 
-    // R17：调整成员部门与角色（AUTH-006/007），后端禁止管理员改自己的角色。
+    // 单层底部抽屉：同屏调整部门与多选业务角色（回显既有状态）
     onAdjustMember(e) {
       const memberId = e.currentTarget.dataset.id;
       const member = this.data.members.find((m) => m._id === memberId);
       if (!member) return;
-      const that = this;
-      wx.showActionSheet({
-        itemList: DEPT_OPTIONS.map((d) => d.label).concat(['部门不变']),
-        success: (r1) => {
-          const department =
-            r1.tapIndex < DEPT_OPTIONS.length ? DEPT_OPTIONS[r1.tapIndex].value : undefined;
-          wx.showActionSheet({
-            itemList: ROLE_PRESETS.map((p) => p.label).concat(['角色不变']),
-            success: async (r2) => {
-              const roles =
-                r2.tapIndex < ROLE_PRESETS.length ? ROLE_PRESETS[r2.tapIndex].roles : undefined;
-              if (!department && !roles) {
-                wx.showToast({ title: '未做修改', icon: 'none' });
-                return;
-              }
-              try {
-                await memberSvc.updateMember({ memberId, department, roles });
-                wx.showToast({ title: '已调整', icon: 'success' });
-                that.loadMembers();
-              } catch (err) {
-                wx.showToast({ title: friendly(err.code), icon: 'none' });
-              }
-            }
-          });
-        }
+      const currentRoles = (member.roles || []).filter((r) => r !== 'admin');
+      this.setData({
+        adjustSheetOpen: true,
+        adjustMemberId: memberId,
+        adjustMemberName: member.name || '',
+        adjustIsSelf: memberId === this.data.currentMemberId,
+        adjustDepartment: member.department || 'office',
+        adjustRoles: currentRoles,
+        adjustRoleOptions: ROLE_OPTIONS.map((r) => ({
+          ...r,
+          checked: currentRoles.indexOf(r.value) >= 0
+        }))
       });
+    },
+
+    onCloseAdjust() {
+      this.setData({ adjustSheetOpen: false, adjustMemberId: '' });
+    },
+
+    onPickAdjustDept(e) {
+      this.setData({ adjustDepartment: e.currentTarget.dataset.value });
+    },
+
+    onToggleAdjustRole(e) {
+      if (this.data.adjustIsSelf) return;
+      const val = e.currentTarget.dataset.value;
+      const cur = this.data.adjustRoles || [];
+      const next = cur.indexOf(val) >= 0 ? cur.filter((x) => x !== val) : cur.concat(val);
+      this.setData({
+        adjustRoles: next,
+        adjustRoleOptions: ROLE_OPTIONS.map((r) => ({
+          ...r,
+          checked: next.indexOf(r.value) >= 0
+        }))
+      });
+    },
+
+    async onSaveAdjust() {
+      if (this.data.adjustSaving) return;
+      const { adjustMemberId, adjustDepartment, adjustRoles, adjustIsSelf, members } = this.data;
+      const origin = members.find((m) => m._id === adjustMemberId);
+      if (!origin) return;
+      const payload = { memberId: adjustMemberId };
+      if (adjustDepartment && adjustDepartment !== origin.department) {
+        payload.department = adjustDepartment;
+      }
+      if (!adjustIsSelf) {
+        if (!adjustRoles.length) {
+          wx.showToast({ title: '请至少选择一个业务角色', icon: 'none' });
+          return;
+        }
+        const origBiz = (origin.roles || [])
+          .filter((r) => r !== 'admin')
+          .slice()
+          .sort()
+          .join(',');
+        const nextBiz = adjustRoles.slice().sort().join(',');
+        if (origBiz !== nextBiz) payload.roles = adjustRoles;
+      }
+      if (!payload.department && !payload.roles) {
+        wx.showToast({ title: '未做修改', icon: 'none' });
+        return;
+      }
+      this.setData({ adjustSaving: true });
+      try {
+        await memberSvc.updateMember(payload);
+        wx.showToast({ title: '已调整', icon: 'success' });
+        this.onCloseAdjust();
+        await this.loadMembers();
+      } catch (err) {
+        wx.showToast({ title: friendly(err.code), icon: 'none' });
+      } finally {
+        this.setData({ adjustSaving: false });
+      }
     },
 
     onDisable(e) {

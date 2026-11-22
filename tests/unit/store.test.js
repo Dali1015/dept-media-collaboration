@@ -175,3 +175,46 @@ describe('R2：setDoc 覆盖已有文档保留原 createdAt（不依赖毫秒时
     expect(out.updatedAt.toISOString()).toBe(T2);
   });
 });
+
+describe('get 异常处理与 remove 操作', () => {
+  test('文档不存在错误（-502005 / DOCUMENT_NOT_EXIST / not exist）返回 null，网络/超时异常向上抛出', async () => {
+    const errs = [
+      Object.assign(new Error('not found'), { errCode: -502005 }),
+      Object.assign(new Error('doc missing'), { code: 'DOCUMENT_NOT_EXIST' }),
+      new Error('document does not exist'),
+      new Error('network timeout')
+    ];
+    let idx = 0;
+    const driver = {
+      collection: () => ({
+        doc: () => ({
+          async get() {
+            throw errs[idx++];
+          }
+        })
+      })
+    };
+    const store = makeStore(driver);
+    await expect(store.get('tasks', 'a')).resolves.toBeNull();
+    await expect(store.get('tasks', 'b')).resolves.toBeNull();
+    await expect(store.get('tasks', 'c')).resolves.toBeNull();
+    await expect(store.get('tasks', 'd')).rejects.toThrow(/network timeout/);
+  });
+
+  test('store.remove 调用 doc(id).remove() 并返回删除条数', async () => {
+    const removed = [];
+    const driver = {
+      collection: (name) => ({
+        doc: (id) => ({
+          async remove() {
+            removed.push([name, id]);
+            return { stats: { removed: 1 } };
+          }
+        })
+      })
+    };
+    const store = makeStore(driver);
+    await expect(store.remove('tasks', 't1')).resolves.toBe(1);
+    expect(removed).toEqual([['tasks', 't1']]);
+  });
+});

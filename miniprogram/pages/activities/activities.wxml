@@ -1,11 +1,26 @@
 <block wx:if="{{sessionReady && accessAllowed}}">
   <view class="page">
     <view class="hero">
-      <view class="eyebrow">融媒同频 · 协作空间</view>
-      <view class="page-title">活动对接</view>
-      <view class="page-subtitle">需求在这里汇合，进度在这里同步。</view>
+      <view class="hero-row">
+        <view class="hero-main">
+          <view class="eyebrow">融媒同频 · 协作空间</view>
+          <view class="page-title">活动对接</view>
+          <view class="page-subtitle">需求在这里汇合，进度在这里同步。</view>
+        </view>
+        <button
+          wx:if="{{capabilities.manageActivities}}"
+          hover-class="button-hover"
+          hover-start-time="0"
+          hover-stay-time="80"
+          class="hero-action"
+          bindtap="onOpenCreate"
+        >
+          ＋ 新建活动
+        </button>
+      </view>
     </view>
-    <view class="toolbar">
+
+    <view class="toolbar" wx:if="{{capabilities.reviewActivities || capabilities.manageMembers}}">
       <button
         hover-class="button-hover"
         hover-start-time="0"
@@ -15,9 +30,9 @@
         wx:if="{{capabilities.reviewActivities}}"
         bindtap="goReview"
       >
-        <image class="nav-icon" src="/assets/icons/review.png" />活动审核<text class="nav-arrow"
-          >›</text
-        >
+        <image class="nav-icon" src="/assets/icons/review.png" />活动审核
+        <text wx:if="{{pendingReviewCount > 0}}" class="nav-badge">{{pendingReviewCount}}</text>
+        <text class="nav-arrow">›</text>
       </button>
       <button
         hover-class="button-hover"
@@ -28,36 +43,104 @@
         wx:if="{{capabilities.manageMembers}}"
         bindtap="goAdmin"
       >
-        <image class="nav-icon" src="/assets/icons/members.png" />成员管理<text class="nav-arrow"
-          >›</text
-        >
+        <image class="nav-icon" src="/assets/icons/members.png" />成员管理
+        <text class="nav-arrow">›</text>
       </button>
     </view>
 
-    <view class="card">
-      <view class="section-top"
-        ><view class="title">活动记录</view
-        ><text class="section-count">{{activities.length}} 条</text></view
+    <view class="segmented">
+      <view
+        class="seg-item {{statusFilter === 'all' ? 'active' : ''}}"
+        bindtap="onFilterChange"
+        data-filter="all"
       >
-      <view wx:if="{{loading && !activities.length}}" class="checking">正在加载活动…</view>
-      <view wx:elif="{{!activities.length}}" class="empty-state">
+        全部<text class="seg-count">{{filterCounts.all}}</text>
+      </view>
+      <view
+        class="seg-item {{statusFilter === 'open' ? 'active' : ''}}"
+        bindtap="onFilterChange"
+        data-filter="open"
+      >
+        进行中<text class="seg-count">{{filterCounts.open}}</text>
+      </view>
+      <view
+        class="seg-item {{statusFilter === 'pending' ? 'active' : ''}}"
+        bindtap="onFilterChange"
+        data-filter="pending"
+      >
+        待处理<text class="seg-count">{{filterCounts.pending}}</text>
+      </view>
+      <view
+        class="seg-item {{statusFilter === 'ended' ? 'active' : ''}}"
+        bindtap="onFilterChange"
+        data-filter="ended"
+      >
+        已完结<text class="seg-count">{{filterCounts.ended}}</text>
+      </view>
+    </view>
+
+    <view class="search-bar">
+      <text class="search-icon">⌕</text>
+      <input
+        class="search-input"
+        placeholder="搜索活动名称、地点、主办部门"
+        value="{{searchKeyword}}"
+        bindinput="onSearchInput"
+      />
+      <text wx:if="{{searchKeyword}}" class="search-clear" bindtap="onClearSearch">清空</text>
+    </view>
+
+    <block wx:if="{{loading && !activities.length}}">
+      <view class="skeleton-card">
+        <view class="skeleton-bar"></view>
+        <view class="skeleton-bar mid"></view>
+        <view class="skeleton-bar short"></view>
+      </view>
+      <view class="skeleton-card">
+        <view class="skeleton-bar"></view>
+        <view class="skeleton-bar mid"></view>
+        <view class="skeleton-bar short"></view>
+      </view>
+    </block>
+
+    <view wx:else class="card">
+      <view class="section-top">
+        <view class="title">活动记录</view>
+        <text class="section-count">{{filteredActivities.length}} 条</text>
+      </view>
+      <view wx:if="{{!filteredActivities.length}}" class="empty-state">
         <view class="empty-symbol" aria-hidden="true"></view>
-        <view class="empty-title">还没有活动记录</view>
-        <view class="empty-note"
-          >{{capabilities.manageActivities ? '在下方录入第一场活动，开始部门协作。' :
-          '行政提交活动后，会显示在这里。'}}</view
+        <view class="empty-title"
+          >{{activities.length ? '没有匹配的活动记录' : '还没有活动记录'}}</view
         >
+        <view class="empty-note">
+          {{activities.length ? '试试切换筛选条件或清除搜索关键字。' : capabilities.manageActivities
+          ? '点击右上角「新建活动」，开始部门协作。' : '行政提交活动后，会显示在这里。'}}
+        </view>
       </view>
       <view wx:else>
-        <view class="row" wx:for="{{activities}}" wx:key="_id">
+        <view class="row" wx:for="{{filteredActivities}}" wx:key="_id">
           <view class="row-info" bindtap="goDetail" data-id="{{item._id}}">
-            <view class="row-heading"
-              ><view class="row-name">{{item.name}}</view><text class="detail-arrow">›</text></view
+            <view class="row-heading">
+              <view class="row-name">{{item.name}}</view>
+              <text class="detail-arrow">›</text>
+            </view>
+            <view class="row-meta"
+              >{{item.time || '时间待定'}} · {{item.place || '地点待定'}}</view
             >
-            <view class="row-meta">{{item.time}} · {{item.place}}</view>
+            <view class="row-meta" wx:if="{{item.host || item.mediaRequirement}}">
+              {{item.host ? '主办：' + item.host : ''}}{{item.host && item.mediaRequirement ? ' · ' :
+              ''}}{{item.mediaRequirement ? '需求：' + item.mediaRequirement : ''}}
+            </view>
             <view class="badge-line">
               <text class="badge badge-{{item.reviewStatus}}">{{item.reviewLabel}}</text>
               <text class="badge badge-{{item.closeStatus}}">{{item.closeLabel}}</text>
+              <text wx:if="{{item.type === 'supplement'}}" class="badge badge-supplement"
+                >补充需求</text
+              >
+              <text wx:if="{{item.majorChangeStatus === 'major_change_pending'}}" class="badge badge-major"
+                >变更待复核</text
+              >
             </view>
           </view>
           <view class="row-actions">
@@ -138,237 +221,283 @@
       </view>
     </view>
 
-    <view class="card" wx:if="{{capabilities.manageActivities && majorEditingId}}">
-      <view class="section-top"
-        ><view class="title">重大变更复核</view
-        ><text class="badge badge-pending_review">待复核</text></view
-      >
-      <view class="desc">新约定确认前原生效要求保持不变；变更原因必填。</view>
-      <view class="field">
-        <view class="field-label">活动时间</view>
-        <view class="time-pickers">
-          <picker mode="date" value="{{majorTimeDate}}" bindchange="onPickMajorDate">
-            <view class="picker-value">{{majorTimeDate || '选择日期'}}</view>
-          </picker>
-          <picker mode="time" value="{{majorTimeClock}}" bindchange="onPickMajorTime">
-            <view class="picker-value">{{majorTimeClock || '选择时刻'}}</view>
-          </picker>
+    <!-- 新建 / 编辑活动底部抽屉 -->
+    <view
+      class="sheet-mask"
+      wx:if="{{capabilities.manageActivities && formOpen}}"
+      bindtap="onCloseForm"
+    >
+      <view class="sheet-panel" catchtap="noop">
+        <view class="sheet-handle"></view>
+        <view class="sheet-header">
+          <view class="sheet-title">{{editingId ? '编辑活动' : '新建活动'}}</view>
+          <button class="sheet-close" bindtap="onCloseForm">关闭</button>
+        </view>
+        <scroll-view class="sheet-body" scroll-y="true">
+          <view class="section-caption">整理活动信息，让后续拍摄安排更清楚。</view>
+          <view class="field">
+            <view class="field-label">活动名称<text class="field-note">必填</text></view>
+            <input
+              class="input {{errors.name ? 'input-invalid' : ''}}"
+              placeholder="为这场活动起个名称"
+              value="{{name}}"
+              data-field="name"
+              bindinput="onInput"
+            />
+            <view wx:if="{{errors.name}}" class="field-error">{{errors.name}}</view>
+          </view>
+          <view class="field">
+            <view class="field-label">活动形式<text class="field-note">必填</text></view>
+            <input
+              class="input {{errors.form ? 'input-invalid' : ''}}"
+              placeholder="例如现场拍摄、人物专访"
+              value="{{form}}"
+              data-field="form"
+              bindinput="onInput"
+            />
+            <view wx:if="{{errors.form}}" class="field-error">{{errors.form}}</view>
+          </view>
+          <view class="field">
+            <view class="field-label">活动时间<text class="field-note">必填</text></view>
+            <view class="time-pickers">
+              <picker mode="date" value="{{timeDate}}" bindchange="onPickDate">
+                <view class="picker-value {{errors.time ? 'input-invalid' : ''}}">
+                  {{timeDate || '选择日期'}}
+                </view>
+              </picker>
+              <picker mode="time" value="{{timeClock}}" bindchange="onPickTime">
+                <view class="picker-value {{errors.time ? 'input-invalid' : ''}}">
+                  {{timeClock || '选择时刻'}}
+                </view>
+              </picker>
+            </view>
+            <view wx:if="{{errors.time}}" class="field-error">{{errors.time}}</view>
+          </view>
+          <view class="field">
+            <view class="field-label">活动地点<text class="field-note">必填</text></view>
+            <input
+              class="input {{errors.place ? 'input-invalid' : ''}}"
+              placeholder="填写拍摄地点"
+              value="{{place}}"
+              data-field="place"
+              bindinput="onInput"
+            />
+            <view wx:if="{{errors.place}}" class="field-error">{{errors.place}}</view>
+          </view>
+          <view class="field">
+            <view class="field-label">主办部门<text class="field-note">必填</text></view>
+            <input
+              class="input {{errors.host ? 'input-invalid' : ''}}"
+              placeholder="填写主办部门"
+              value="{{host}}"
+              data-field="host"
+              bindinput="onInput"
+            />
+            <view wx:if="{{errors.host}}" class="field-error">{{errors.host}}</view>
+          </view>
+          <view class="field">
+            <view class="field-label">影像需求<text class="field-note">必填</text></view>
+            <input
+              class="input {{errors.mediaRequirement ? 'input-invalid' : ''}}"
+              placeholder="例如活动照片、现场视频"
+              value="{{mediaRequirement}}"
+              data-field="mediaRequirement"
+              bindinput="onInput"
+            />
+            <view wx:if="{{errors.mediaRequirement}}" class="field-error"
+              >{{errors.mediaRequirement}}</view
+            >
+          </view>
+          <view class="section-label">对接与交付 · 以下选填</view>
+          <view class="field">
+            <view class="field-label">外部对接信息</view>
+            <input
+              class="input"
+              placeholder="对接人及联系说明"
+              value="{{externalContact}}"
+              data-field="externalContact"
+              bindinput="onInput"
+            />
+          </view>
+          <view class="field">
+            <view class="field-label">拍摄重点</view>
+            <input
+              class="input"
+              placeholder="需要特别关注的环节或画面"
+              value="{{shootingFocus}}"
+              data-field="shootingFocus"
+              bindinput="onInput"
+            />
+          </view>
+          <view class="field">
+            <view class="field-label">素材用途</view>
+            <input
+              class="input"
+              placeholder="说明照片或视频的用途"
+              value="{{mediaUsage}}"
+              data-field="mediaUsage"
+              bindinput="onInput"
+            />
+          </view>
+          <view class="field">
+            <view class="field-label">交付截止</view>
+            <view class="deadline-row">
+              <input
+                class="input deadline-input"
+                placeholder="可输入或右侧选日期"
+                value="{{deliverDeadline}}"
+                data-field="deliverDeadline"
+                bindinput="onInput"
+              />
+              <picker
+                mode="date"
+                value="{{deliverDeadlineDate}}"
+                bindchange="onPickDeliverDeadline"
+              >
+                <view class="mini-btn mini-btn-primary">选日期</view>
+              </picker>
+            </view>
+          </view>
+          <view class="field">
+            <view class="field-label">附件说明</view>
+            <input
+              class="input"
+              placeholder="补充附件相关说明"
+              value="{{attachmentNote}}"
+              data-field="attachmentNote"
+              bindinput="onInput"
+            />
+          </view>
+        </scroll-view>
+        <view class="sheet-footer">
+          <button
+            hover-class="button-hover"
+            hover-start-time="0"
+            hover-stay-time="80"
+            class="btn"
+            type="primary"
+            loading="{{saving}}"
+            disabled="{{saving}}"
+            bindtap="onSave"
+          >
+            {{editingId ? '保存修改' : '创建活动'}}
+          </button>
         </view>
       </view>
-      <view class="field"
-        ><view class="field-label">活动地点</view
-        ><input
-          class="input"
-          placeholder="地点"
-          value="{{majorPlace}}"
-          data-field="majorPlace"
-          bindinput="onInput"
-      /></view>
-      <view class="field"
-        ><view class="field-label">活动形式</view
-        ><input
-          class="input"
-          placeholder="形式"
-          value="{{majorForm}}"
-          data-field="majorForm"
-          bindinput="onInput"
-      /></view>
-      <view class="field"
-        ><view class="field-label">影像需求</view
-        ><input
-          class="input"
-          placeholder="影像需求"
-          value="{{majorRequirement}}"
-          data-field="majorRequirement"
-          bindinput="onInput"
-      /></view>
-      <view class="field"
-        ><view class="field-label">交付截止</view
-        ><input
-          class="input"
-          placeholder="交付截止"
-          value="{{majorDeadline}}"
-          data-field="majorDeadline"
-          bindinput="onInput"
-      /></view>
-      <view class="field"
-        ><view class="field-label">变更原因<text class="field-note">必填</text></view
-        ><input
-          class="input"
-          placeholder="说明这次调整的原因"
-          value="{{majorReason}}"
-          data-field="majorReason"
-          bindinput="onInput"
-      /></view>
-      <button
-        hover-class="button-hover"
-        hover-start-time="0"
-        hover-stay-time="80"
-        class="btn"
-        type="primary"
-        bindtap="onSubmitMajorChange"
-      >
-        提交复核
-      </button>
-      <button
-        hover-class="button-hover"
-        hover-start-time="0"
-        hover-stay-time="80"
-        class="btn btn-plain"
-        bindtap="onCancelMajorChange"
-      >
-        取消
-      </button>
     </view>
 
-    <view class="card" id="activity-form" wx:if="{{capabilities.manageActivities}}">
-      <view class="title">{{editingId ? '编辑活动' : '新建活动'}}</view>
-      <view class="section-caption">整理活动信息，让后续拍摄安排更清楚。</view>
-      <view class="field"
-        ><view class="field-label">活动名称<text class="field-note">必填</text></view
-        ><input
-          class="input {{errors.name ? 'input-invalid' : ''}}"
-          placeholder="为这场活动起个名称"
-          value="{{name}}"
-          data-field="name"
-          bindinput="onInput"
-        /><view wx:if="{{errors.name}}" class="field-error">{{errors.name}}</view></view
-      >
-      <view class="field"
-        ><view class="field-label">活动形式<text class="field-note">必填</text></view
-        ><input
-          class="input {{errors.form ? 'input-invalid' : ''}}"
-          placeholder="例如现场拍摄"
-          value="{{form}}"
-          data-field="form"
-          bindinput="onInput"
-        /><view wx:if="{{errors.form}}" class="field-error">{{errors.form}}</view></view
-      >
-      <view class="field">
-        <view class="field-label">活动时间<text class="field-note">必填</text></view>
-        <view class="time-pickers">
-          <picker mode="date" value="{{timeDate}}" bindchange="onPickDate">
-            <view class="picker-value {{errors.time ? 'input-invalid' : ''}}">{{
-              timeDate || '选择日期'
-            }}</view>
-          </picker>
-          <picker mode="time" value="{{timeClock}}" bindchange="onPickTime">
-            <view class="picker-value {{errors.time ? 'input-invalid' : ''}}">{{
-              timeClock || '选择时刻'
-            }}</view>
-          </picker>
+    <!-- 重大变更复核底部抽屉 -->
+    <view
+      class="sheet-mask"
+      wx:if="{{capabilities.manageActivities && majorEditingId}}"
+      bindtap="onCancelMajorChange"
+    >
+      <view class="sheet-panel" catchtap="noop">
+        <view class="sheet-handle"></view>
+        <view class="sheet-header">
+          <view class="sheet-title">重大变更：{{majorActivityName}}</view>
+          <button class="sheet-close" bindtap="onCancelMajorChange">关闭</button>
         </view>
-        <view wx:if="{{errors.time}}" class="field-error">{{errors.time}}</view>
+        <scroll-view class="sheet-body" scroll-y="true">
+          <view class="warn-panel"
+            >新约定确认前原生效要求保持不变；修改「影像需求」或「交付截止」通过后，已完成任务需退回重审。</view
+          >
+          <view class="field">
+            <view class="field-label">活动时间</view>
+            <view class="time-pickers">
+              <picker mode="date" value="{{majorTimeDate}}" bindchange="onPickMajorDate">
+                <view class="picker-value">{{majorTimeDate || '选择日期'}}</view>
+              </picker>
+              <picker mode="time" value="{{majorTimeClock}}" bindchange="onPickMajorTime">
+                <view class="picker-value">{{majorTimeClock || '选择时刻'}}</view>
+              </picker>
+            </view>
+          </view>
+          <view class="field">
+            <view class="field-label">活动地点</view>
+            <input
+              class="input"
+              placeholder="地点"
+              value="{{majorPlace}}"
+              data-field="majorPlace"
+              bindinput="onInput"
+            />
+          </view>
+          <view class="field">
+            <view class="field-label">活动形式</view>
+            <input
+              class="input"
+              placeholder="形式"
+              value="{{majorForm}}"
+              data-field="majorForm"
+              bindinput="onInput"
+            />
+          </view>
+          <view class="field">
+            <view class="field-label">影像需求</view>
+            <input
+              class="input"
+              placeholder="影像需求"
+              value="{{majorRequirement}}"
+              data-field="majorRequirement"
+              bindinput="onInput"
+            />
+          </view>
+          <view class="field">
+            <view class="field-label">交付截止</view>
+            <view class="deadline-row">
+              <input
+                class="input deadline-input"
+                placeholder="交付截止"
+                value="{{majorDeadline}}"
+                data-field="majorDeadline"
+                bindinput="onInput"
+              />
+              <picker
+                mode="date"
+                value="{{majorDeadlineDate}}"
+                bindchange="onPickMajorDeadline"
+              >
+                <view class="mini-btn mini-btn-primary">选日期</view>
+              </picker>
+            </view>
+          </view>
+          <view class="field">
+            <view class="field-label">变更原因<text class="field-note">必填</text></view>
+            <input
+              class="input"
+              placeholder="说明这次调整的原因"
+              value="{{majorReason}}"
+              data-field="majorReason"
+              bindinput="onInput"
+            />
+          </view>
+        </scroll-view>
+        <view class="sheet-footer">
+          <button
+            hover-class="button-hover"
+            hover-start-time="0"
+            hover-stay-time="80"
+            class="btn"
+            type="primary"
+            loading="{{majorSaving}}"
+            disabled="{{majorSaving}}"
+            bindtap="onSubmitMajorChange"
+          >
+            提交复核
+          </button>
+        </view>
       </view>
-      <view class="field"
-        ><view class="field-label">活动地点<text class="field-note">必填</text></view
-        ><input
-          class="input {{errors.place ? 'input-invalid' : ''}}"
-          placeholder="填写拍摄地点"
-          value="{{place}}"
-          data-field="place"
-          bindinput="onInput"
-        /><view wx:if="{{errors.place}}" class="field-error">{{errors.place}}</view></view
-      >
-      <view class="field"
-        ><view class="field-label">主办部门<text class="field-note">必填</text></view
-        ><input
-          class="input {{errors.host ? 'input-invalid' : ''}}"
-          placeholder="填写主办部门"
-          value="{{host}}"
-          data-field="host"
-          bindinput="onInput"
-        /><view wx:if="{{errors.host}}" class="field-error">{{errors.host}}</view></view
-      >
-      <view class="field"
-        ><view class="field-label">影像需求<text class="field-note">必填</text></view
-        ><input
-          class="input {{errors.mediaRequirement ? 'input-invalid' : ''}}"
-          placeholder="例如活动照片、现场视频"
-          value="{{mediaRequirement}}"
-          data-field="mediaRequirement"
-          bindinput="onInput"
-        /><view wx:if="{{errors.mediaRequirement}}" class="field-error"
-          >{{errors.mediaRequirement}}</view
-        ></view
-      >
-      <view class="section-label">对接与交付 · 以下选填</view>
-      <view class="field"
-        ><view class="field-label">外部对接信息</view
-        ><input
-          class="input"
-          placeholder="对接人及联系说明"
-          value="{{externalContact}}"
-          data-field="externalContact"
-          bindinput="onInput"
-      /></view>
-      <view class="field"
-        ><view class="field-label">拍摄重点</view
-        ><input
-          class="input"
-          placeholder="需要特别关注的环节或画面"
-          value="{{shootingFocus}}"
-          data-field="shootingFocus"
-          bindinput="onInput"
-      /></view>
-      <view class="field"
-        ><view class="field-label">素材用途</view
-        ><input
-          class="input"
-          placeholder="说明照片或视频的用途"
-          value="{{mediaUsage}}"
-          data-field="mediaUsage"
-          bindinput="onInput"
-      /></view>
-      <view class="field"
-        ><view class="field-label">交付截止</view
-        ><input
-          class="input"
-          placeholder="填写期望交付时间"
-          value="{{deliverDeadline}}"
-          data-field="deliverDeadline"
-          bindinput="onInput"
-      /></view>
-      <view class="field"
-        ><view class="field-label">附件说明</view
-        ><input
-          class="input"
-          placeholder="补充附件相关说明"
-          value="{{attachmentNote}}"
-          data-field="attachmentNote"
-          bindinput="onInput"
-      /></view>
-
-      <button
-        hover-class="button-hover"
-        hover-start-time="0"
-        hover-stay-time="80"
-        class="btn"
-        type="primary"
-        loading="{{saving}}"
-        disabled="{{saving}}"
-        bindtap="onSave"
-      >
-        {{editingId ? '保存修改' : '创建活动'}}
-      </button>
-      <button
-        hover-class="button-hover"
-        hover-start-time="0"
-        hover-stay-time="80"
-        class="btn btn-plain"
-        wx:if="{{editingId}}"
-        bindtap="onNew"
-      >
-        取消编辑
-      </button>
     </view>
+
     <env-footer />
   </view>
 </block>
-<view wx:elif="{{sessionReady}}" class="page"
-  ><view class="card"
-    ><view class="title">无法进入此页面</view><view class="desc">{{accessMessage}}</view
-    ><button class="btn" bindtap="goHome">返回我的工作台</button></view
-  ></view
->
+<view wx:elif="{{sessionReady}}" class="page">
+  <view class="card">
+    <view class="title">无法进入此页面</view>
+    <view class="desc">{{accessMessage}}</view>
+    <button class="btn" bindtap="goHome">返回我的工作台</button>
+  </view>
+</view>
 <view wx:else class="page"><view class="checking">正在确认身份…</view></view>

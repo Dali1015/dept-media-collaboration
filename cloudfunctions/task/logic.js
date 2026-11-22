@@ -92,8 +92,16 @@ const actions = {
   /** VIEW-001、CL-010：按角色裁剪返回任务列表。 */
   'task.list': async (store, ctx, args) => {
     const filter = (args && args.filter) || {};
-    let tasks = await store.find('tasks', filter);
-    const activities = await store.find('activities', {});
+    const [rawTasks, activities, members, activePartList, pendingExitList, ownParticipants] =
+      await Promise.all([
+        store.find('tasks', filter),
+        store.find('activities', {}),
+        store.find('members', {}),
+        store.find('taskParticipants', { state: PARTICIPANT_STATE.ACTIVE }),
+        store.find('exitRequests', { status: EXIT_STATUS.PENDING }),
+        store.find('taskParticipants', { memberId: ctx.memberId })
+      ]);
+    let tasks = rawTasks;
     // F7（PM 11-03）：活动收尾状态（open/closed/cancelled），已取消与已结束同样处理。
     const activityStatus = {};
     activities.forEach((a) => {
@@ -104,6 +112,20 @@ const actions = {
       return st === ACTIVITY_CLOSE.CANCELLED || st === ACTIVITY_CLOSE.CLOSED;
     };
 
+    const memberNameMap = {};
+    members.forEach((m) => {
+      memberNameMap[m._id] = m.name || '';
+    });
+    const activeByTask = {};
+    activePartList.forEach((p) => {
+      const arr = activeByTask[p.taskId] || (activeByTask[p.taskId] = []);
+      if (arr.indexOf(p.memberId) < 0) arr.push(p.memberId);
+    });
+    const pendingExitByTask = {};
+    pendingExitList.forEach((r) => {
+      pendingExitByTask[r.taskId] = (pendingExitByTask[r.taskId] || 0) + 1;
+    });
+
     // 干事仅看开放及本人相关任务；行政/负责人看全量（CL-010、VIEW-001）。
     const roles = ctx.roles || [];
     const staffOnly =
@@ -111,9 +133,8 @@ const actions = {
       roles.indexOf(ROLES.IMAGE_DIRECTOR) < 0 &&
       roles.indexOf(ROLES.ADMIN_DEPARTMENT) < 0;
     if (staffOnly) {
-      const participants = await store.find('taskParticipants', { memberId: ctx.memberId });
       const ownTaskIds = {};
-      participants.forEach((p) => {
+      ownParticipants.forEach((p) => {
         ownTaskIds[p.taskId] = true;
       });
       // F7（PM 11-03）：活动已取消/已结束后，未认领的开放任务不再出现；本人参与过的任务（含已退出）仍可见，作为个人历史。
@@ -126,12 +147,9 @@ const actions = {
       );
     }
 
-    const ownParticipants = await store.find('taskParticipants', { memberId: ctx.memberId });
-    const pendingExits = await store.find('exitRequests', {
-      memberId: ctx.memberId,
-      status: EXIT_STATUS.PENDING
-    });
+    const pendingExits = pendingExitList.filter((r) => r.memberId === ctx.memberId);
     const director = roles.indexOf(ROLES.IMAGE_DIRECTOR) >= 0;
+    const office = roles.indexOf(ROLES.ADMIN_DEPARTMENT) >= 0;
     const staff = roles.indexOf(ROLES.IMAGE_STAFF) >= 0;
     tasks.sort(newestFirst);
     const cropped = tasks
@@ -149,12 +167,22 @@ const actions = {
         const published = t.publishStatus === TASK_PUBLISH.PUBLISHED;
         const editable = open && published && t.status !== TASK_EXEC.DONE;
         const owner = active && t.deliverOwnerId === ctx.memberId;
-        return {
-          ...doc,
+        const activeIds = Array.isArray(t.activeParticipantMemberIds)
+          ? t.activeParticipantMemberIds
+          : activeByTask[t._id] || [];
+        const draftEditable =
+          director &&
+          open &&
+          t.publishStatus === TASK_PUBLISH.DRAFT &&
+          a.majorChangeStatus !== MAJOR_CHANGE.PENDING;
+        const extra = {
           activityName: a ? a.name : '',
           activityStatus: activityStatus[t.activityId] || ACTIVITY_CLOSE.OPEN,
           // 兼容字段（F7 首版），与 activityStatus === 'cancelled' 等价。
           activityCancelled: activityStatus[t.activityId] === ACTIVITY_CLOSE.CANCELLED,
+          activeCount: activeIds.length,
+          deliverOwnerName: t.deliverOwnerId ? memberNameMap[t.deliverOwnerId] || '' : '',
+          participantNames: activeIds.map((id) => memberNameMap[id]).filter(Boolean),
           viewer: {
             isParticipant: active,
             isDeliverOwner: owner,
@@ -163,9 +191,11 @@ const actions = {
               editable &&
               t.mode === TASK_MODE.OPEN_CLAIM &&
               !active &&
-              (!Array.isArray(t.activeParticipantMemberIds) ||
-                t.activeParticipantMemberIds.length < t.quota),
+              activeIds.length < t.quota,
             canAssign: director && editable,
+            canRemoveMember: director && editable && activeIds.length > 0,
+            canEditDraft: draftEditable,
+            canDeleteDraft: draftEditable,
             canAddToScope:
               director &&
               open &&
@@ -183,6 +213,16 @@ const actions = {
             canAppendHistorical: director && !!a && a.closeStatus !== ACTIVITY_CLOSE.OPEN
           }
         };
+        if (director || office) {
+          extra.activeParticipants = activeIds.map((id) => ({
+            memberId: id,
+            name: memberNameMap[id] || ''
+          }));
+        }
+        if (director) {
+          extra.pendingExitCount = pendingExitByTask[t._id] || 0;
+        }
+        return { ...doc, ...extra };
       })
       .filter((t) => t != null);
     return { tasks: cropped };
@@ -238,6 +278,87 @@ const actions = {
       });
     });
     return { taskId };
+  },
+
+  /** 编辑尚未发布的草稿任务（仅负责人；已发布任务应走范围变更）。 */
+  'task.updateDraft': async (store, ctx, args) => {
+    const { taskId, name, category, deliverables, mode, quota } = args || {};
+    if (!taskId) fail(CODES.GEN_INVALID, 'taskId required');
+    if (!name) fail(CODES.GEN_INVALID, 'name required');
+    if (!validCategory(category)) fail(CODES.GEN_INVALID, 'invalid category');
+    if (!validDeliverables(deliverables)) fail(CODES.GEN_INVALID, 'invalid deliverables');
+    const m = mode === undefined ? TASK_MODE.ASSIGNED : mode;
+    if (!validMode(m)) fail(CODES.GEN_INVALID, 'invalid mode');
+    const q = quota === undefined ? 1 : quota;
+    if (!validQuota(q)) fail(CODES.GEN_INVALID, 'invalid quota');
+
+    await store.runTransaction(async (tx) => {
+      const t = await tx.get('tasks', taskId);
+      if (!t) fail(CODES.GEN_INVALID, 'task not found');
+      if (t.publishStatus !== TASK_PUBLISH.DRAFT) {
+        fail(CODES.TASK_BAD_STATE, 'only draft task can be updated');
+      }
+      const a = await tx.get('activities', t.activityId);
+      if (!a) fail(CODES.GEN_INVALID, 'activity not found');
+      assertAcceptedOpen(a);
+      assertNoPendingMajorChange(a);
+
+      const before = {
+        name: t.name,
+        category: t.category,
+        deliverables: t.deliverables,
+        mode: t.mode,
+        quota: t.quota
+      };
+      const patch = { name, category, deliverables, mode: m, quota: q };
+      await tx.update('tasks', taskId, patch);
+      await writeAudit(tx, {
+        actorId: ctx.memberId,
+        roleAtOp: ctx.roles,
+        type: 'task_update_draft',
+        objectType: 'task',
+        objectId: taskId,
+        result: 'success',
+        before,
+        after: patch
+      });
+    });
+    return { taskId };
+  },
+
+  /** 删除尚未发布的草稿任务，并从活动 requiredTaskIds 中清理。 */
+  'task.deleteDraft': async (store, ctx, args) => {
+    const { taskId } = args || {};
+    if (!taskId) fail(CODES.GEN_INVALID, 'taskId required');
+
+    await store.runTransaction(async (tx) => {
+      const t = await tx.get('tasks', taskId);
+      if (!t) fail(CODES.GEN_INVALID, 'task not found');
+      if (t.publishStatus !== TASK_PUBLISH.DRAFT) {
+        fail(CODES.TASK_BAD_STATE, 'only draft task can be deleted');
+      }
+      const a = await tx.get('activities', t.activityId);
+      if (!a) fail(CODES.GEN_INVALID, 'activity not found');
+      assertAcceptedOpen(a);
+      assertNoPendingMajorChange(a);
+
+      await tx.remove('tasks', taskId);
+      if (Array.isArray(a.requiredTaskIds) && a.requiredTaskIds.indexOf(taskId) >= 0) {
+        await tx.update('activities', t.activityId, {
+          requiredTaskIds: without(a.requiredTaskIds, taskId)
+        });
+      }
+      await writeAudit(tx, {
+        actorId: ctx.memberId,
+        roleAtOp: ctx.roles,
+        type: 'task_delete_draft',
+        objectType: 'task',
+        objectId: taskId,
+        result: 'success',
+        before: { activityId: t.activityId, name: t.name, publishStatus: t.publishStatus }
+      });
+    });
+    return { deleted: true };
   },
 
   /** TASK-010、CLOSE-001/004、CL-001：事务内一次性发布完整必要集合，记录 firstPublishedAt。 */

@@ -99,6 +99,7 @@
   border-radius: 50%;
   font-size: 48rpx;
   margin-bottom: 28rpx;
+  box-shadow: 0 0 0 10rpx rgba(0, 102, 214, 0.08);
 }
 .legacy-section {
   border-top: 1rpx solid var(--separator);

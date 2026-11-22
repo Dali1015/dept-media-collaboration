@@ -80,19 +80,53 @@ const actions = {
   /** R10：提交版本查询（含最终提交的贡献快照），供负责人从列表选择审核。 */
   'delivery.listSubmissions': async (store, ctx, args) => {
     const filter = (args && args.filter) || {};
-    const items = await store.find('submissions', filter);
-    const tasks = await store.find('tasks', {});
+    const [items, tasks, activities, members] = await Promise.all([
+      store.find('submissions', filter),
+      store.find('tasks', {}),
+      store.find('activities', {}),
+      store.find('members', {})
+    ]);
     const taskMap = {};
     tasks.forEach((t) => {
       taskMap[t._id] = t;
     });
+    const actMap = {};
+    activities.forEach((a) => {
+      actMap[a._id] = a;
+    });
+    const memberMap = {};
+    members.forEach((m) => {
+      memberMap[m._id] = m.name || '';
+    });
     const out = items
       .map((s) => cropDoc(ctx.roles, OBJECTS.SUBMISSION, s))
       .filter((s) => s != null)
-      .map((s) => ({
-        ...s,
-        taskName: taskMap[s.taskId] ? taskMap[s.taskId].name : null
-      }));
+      .map((s) => {
+        const task = taskMap[s.taskId];
+        const act = task ? actMap[task.activityId] : null;
+        let content = s.content;
+        if (content && Array.isArray(content.contributions)) {
+          content = {
+            ...content,
+            contributions: content.contributions.map((c) => ({
+              ...c,
+              contributorName: memberMap[c.contributorId] || ''
+            }))
+          };
+        }
+        return {
+          ...s,
+          content,
+          taskName: task ? task.name : null,
+          activityName: act ? act.name : '',
+          taskCategory: task ? task.category : '',
+          taskDeliverables: task ? task.deliverables || [] : [],
+          needsTeacherReview: task ? hasEditedVideo(task) : false,
+          submittedByName: s.submittedById ? memberMap[s.submittedById] || '' : '',
+          contributorName: s.contributorId ? memberMap[s.contributorId] || '' : '',
+          reviewByName: s.reviewBy ? memberMap[s.reviewBy] || '' : ''
+        };
+      });
     out.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
     return { submissions: out };
   },

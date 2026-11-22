@@ -791,3 +791,96 @@ describe('CR-004 范围新增通知只含开放认领任务', () => {
     expect(added.map((n) => n.recipientId).sort()).toEqual(['staff', 'staff2']);
   });
 });
+
+describe('草稿任务编辑/删除与列表参与者详情增强', () => {
+  test('负责人可修改与删除草稿任务，删除同时清理活动 requiredTaskIds', async () => {
+    const store = seed();
+    const t1 = await create(store, '初版草稿', 'open_claim');
+    await runAction(taskActions, store, 'director-openid', 'task.updateDraft', {
+      taskId: t1,
+      name: '新版草稿',
+      category: 'video',
+      deliverables: ['raw_video'],
+      mode: 'assigned',
+      quota: 3
+    });
+    const updated = await store.get('tasks', t1);
+    expect(updated).toMatchObject({
+      name: '新版草稿',
+      category: 'video',
+      deliverables: ['raw_video'],
+      mode: 'assigned',
+      quota: 3
+    });
+
+    await runAction(taskActions, store, 'director-openid', 'task.deleteDraft', { taskId: t1 });
+    expect(await store.get('tasks', t1)).toBeNull();
+    expect((await store.get('activities', 'act1')).requiredTaskIds).not.toContain(t1);
+  });
+
+  test('已发布任务禁止 updateDraft/deleteDraft；非负责人操作报 AUTH_DENIED', async () => {
+    const store = seed();
+    const t1 = await create(store, '草稿', 'open_claim');
+    await expect(
+      runAction(taskActions, store, 'staff-openid', 'task.updateDraft', {
+        taskId: t1,
+        name: '改名',
+        category: 'photo',
+        deliverables: ['photo'],
+        mode: 'open_claim',
+        quota: 1
+      })
+    ).rejects.toMatchObject({ code: 'AUTH_DENIED' });
+    await expect(
+      runAction(taskActions, store, 'admin-openid', 'task.deleteDraft', { taskId: t1 })
+    ).rejects.toMatchObject({ code: 'AUTH_DENIED' });
+
+    await runAction(taskActions, store, 'director-openid', 'task.publishFirstFullSet', {
+      activityId: 'act1',
+      taskIds: [t1]
+    });
+    await expect(
+      runAction(taskActions, store, 'director-openid', 'task.updateDraft', {
+        taskId: t1,
+        name: '改名',
+        category: 'photo',
+        deliverables: ['photo'],
+        mode: 'open_claim',
+        quota: 1
+      })
+    ).rejects.toMatchObject({ code: 'TASK_BAD_STATE' });
+    await expect(
+      runAction(taskActions, store, 'director-openid', 'task.deleteDraft', { taskId: t1 })
+    ).rejects.toMatchObject({ code: 'TASK_BAD_STATE' });
+  });
+
+  test('task.list 返回活跃人数、责任人姓名与参与者姓名，纯干事不暴露 activeParticipants', async () => {
+    const store = seed();
+    const t1 = await create(store, '主舞台摄影', 'open_claim', { quota: 2 });
+    await runAction(taskActions, store, 'director-openid', 'task.publishFirstFullSet', {
+      activityId: 'act1',
+      taskIds: [t1]
+    });
+    await runAction(taskActions, store, 'director-openid', 'task.assignParticipant', {
+      taskId: t1,
+      memberId: 'staff',
+      asDeliverOwner: true
+    });
+
+    const byDirector = await runAction(taskActions, store, 'director-openid', 'task.list', {});
+    expect(byDirector.tasks[0]).toMatchObject({
+      activeCount: 1,
+      deliverOwnerName: '干事',
+      participantNames: ['干事']
+    });
+    expect(byDirector.tasks[0].activeParticipants).toEqual([{ memberId: 'staff', name: '干事' }]);
+
+    const byStaff = await runAction(taskActions, store, 'staff-openid', 'task.list', {});
+    expect(byStaff.tasks[0]).toMatchObject({
+      activeCount: 1,
+      deliverOwnerName: '干事',
+      participantNames: ['干事']
+    });
+    expect(byStaff.tasks[0].activeParticipants).toBeUndefined();
+  });
+});

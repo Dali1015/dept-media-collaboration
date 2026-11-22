@@ -1,25 +1,28 @@
 .hero .page-title {
-  font-size: 52rpx;
+  font-size: 50rpx;
   line-height: 1.25;
 }
 .row {
   flex-direction: row;
   align-items: flex-start;
   gap: 24rpx;
-  padding: 24rpx 0;
+  padding: 22rpx 0;
 }
 .label {
   font-size: 25rpx;
   color: var(--label-secondary);
-  max-width: 45%;
+  max-width: 40%;
   word-break: break-all;
 }
 .value {
   margin-left: auto;
   text-align: right;
-  max-width: 60%;
+  max-width: 65%;
   font-size: 26rpx;
   word-break: break-all;
+}
+.right-chips {
+  justify-content: flex-end;
 }
 .hint {
   padding: 16rpx 0;
@@ -41,7 +44,7 @@
 }
 .frame-desc {
   font-size: 26rpx;
-  margin-top: 12rpx;
+  margin-top: 10rpx;
   line-height: 1.7;
   color: var(--label-secondary);
   word-break: break-all;
@@ -50,12 +53,12 @@
   display: flex;
   flex-wrap: wrap;
   gap: 16rpx;
-  margin-top: 22rpx;
+  margin-top: 20rpx;
 }
 .sample,
 .sample-broken {
   width: 100%;
-  height: 300rpx;
+  height: 320rpx;
   border-radius: 18rpx;
   background: var(--surface);
 }
@@ -72,12 +75,12 @@
 .sample-note {
   font-size: 23rpx;
   color: var(--label-secondary);
-  margin-top: 16rpx;
+  margin-top: 14rpx;
   line-height: 1.6;
 }
 .check-title {
-  margin-top: 36rpx;
-  padding-top: 32rpx;
+  margin-top: 32rpx;
+  padding-top: 28rpx;
   border-top: 1rpx solid var(--separator);
   font-size: 30rpx;
   font-weight: 600;
@@ -95,7 +98,7 @@
   display: flex;
   align-items: center;
   min-height: 48px;
-  padding: 24rpx 0;
+  padding: 22rpx 0;
   font-size: 27rpx;
   line-height: 1.6;
   border-bottom: 1rpx solid var(--separator);
@@ -126,4 +129,19 @@
 }
 .check-row.readonly .checkbox {
   border-style: dashed;
+}
+.check-summary-item {
+  padding: 18rpx 0;
+  border-bottom: 1rpx solid var(--separator);
+}
+.check-summary-item:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+.summary-name {
+  font-size: 27rpx;
+  font-weight: 500;
+}
+.summary-track {
+  margin-top: 12rpx;
 }

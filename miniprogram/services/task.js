@@ -15,6 +15,16 @@ function createTask(payload) {
   return callFunction('task', 'task.createTask', payload);
 }
 
+/** 更新草稿任务（仅未发布草稿）。 */
+function updateDraft(taskId, payload) {
+  return callFunction('task', 'task.updateDraft', Object.assign({ taskId }, payload || {}));
+}
+
+/** 删除草稿任务（仅未发布草稿）。 */
+function deleteDraft(taskId) {
+  return callFunction('task', 'task.deleteDraft', { taskId });
+}
+
 /** 首次完整发布：一次发布完整必要集合。 */
 function publishFirstFullSet(activityId, taskIds) {
   return callFunction('task', 'task.publishFirstFullSet', { activityId, taskIds });
@@ -38,6 +48,8 @@ function adjustParticipant(taskId, opts) {
 module.exports = {
   listTasks,
   createTask,
+  updateDraft,
+  deleteDraft,
   publishFirstFullSet,
   changeScope,
   assignParticipant,

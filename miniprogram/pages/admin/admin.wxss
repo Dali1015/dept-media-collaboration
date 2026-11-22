@@ -1,16 +1,16 @@
 .desc {
-  margin-top: -8rpx;
-  margin-bottom: 24rpx;
+  margin-top: -6rpx;
+  margin-bottom: 20rpx;
 }
 .department-label,
 .roles-label {
-  margin-top: 28rpx;
+  margin-top: 24rpx;
 }
 .role-item {
   display: flex;
   align-items: center;
-  min-height: 48px;
-  padding: 18rpx 20rpx;
+  min-height: 46px;
+  padding: 16rpx 20rpx;
   border-radius: 18rpx;
   background: var(--surface-secondary);
   font-size: 27rpx;
@@ -20,25 +20,80 @@
   margin-right: 12rpx;
 }
 .application-row {
-  padding: 24rpx 0;
+  padding: 22rpx 0;
   border-bottom: 1rpx solid var(--separator);
 }
 .application-select {
   display: flex;
   align-items: center;
-  min-height: 48px;
+  min-height: 46px;
   gap: 16rpx;
 }
-.application-info { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.application-tools { display: flex; align-items: center; gap: 16rpx; margin-top: 12rpx; }
-.link-picker { flex: 1; min-width: 0; }
-.link-value { font-size: 25rpx; overflow-wrap: anywhere; }
-.link-hint { display: block; font-size: 22rpx; color: var(--label-secondary); margin-top: 4rpx; }
-.approval-panel { margin-top: 32rpx; padding-top: 28rpx; border-top: 1rpx solid var(--separator); }
-.approval-note { margin-top: 24rpx; }
-.empty-queue { padding: 32rpx 0 12rpx; color: var(--label-secondary); }
-.empty-queue .desc { margin: 12rpx 0 0; }
-.create-toggle { margin-bottom: 28rpx; }
+.application-info {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.application-tools {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin-top: 12rpx;
+}
+.link-picker {
+  flex: 1;
+  min-width: 0;
+}
+.link-value {
+  font-size: 25rpx;
+  overflow-wrap: anywhere;
+}
+.link-hint {
+  display: block;
+  font-size: 22rpx;
+  color: var(--label-secondary);
+  margin-top: 4rpx;
+}
+.approval-panel {
+  margin-top: 28rpx;
+  padding-top: 24rpx;
+  border-top: 1rpx solid var(--separator);
+}
+.approval-note {
+  margin-top: 20rpx;
+}
+.empty-queue {
+  padding: 28rpx 0 12rpx;
+  color: var(--label-secondary);
+}
+.empty-queue .desc {
+  margin: 12rpx 0 0;
+}
+.create-toggle {
+  margin-bottom: 24rpx;
+}
+.member-line {
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+}
+.member-avatar {
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 28rpx;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.member-avatar.muted-avatar {
+  background: var(--surface-secondary);
+  color: var(--label-tertiary);
+}
 .disabled-tag {
   font-size: 22rpx;
   margin-left: 12rpx;

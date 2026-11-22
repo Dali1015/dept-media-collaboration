@@ -17,6 +17,12 @@ function splitTime(value) {
   return matched ? { date: matched[1], clock: matched[2] } : { date: '', clock: '' };
 }
 
+function splitDate(value) {
+  const text = (value || '').trim();
+  const matched = text.match(/^(\d{4}-\d{2}-\d{2})/);
+  return matched ? matched[1] : '';
+}
+
 function composeTime(date, clock) {
   return date && clock ? date + ' ' + clock : '';
 }
@@ -34,12 +40,52 @@ function friendly(code) {
   return map[code] || '操作失败，请重试';
 }
 
+function isPendingItem(a) {
+  return (
+    a.closeStatus === 'open' &&
+    (['draft', 'pending_review', 'need_more', 'rejected'].indexOf(a.reviewStatus) >= 0 ||
+      a.majorChangeStatus === 'major_change_pending')
+  );
+}
+
+function computeFiltered(activities, statusFilter, searchKeyword) {
+  const kw = (searchKeyword || '').trim().toLowerCase();
+  const counts = {
+    all: activities.length,
+    open: 0,
+    pending: 0,
+    ended: 0
+  };
+  activities.forEach((a) => {
+    if (a.closeStatus === 'open') counts.open += 1;
+    else counts.ended += 1;
+    if (isPendingItem(a)) counts.pending += 1;
+  });
+  const filteredActivities = activities.filter((a) => {
+    if (statusFilter === 'open' && a.closeStatus !== 'open') return false;
+    if (statusFilter === 'pending' && !isPendingItem(a)) return false;
+    if (statusFilter === 'ended' && a.closeStatus === 'open') return false;
+    if (!kw) return true;
+    return [a.name, a.place, a.host, a.mediaRequirement].some(
+      (f) => f && String(f).toLowerCase().indexOf(kw) >= 0
+    );
+  });
+  return { filterCounts: counts, filteredActivities };
+}
+
 Page(
   session.withGuard('viewActivities', {
     data: {
       loading: false,
       saving: false,
+      majorSaving: false,
+      formOpen: false,
+      statusFilter: 'all',
+      searchKeyword: '',
+      filterCounts: { all: 0, open: 0, pending: 0, ended: 0 },
+      pendingReviewCount: 0,
       activities: [],
+      filteredActivities: [],
       // 表单（新建或编辑共用）
       editingId: '',
       name: '',
@@ -50,6 +96,7 @@ Page(
       mediaRequirement: '',
       shootingFocus: '',
       deliverDeadline: '',
+      deliverDeadlineDate: '',
       externalContact: '',
       mediaUsage: '',
       attachmentNote: '',
@@ -60,6 +107,7 @@ Page(
       errors: {},
       // R17：重大变更复核表单（仅可改需复核的字段）
       majorEditingId: '',
+      majorActivityName: '',
       majorTime: '',
       majorTimeDate: '',
       majorTimeClock: '',
@@ -67,11 +115,39 @@ Page(
       majorForm: '',
       majorRequirement: '',
       majorDeadline: '',
+      majorDeadlineDate: '',
       majorReason: ''
     },
 
     onShow() {
       return this.load();
+    },
+
+    onPullDownRefresh() {
+      return this.load().finally(() => wx.stopPullDownRefresh());
+    },
+
+    noop() {},
+
+    applyView(activities, statusFilter, searchKeyword) {
+      const filter = statusFilter !== undefined ? statusFilter : this.data.statusFilter;
+      const kw = searchKeyword !== undefined ? searchKeyword : this.data.searchKeyword;
+      const { filterCounts, filteredActivities } = computeFiltered(activities, filter, kw);
+      const pendingReviewCount = activities.filter(
+        (a) =>
+          (a.type !== 'supplement' &&
+            a.closeStatus === 'open' &&
+            a.reviewStatus === 'pending_review') ||
+          a.majorChangeStatus === 'major_change_pending'
+      ).length;
+      this.setData({
+        activities,
+        statusFilter: filter,
+        searchKeyword: kw,
+        filterCounts,
+        filteredActivities,
+        pendingReviewCount
+      });
     },
 
     async load() {
@@ -83,13 +159,25 @@ Page(
           reviewLabel: REVIEW_LABELS[a.reviewStatus] || a.reviewStatus,
           closeLabel: CLOSE_LABELS[a.closeStatus] || a.closeStatus
         }));
-
-        this.setData({ activities });
+        this.applyView(activities);
       } catch (e) {
         wx.showToast({ title: friendly(e.code), icon: 'none' });
       } finally {
         this.setData({ loading: false });
       }
+    },
+
+    onFilterChange(e) {
+      const filter = e.currentTarget.dataset.filter || 'all';
+      this.applyView(this.data.activities, filter, this.data.searchKeyword);
+    },
+
+    onSearchInput(e) {
+      this.applyView(this.data.activities, this.data.statusFilter, e.detail.value || '');
+    },
+
+    onClearSearch() {
+      this.applyView(this.data.activities, this.data.statusFilter, '');
     },
 
     onInput(e) {
@@ -113,6 +201,11 @@ Page(
       if (this.data.errors.time) this.setData({ 'errors.time': '' });
     },
 
+    onPickDeliverDeadline(e) {
+      const val = e.detail.value;
+      this.setData({ deliverDeadlineDate: val, deliverDeadline: val });
+    },
+
     onPickMajorDate(e) {
       const majorTimeDate = e.detail.value;
       this.setData({
@@ -129,8 +222,14 @@ Page(
       });
     },
 
+    onPickMajorDeadline(e) {
+      const val = e.detail.value;
+      this.setData({ majorDeadlineDate: val, majorDeadline: val });
+    },
+
     resetForm() {
       this.setData({
+        formOpen: false,
         editingId: '',
         name: '',
         form: '',
@@ -140,6 +239,7 @@ Page(
         mediaRequirement: '',
         shootingFocus: '',
         deliverDeadline: '',
+        deliverDeadlineDate: '',
         externalContact: '',
         mediaUsage: '',
         attachmentNote: '',
@@ -147,6 +247,15 @@ Page(
         timeClock: '',
         errors: {}
       });
+    },
+
+    onOpenCreate() {
+      this.resetForm();
+      this.setData({ formOpen: true });
+    },
+
+    onCloseForm() {
+      this.resetForm();
     },
 
     onNew() {
@@ -159,6 +268,7 @@ Page(
       if (!a) return;
       const timeParts = splitTime(a.time);
       this.setData({
+        formOpen: true,
         editingId: id,
         name: a.name || '',
         form: a.form || '',
@@ -170,6 +280,7 @@ Page(
         mediaRequirement: a.mediaRequirement || '',
         shootingFocus: a.shootingFocus || '',
         deliverDeadline: a.deliverDeadline || '',
+        deliverDeadlineDate: splitDate(a.deliverDeadline),
         externalContact: a.externalContact || '',
         mediaUsage: a.mediaUsage || '',
         attachmentNote: a.attachmentNote || '',
@@ -244,6 +355,7 @@ Page(
       const timeParts = splitTime(a.time);
       this.setData({
         majorEditingId: id,
+        majorActivityName: a.name || '',
         majorTime: a.time || '',
         majorTimeDate: timeParts.date,
         majorTimeClock: timeParts.clock,
@@ -251,15 +363,17 @@ Page(
         majorForm: a.form || '',
         majorRequirement: a.mediaRequirement || '',
         majorDeadline: a.deliverDeadline || '',
+        majorDeadlineDate: splitDate(a.deliverDeadline),
         majorReason: ''
       });
     },
 
     onCancelMajorChange() {
-      this.setData({ majorEditingId: '', majorReason: '' });
+      this.setData({ majorEditingId: '', majorActivityName: '', majorReason: '' });
     },
 
     async onSubmitMajorChange() {
+      if (this.data.majorSaving) return;
       const d = this.data;
       const a = d.activities.find((x) => x._id === d.majorEditingId);
       if (!a) return;
@@ -289,13 +403,16 @@ Page(
         wx.showToast({ title: '未修改任何字段', icon: 'none' });
         return;
       }
+      this.setData({ majorSaving: true });
       try {
         await activitySvc.submitMajorChange(d.majorEditingId, before, after, reason);
         wx.showToast({ title: '已提交复核', icon: 'success' });
-        this.setData({ majorEditingId: '', majorReason: '' });
+        this.setData({ majorEditingId: '', majorActivityName: '', majorReason: '' });
         this.load();
       } catch (err) {
         wx.showToast({ title: friendly(err.code), icon: 'none' });
+      } finally {
+        this.setData({ majorSaving: false });
       }
     },
 

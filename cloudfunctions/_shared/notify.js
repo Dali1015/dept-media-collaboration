@@ -30,6 +30,7 @@ async function writeNotify(store, { eventId, recipients, type, summary }) {
       recipientId,
       type,
       summary: summary || {},
+      read: false,
       createdAt: new Date()
     });
     created.push(doc);

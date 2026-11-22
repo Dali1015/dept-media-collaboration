@@ -22,6 +22,36 @@ const TYPE_LABELS = {
   progress_anomaly: '进度异常'
 };
 
+function toneOf(n) {
+  const type = n.type;
+  const s = n.summary || {};
+  const outcome = s.decision || s.result || s.conclusion;
+  if (type === 'activity_cancelled') return 'danger';
+  if (outcome === 'reject' || outcome === 'rejected' || outcome === 'failed') return 'danger';
+  if (outcome === 'need_more') return 'warning';
+  if (
+    outcome === 'accept' ||
+    outcome === 'approved' ||
+    outcome === 'approve' ||
+    outcome === 'passed'
+  )
+    return 'success';
+  if (['join_approved', 'task_claimed', 'task_published'].indexOf(type) >= 0) return 'success';
+  if (
+    [
+      'join_pending',
+      'activity_submitted',
+      'major_change_requested',
+      'exit_requested',
+      'supplement_created',
+      'progress_anomaly',
+      'task_adjusted'
+    ].indexOf(type) >= 0
+  )
+    return 'warning';
+  return 'info';
+}
+
 function pad(n) {
   return n < 10 ? '0' + n : '' + n;
 }
@@ -50,7 +80,9 @@ function summarize(s) {
     need_more: '请补充信息',
     approve: '已通过',
     approved: '已批准',
-    rejected: '未通过'
+    rejected: '未通过',
+    passed: '终审通过',
+    failed: '终审未通过'
   };
   return [
     s.taskName || s.activityName || (s.taskId ? '相关任务' : s.activityId ? '相关活动' : ''),
@@ -65,11 +97,36 @@ function summarize(s) {
     .join(' · ');
 }
 
+function canNavigate(n, caps) {
+  const s = n.summary || {};
+  if (n.type === 'join_pending') return !!caps.manageMembers;
+  if (n.type === 'activity_submitted' || n.type === 'major_change_requested')
+    return !!(caps.reviewActivities || (caps.viewActivities && s.activityId));
+  if (n.type === 'supplement_created') return !!(caps.manageTasks && s.activityId);
+  if (
+    [
+      'activity_reviewed',
+      'major_change_reviewed',
+      'activity_cancelled',
+      'supplement_accepted'
+    ].indexOf(n.type) >= 0
+  ) {
+    return !!((caps.viewActivities && s.activityId) || caps.viewTasks);
+  }
+  if (['deliverable_reviewed', 'teacher_reviewed', 'progress_anomaly'].indexOf(n.type) >= 0) {
+    return !!(caps.viewDelivery || s.taskId);
+  }
+  return !!(s.taskId || (Array.isArray(s.taskIds) && s.taskIds.length) || caps.viewTasks);
+}
+
 Page(
   session.withGuard('viewNotifications', {
     data: {
       loading: false,
-      items: []
+      filter: 'all',
+      unreadCount: 0,
+      items: [],
+      filteredItems: []
     },
 
     onShow() {
@@ -77,24 +134,125 @@ Page(
     },
 
     onPullDownRefresh() {
-      this.load().finally(() => wx.stopPullDownRefresh());
+      return this.load().finally(() => wx.stopPullDownRefresh());
+    },
+
+    applyView(items, filterArg) {
+      const filter = filterArg !== undefined ? filterArg : this.data.filter;
+      const unreadCount = items.filter((n) => !n.read).length;
+      const filteredItems = filter === 'unread' ? items.filter((n) => !n.read) : items;
+      this.setData({ items, filter, unreadCount, filteredItems });
+      session.setUnreadCount(unreadCount);
     },
 
     async load() {
       this.setData({ loading: true });
       try {
         const res = await notificationSvc.listNotifications();
+        const caps = this.data.capabilities || {};
         const items = (res.items || []).map((n) => ({
           ...n,
+          read: !!n.read,
           typeLabel: TYPE_LABELS[n.type] || n.type,
+          tone: toneOf(n),
           timeLabel: formatTime(n.createdAt),
-          summaryText: summarize(n.summary)
+          summaryText: summarize(n.summary),
+          canJump: canNavigate(n, caps)
         }));
-        this.setData({ items });
+        this.applyView(items);
       } catch (e) {
         wx.showToast({ title: '加载失败，请重试', icon: 'none' });
       } finally {
         this.setData({ loading: false });
+      }
+    },
+
+    onFilterChange(e) {
+      this.applyView(this.data.items, e.currentTarget.dataset.filter || 'all');
+    },
+
+    async onMarkAllRead() {
+      if (!this.data.unreadCount) return;
+      const updated = this.data.items.map((n) => ({ ...n, read: true }));
+      this.applyView(updated);
+      try {
+        await notificationSvc.markAllRead();
+        wx.showToast({ title: '已全部设为已读', icon: 'success' });
+      } catch (e) {
+        this.load();
+      }
+    },
+
+    onTapNotice(e) {
+      const id = e.currentTarget.dataset.id;
+      const item = this.data.items.find((n) => n._id === id);
+      if (!item) return;
+
+      if (!item.read) {
+        const nextItems = this.data.items.map((n) => (n._id === id ? { ...n, read: true } : n));
+        this.applyView(nextItems);
+        notificationSvc.markRead(id).catch(() => {});
+      }
+
+      const caps = this.data.capabilities || {};
+      const s = item.summary || {};
+      const t = item.type;
+
+      if (t === 'join_pending' && caps.manageMembers) {
+        wx.switchTab({ url: '/pages/admin/admin' });
+        return;
+      }
+      if ((t === 'activity_submitted' || t === 'major_change_requested') && caps.reviewActivities) {
+        wx.navigateTo({ url: '/pages/review/review' });
+        return;
+      }
+      if (t === 'supplement_created' && caps.manageTasks && s.activityId) {
+        session.openTaskActivity(s.activityId);
+        return;
+      }
+      if (
+        [
+          'activity_reviewed',
+          'major_change_reviewed',
+          'activity_cancelled',
+          'supplement_accepted'
+        ].indexOf(t) >= 0
+      ) {
+        if (caps.viewActivities && s.activityId) {
+          wx.navigateTo({ url: '/pages/activities/activity-detail?id=' + s.activityId });
+          return;
+        }
+        if (caps.viewTasks) {
+          wx.switchTab({ url: '/pages/tasks/tasks' });
+          return;
+        }
+      }
+      if (['deliverable_reviewed', 'teacher_reviewed', 'progress_anomaly'].indexOf(t) >= 0) {
+        if (caps.viewDelivery) {
+          wx.navigateTo({ url: '/pages/delivery/delivery' });
+          return;
+        }
+        if (s.taskId) {
+          wx.navigateTo({ url: '/pages/tasks/task-detail?id=' + s.taskId });
+          return;
+        }
+      }
+      if (t === 'task_published') {
+        if (Array.isArray(s.taskIds) && s.taskIds.length === 1) {
+          wx.navigateTo({ url: '/pages/tasks/task-detail?id=' + s.taskIds[0] });
+          return;
+        }
+        if (caps.viewTasks) {
+          wx.switchTab({ url: '/pages/tasks/tasks' });
+          return;
+        }
+      }
+      if (s.taskId) {
+        wx.navigateTo({ url: '/pages/tasks/task-detail?id=' + s.taskId });
+      } else if (caps.viewActivities && s.activityId) {
+        wx.navigateTo({ url: '/pages/activities/activity-detail?id=' + s.activityId });
+      } else if (caps.viewTasks) {
+        wx.switchTab({ url: '/pages/tasks/tasks' });
       }
     }
   })

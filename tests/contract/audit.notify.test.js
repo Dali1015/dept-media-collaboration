@@ -103,8 +103,59 @@ test('notify.list 仅返回本人通知，按产生时间倒序', async () => {
   });
   const res = await runAction(notifyActions, store, 'staff1-openid', 'notify.list', {});
   expect(res.items.length).toBe(2);
+  expect(res.unreadCount).toBe(2);
   expect(res.items.map((n) => n.recipientId)).toEqual(['staff1', 'staff1']);
   expect(res.items.map((n) => n._id)).toEqual(['n3', 'n1']); // 倒序
+});
+
+test('notify.markRead 与 notify.markAllRead 更新本人未读并拒绝越权', async () => {
+  const store = seed({
+    notifications: [
+      {
+        _id: 'n1',
+        eventId: 'e1',
+        recipientId: 'staff1',
+        type: 'task_assigned',
+        summary: { taskId: 't1' },
+        read: false,
+        createdAt: new Date('2026-10-01')
+      },
+      {
+        _id: 'n2',
+        eventId: 'e2',
+        recipientId: 'staff1',
+        type: 'task_published',
+        summary: { taskIds: ['t2'] },
+        read: false,
+        createdAt: new Date('2026-10-02')
+      },
+      {
+        _id: 'n3',
+        eventId: 'e3',
+        recipientId: 'staff2',
+        type: 'task_assigned',
+        summary: { taskId: 't3' },
+        read: false,
+        createdAt: new Date('2026-10-03')
+      }
+    ]
+  });
+
+  await expect(
+    runAction(notifyActions, store, 'staff1-openid', 'notify.markRead', { notificationId: 'n3' })
+  ).rejects.toMatchObject({ code: 'AUTH_DENIED' });
+
+  await runAction(notifyActions, store, 'staff1-openid', 'notify.markRead', {
+    notificationId: 'n1'
+  });
+  let list = await runAction(notifyActions, store, 'staff1-openid', 'notify.list', {});
+  expect(list.unreadCount).toBe(1);
+
+  const allRes = await runAction(notifyActions, store, 'staff1-openid', 'notify.markAllRead', {});
+  expect(allRes.updated).toBe(1);
+  list = await runAction(notifyActions, store, 'staff1-openid', 'notify.list', {});
+  expect(list.unreadCount).toBe(0);
+  expect((await store.get('notifications', 'n3')).read).toBe(false);
 });
 
 test('通知按事件+接收人去重：writeNotify 不重复生成（CL-008）', async () => {

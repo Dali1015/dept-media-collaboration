@@ -64,13 +64,21 @@ function makeStore(driver, opts) {
     }
   };
 
+  function isNotFoundError(e) {
+    if (!e) return false;
+    if (e.errCode === -502005 || e.code === 'DOCUMENT_NOT_EXIST') return true;
+    const msg = String(e.errMsg || e.message || e);
+    return /not exist|does not exist|not found/i.test(msg);
+  }
+
   async function get(name, id) {
     if (!id) return null;
     try {
       const r = await col(name).doc(id).get();
       return r && r.data ? r.data : null;
     } catch (e) {
-      return null;
+      if (isNotFoundError(e)) return null;
+      throw e;
     }
   }
 
@@ -110,6 +118,12 @@ function makeStore(driver, opts) {
     await col(name)
       .doc(id)
       .update({ data: Object.assign({}, patch, { updatedAt: now() }) });
+  }
+
+  async function remove(name, id) {
+    if (!id) return 0;
+    const r = await col(name).doc(id).remove();
+    return r && r.stats && typeof r.stats.removed === 'number' ? r.stats.removed : 1;
   }
 
   /**
@@ -157,6 +171,7 @@ function makeStore(driver, opts) {
     findOne,
     insert,
     update,
+    remove,
     setDoc,
     updateWhere,
     createCollection,

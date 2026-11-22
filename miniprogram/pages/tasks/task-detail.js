@@ -11,7 +11,17 @@ const STATUS_LABELS = {
   done: '已完成',
   returned: '已退回'
 };
-
+const CATEGORY_LABELS = {
+  photo: '摄影',
+  video: '摄像',
+  editing: '剪辑',
+  composite: '整体小组'
+};
+const DELIVERABLE_LABELS = {
+  photo: '照片',
+  raw_video: '原始视频',
+  edited_video: '剪辑成片'
+};
 const REASON_LABELS = {
   no_type: '活动未选择指导类型',
   no_enabled_template: '该类型没有启用模板',
@@ -31,12 +41,36 @@ function friendly(code) {
   return map[code] || '操作失败，请重试';
 }
 
+function decorateCheckView(frames, checklist, checks) {
+  const mappedFrames = (frames || []).map((f) => ({
+    ...f,
+    checklistItems: (f.checklistItems || []).map((c) => ({
+      ...c,
+      checked: !!checks[c.itemId]
+    }))
+  }));
+  const mappedList = (checklist || []).map((c) => ({
+    ...c,
+    checked: !!checks[c.itemId]
+  }));
+  const checkCount = mappedList.filter((c) => c.checked).length;
+  return { frames: mappedFrames, checklist: mappedList, checkCount };
+}
+
 Page(
   session.withGuard('viewTasks', {
     data: {
       loading: false,
       task: null,
       statusLabel: '',
+      categoryLabel: '',
+      deliverableLabels: '',
+      activityName: '',
+      activityTime: '',
+      activityPlace: '',
+      deliverOwnerName: '',
+      activeCount: 0,
+      participantNames: [],
       applicable: true,
       unconfigured: false,
       readOnly: true,
@@ -55,6 +89,10 @@ Page(
 
     onShow() {
       return this.load();
+    },
+
+    onPullDownRefresh() {
+      return this.load().finally(() => wx.stopPullDownRefresh());
     },
 
     async load() {
@@ -86,16 +124,32 @@ Page(
         const total = checklist.length;
         const checkSummaries = (res.checks || []).map((c) => {
           const own = c.checks || {};
+          const checkedCount = Object.keys(own).filter((k) => own[k]).length;
           return {
             memberId: c.memberId,
-            checkedCount: Object.keys(own).filter((k) => own[k]).length,
-            total
+            memberName: c.memberName || c.memberId,
+            checkedCount,
+            total,
+            percent: total ? Math.round((checkedCount / total) * 100) : 0
           };
         });
+        const task = res.task || null;
+        const deliverableLabels =
+          task && Array.isArray(task.deliverables)
+            ? task.deliverables.map((d) => DELIVERABLE_LABELS[d] || d).join('、')
+            : '';
 
         this.setData({
-          task: res.task,
-          statusLabel: res.task ? STATUS_LABELS[res.task.status] || res.task.status : '',
+          task,
+          statusLabel: task ? STATUS_LABELS[task.status] || task.status : '',
+          categoryLabel: task ? CATEGORY_LABELS[task.category] || task.category : '',
+          deliverableLabels,
+          activityName: res.activityName || '',
+          activityTime: res.activityTime || '',
+          activityPlace: res.activityPlace || '',
+          deliverOwnerName: res.deliverOwnerName || '',
+          activeCount: typeof res.activeCount === 'number' ? res.activeCount : 0,
+          participantNames: res.participantNames || [],
           applicable: res.applicable,
           unconfigured: !!res.unconfigured,
           readOnly: !!res.readOnly,
@@ -132,6 +186,21 @@ Page(
       });
     },
 
+    onPreviewSample(e) {
+      const current = e.currentTarget.dataset.url;
+      if (!current || !wx.previewImage) return;
+      const urls = [];
+      (this.data.frames || []).forEach((f) => {
+        (f.samples || []).forEach((s) => {
+          if (s.fileId && !s.unavailable && urls.indexOf(s.fileId) < 0) urls.push(s.fileId);
+        });
+      });
+      wx.previewImage({
+        current,
+        urls: urls.length ? urls : [current]
+      });
+    },
+
     async onToggle(e) {
       if (this.data.readOnly) {
         wx.showToast({ title: '当前为只读，不能修改自查', icon: 'none' });
@@ -139,10 +208,35 @@ Page(
       }
       const itemId = e.currentTarget.dataset.item;
       if (!itemId) return;
+      const prevChecks = Object.assign({}, this.data.myCheck);
+      const nextVal = !prevChecks[itemId];
+      const nextChecks = Object.assign({}, prevChecks);
+      if (nextVal) nextChecks[itemId] = true;
+      else delete nextChecks[itemId];
+
+      // 乐观更新 + 轻震动反馈
+      const optimistic = decorateCheckView(this.data.frames, this.data.checklist, nextChecks);
+      this.setData({
+        myCheck: nextChecks,
+        frames: optimistic.frames,
+        checklist: optimistic.checklist,
+        checkCount: optimistic.checkCount
+      });
+      if (wx.vibrateShort) {
+        wx.vibrateShort({ type: 'light' });
+      }
+
       try {
-        await guidanceSvc.setCheck(this.taskId, itemId, !this.data.myCheck[itemId]);
-        this.load();
+        await guidanceSvc.setCheck(this.taskId, itemId, nextVal);
       } catch (err) {
+        // 失败回滚
+        const rollback = decorateCheckView(this.data.frames, this.data.checklist, prevChecks);
+        this.setData({
+          myCheck: prevChecks,
+          frames: rollback.frames,
+          checklist: rollback.checklist,
+          checkCount: rollback.checkCount
+        });
         wx.showToast({ title: friendly(err.code), icon: 'none' });
       }
     }

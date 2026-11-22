@@ -5,7 +5,8 @@
       <view class="page-title">任务工作台</view>
       <view class="page-subtitle">从人员安排，到每一份成果的交付。</view>
     </view>
-    <view class="toolbar">
+
+    <view class="toolbar" wx:if="{{capabilities.maintainGuidance || capabilities.viewDelivery}}">
       <button
         hover-class="button-hover"
         hover-start-time="0"
@@ -37,12 +38,16 @@
     <!-- 负责人：按活动分块的任务工作台 -->
     <block wx:if="{{capabilities.manageTasks}}">
       <view class="card">
-        <view class="section-top"
-          ><view class="title">活动工作台</view
-          ><text class="section-count">{{activityCards.length}} 项</text></view
-        >
-        <view class="section-caption">按活动分块查看拍摄安排，点进活动后再填写任务信息。</view>
-        <view wx:if="{{loading && !activityCards.length}}" class="checking">正在加载活动…</view>
+        <view class="section-top">
+          <view class="title">活动工作台</view>
+          <text class="section-count">{{activityCards.length}} 项</text>
+        </view>
+        <view class="section-caption">按活动分块查看拍摄安排，点进活动后再填写或调整任务。</view>
+        <block wx:if="{{loading && !activityCards.length}}">
+          <view class="skeleton-bar"></view>
+          <view class="skeleton-bar mid"></view>
+          <view class="skeleton-bar short"></view>
+        </block>
         <view wx:elif="{{!activityCards.length}}" class="empty-state">
           <view class="empty-symbol" aria-hidden="true"></view>
           <view class="empty-title">暂时没有已承接的活动</view>
@@ -50,7 +55,7 @@
         </view>
         <view wx:else>
           <view
-            class="activity-row"
+            class="activity-row {{selectedActivity && selectedActivity._id === item._id ? 'selected-act' : ''}}"
             wx:for="{{activityCards}}"
             wx:key="_id"
             bindtap="onOpenActivity"
@@ -62,10 +67,14 @@
                 {{item.firstPublishedAt ? '已发布' : '待安排'}}
               </text>
             </view>
-            <view class="row-meta">{{item.time}} · {{item.place}}</view>
+            <view class="row-meta">{{item.time || '时间待定'}} · {{item.place || '地点待定'}}</view>
             <view class="owner-note">
               <text class="owner-dot"></text>{{item.taskCount}} 个任务 · 草稿 {{item.draftCount}} ·
-              已发布 {{item.publishedCount}}<text class="detail-link">进入安排 ›</text>
+              已发布 {{item.publishedCount}}
+              <text wx:if="{{item.pendingExitCount > 0}}" class="badge badge-major"
+                >退出待批 {{item.pendingExitCount}}</text
+              >
+              <text class="detail-link">进入安排 ›</text>
             </view>
           </view>
         </view>
@@ -73,14 +82,28 @@
 
       <view class="card" wx:if="{{workspaceOpen && selectedActivity}}">
         <view class="workspace-back" bindtap="onBackToActivities">‹ 返回活动列表</view>
-        <view class="section-top"
-          ><view class="title">{{selectedActivity.name}}</view
-          ><text class="badge badge-{{selectedActivity.reviewStatus}}"
-            >{{selectedActivity.type === 'supplement' && selectedActivity.reviewStatus ===
-            'pending_review' ? '待承接' : '已承接'}}</text
-          ></view
+        <view class="section-top">
+          <view class="title">{{selectedActivity.name}}</view>
+          <text class="badge badge-{{selectedActivity.reviewStatus}}">
+            {{selectedActivity.type === 'supplement' && selectedActivity.reviewStatus ===
+            'pending_review' ? '待承接' : '已承接'}}
+          </text>
+        </view>
+        <view class="row-meta"
+          >{{selectedActivity.time || '时间待定'}} · {{selectedActivity.place || '地点待定'}}</view
         >
-        <view class="row-meta">{{selectedActivity.time}} · {{selectedActivity.place}}</view>
+
+        <view
+          wx:if="{{activityPendingExitCount > 0}}"
+          class="action-banner"
+          bindtap="onReviewExit"
+        >
+          <view class="action-banner-dot"></view>
+          <text class="action-banner-text"
+            >有 {{activityPendingExitCount}} 条退出申请待你审批</text
+          >
+          <text class="action-banner-arrow">›</text>
+        </view>
 
         <view class="field">
           <view class="field-label">拍摄模板<text class="field-note">由影像负责人选择</text></view>
@@ -90,14 +113,13 @@
             value="{{guidanceIndex}}"
             disabled="{{guidanceSaving}}"
             bindchange="onPickGuidance"
-            ><view class="picker-value"
-              >{{guidanceSaving ? '正在保存…' : guidanceLabel}}</view
-            ></picker
           >
+            <view class="picker-value">{{guidanceSaving ? '正在保存…' : guidanceLabel}}</view>
+          </picker>
           <view class="section-caption">用于之后发布的摄影任务；已发布任务保留原指导。</view>
         </view>
 
-        <view class="section-label">本活动任务</view>
+        <view class="section-label">本活动任务（{{activityTasks.length}}）</view>
         <view wx:if="{{!activityTasks.length}}" class="empty-note">
           还没有任务。填写下方拍摄信息后，可直接创建并发布。
         </view>
@@ -107,19 +129,65 @@
               <view class="row-heading">
                 <view class="row-name">{{item.name}}</view>
                 <text class="badge badge-{{item.publishStatus}}">{{item.publishLabel}}</text>
+                <text wx:if="{{item.statusLabel}}" class="badge badge-{{item.status}}"
+                  >{{item.statusLabel}}</text
+                >
               </view>
-              <view class="row-meta"
-                >{{item.category === 'photo' ? '摄影' : item.category === 'video' ? '摄像' :
-                item.category === 'editing' ? '剪辑' : item.category === 'composite' ? '整体小组' :
-                item.category}} · {{item.mode === 'open_claim' ? '开放认领' : '直接分派'}} ·
-                {{item.quota}} 个名额</view
-              >
-              <view class="owner-note"
-                ><text class="owner-dot"></text>{{item.deliverOwnerId ? '已指定交付责任人' :
-                '待指定交付责任人'}}<text class="detail-link">查看详情 ›</text></view
-              >
+              <view class="row-meta">
+                {{item.categoryLabel}} · {{item.modeLabel}}
+                <text wx:if="{{item.deliverableText}}"> · {{item.deliverableText}}</text>
+              </view>
+              <view class="quota-wrap">
+                <view class="quota-track">
+                  <view
+                    class="quota-fill {{item.quotaFull ? 'full' : ''}}"
+                    style="width: {{item.quotaPercent}}%"
+                  ></view>
+                </view>
+                <text class="quota-text">{{item.activeCount}} / {{item.quota}} 人</text>
+              </view>
+              <view class="chip-group participant-chips" wx:if="{{item.participantNames.length}}">
+                <text
+                  class="chip-readonly {{name === item.deliverOwnerName ? 'owner' : ''}}"
+                  wx:for="{{item.participantNames}}"
+                  wx:for-item="name"
+                  wx:key="*this"
+                >
+                  {{name === item.deliverOwnerName ? '★ ' + name : name}}
+                </text>
+              </view>
+              <view class="owner-note">
+                <text class="owner-dot"></text>
+                {{item.deliverOwnerName ? '交付责任人：' + item.deliverOwnerName :
+                '待指定交付责任人'}}
+                <text class="detail-link">查看详情 ›</text>
+              </view>
             </view>
             <view class="row-actions">
+              <button
+                hover-class="button-hover"
+                hover-start-time="0"
+                hover-stay-time="80"
+                wx:if="{{item.viewer.canEditDraft}}"
+                class="mini-btn"
+                size="mini"
+                bindtap="onEditDraft"
+                data-id="{{item._id}}"
+              >
+                编辑草稿
+              </button>
+              <button
+                hover-class="button-hover"
+                hover-start-time="0"
+                hover-stay-time="80"
+                wx:if="{{item.viewer.canDeleteDraft}}"
+                class="mini-btn mini-btn-danger"
+                size="mini"
+                bindtap="onDeleteDraft"
+                data-id="{{item._id}}"
+              >
+                删除草稿
+              </button>
               <button
                 hover-class="button-hover"
                 hover-start-time="0"
@@ -149,18 +217,18 @@
                 hover-start-time="0"
                 hover-stay-time="80"
                 wx:if="{{item.viewer.canAssign}}"
-                class="mini-btn"
+                class="mini-btn mini-btn-primary"
                 size="mini"
                 bindtap="onAssign"
                 data-id="{{item._id}}"
               >
-                分派
+                分派成员
               </button>
               <button
                 hover-class="button-hover"
                 hover-start-time="0"
                 hover-stay-time="80"
-                wx:if="{{item.viewer.canAssign}}"
+                wx:if="{{item.viewer.canRemoveMember}}"
                 class="mini-btn"
                 size="mini"
                 bindtap="onRemoveMember"
@@ -172,13 +240,13 @@
                 hover-class="button-hover"
                 hover-start-time="0"
                 hover-stay-time="80"
-                wx:if="{{item.viewer.canReviewExit}}"
-                class="mini-btn"
+                wx:if="{{item.viewer.canReviewExit && item.pendingExitCount > 0}}"
+                class="mini-btn mini-btn-danger"
                 size="mini"
                 bindtap="onReviewExit"
                 data-id="{{item._id}}"
               >
-                审批退出
+                审批退出 ({{item.pendingExitCount}})
               </button>
             </view>
           </view>
@@ -194,159 +262,458 @@
           </button>
         </view>
 
-        <view class="section-label">拍摄安排</view>
-        <view class="section-caption">填写这场活动的拍摄任务；保存并发布后干事即可看到。</view>
-        <view class="field"
-          ><view class="field-label">任务名称<text class="field-note">必填</text></view
-          ><input
+        <view id="task-form" class="section-label">
+          {{editingTaskId ? '编辑草稿任务' : '拍摄安排'}}
+        </view>
+        <view class="section-caption">
+          {{editingTaskId ? '修改尚未发布的草稿内容；保存后可一并发布。' :
+          '填写这场活动的拍摄任务；保存并发布后干事即可看到。'}}
+        </view>
+        <view class="field">
+          <view class="field-label">任务名称<text class="field-note">必填</text></view>
+          <input
             class="input"
             placeholder="例如开幕式摄影"
             value="{{name}}"
             data-field="name"
             bindinput="onInput"
-        /></view>
-        <view class="field"
-          ><view class="field-label">任务类别</view
-          ><picker
+          />
+        </view>
+        <view class="field">
+          <view class="field-label">任务类别</view>
+          <picker
             class="picker"
             mode="selector"
             range="{{categories}}"
             range-key="label"
             value="{{categoryIndex}}"
             bindchange="onPickCategory"
-            ><view class="picker-value">{{categories[categoryIndex].label}}</view></picker
-          ></view
-        >
-        <view class="field"
-          ><view class="field-label">交付物<text class="field-note">必填</text></view
-          ><input
-            class="input"
-            placeholder="逗号分隔，例如 photo,raw_video"
-            value="{{deliverables}}"
-            data-field="deliverables"
-            bindinput="onInput"
-        /></view>
-        <view class="field"
-          ><view class="field-label">分派方式</view
-          ><picker
+          >
+            <view class="picker-value">{{categories[categoryIndex].label}}</view>
+          </picker>
+        </view>
+        <view class="field">
+          <view class="field-label">交付物<text class="field-note">必选 · 可多选</text></view>
+          <view class="chip-group">
+            <view
+              class="chip {{item.checked ? 'active' : ''}}"
+              wx:for="{{deliverableOptions}}"
+              wx:key="value"
+              data-value="{{item.value}}"
+              bindtap="onToggleDeliverable"
+            >
+              <text wx:if="{{item.checked}}">✓</text>{{item.label}}
+            </view>
+          </view>
+        </view>
+        <view class="field">
+          <view class="field-label">分派方式</view>
+          <picker
             class="picker"
             mode="selector"
             range="{{modes}}"
             range-key="label"
             value="{{modeIndex}}"
             bindchange="onPickMode"
-            ><view class="picker-value">{{modes[modeIndex].label}}</view></picker
-          ></view
-        >
-        <view class="field"
-          ><view class="field-label">人员名额<text class="field-note">必填</text></view
-          ><input
+          >
+            <view class="picker-value">{{modes[modeIndex].label}}</view>
+          </picker>
+        </view>
+        <view class="field">
+          <view class="field-label">人员名额<text class="field-note">必填</text></view>
+          <input
             class="input"
             type="number"
             placeholder="填写所需人数"
             value="{{quota}}"
             data-field="quota"
             bindinput="onInput"
-        /></view>
-        <button
-          hover-class="button-hover"
-          hover-start-time="0"
-          hover-stay-time="80"
-          class="btn"
-          type="primary"
-          loading="{{saving}}"
-          disabled="{{saving || guidanceSaving}}"
-          bindtap="onSaveAndPublish"
-        >
-          {{selectedActivity.type === 'supplement' && selectedActivity.reviewStatus ===
-          'pending_review' ? '承接并发布补充任务' : '保存并发布'}}
-        </button>
-        <button
-          hover-class="button-hover"
-          hover-start-time="0"
-          hover-stay-time="80"
-          class="btn btn-plain"
-          loading="{{saving}}"
-          disabled="{{saving || guidanceSaving}}"
-          bindtap="onSave"
-        >
-          仅保存草稿
-        </button>
+          />
+        </view>
+
+        <block wx:if="{{editingTaskId}}">
+          <button
+            hover-class="button-hover"
+            hover-start-time="0"
+            hover-stay-time="80"
+            class="btn"
+            type="primary"
+            loading="{{saving}}"
+            disabled="{{saving || guidanceSaving}}"
+            bindtap="onSaveDraftEdit"
+          >
+            保存草稿修改
+          </button>
+          <button
+            hover-class="button-hover"
+            hover-start-time="0"
+            hover-stay-time="80"
+            class="btn btn-plain"
+            bindtap="onCancelEditDraft"
+          >
+            取消编辑
+          </button>
+        </block>
+        <block wx:else>
+          <button
+            hover-class="button-hover"
+            hover-start-time="0"
+            hover-stay-time="80"
+            class="btn"
+            type="primary"
+            loading="{{saving}}"
+            disabled="{{saving || guidanceSaving}}"
+            bindtap="onSaveAndPublish"
+          >
+            {{selectedActivity.type === 'supplement' && selectedActivity.reviewStatus ===
+            'pending_review' ? '承接并发布补充任务' : '保存并发布'}}
+          </button>
+          <button
+            hover-class="button-hover"
+            hover-start-time="0"
+            hover-stay-time="80"
+            class="btn btn-plain"
+            loading="{{saving}}"
+            disabled="{{saving || guidanceSaving}}"
+            bindtap="onSave"
+          >
+            仅保存草稿
+          </button>
+        </block>
       </view>
     </block>
 
     <!-- 干事 / 行政：任务记录 -->
-    <view class="card" wx:if="{{!capabilities.manageTasks}}">
-      <view class="section-top"
-        ><view class="title">任务记录</view
-        ><text class="section-count">{{tasks.length}} 项</text></view
-      >
-      <view wx:if="{{loading && !tasks.length}}" class="checking">正在加载任务…</view>
-      <view wx:elif="{{!tasks.length}}" class="empty-state">
-        <view class="empty-symbol" aria-hidden="true"></view
-        ><view class="empty-title">暂时没有任务</view>
-        <view class="empty-note">任务创建或发布后，会显示在这里。</view>
+    <block wx:if="{{!capabilities.manageTasks}}">
+      <view class="segmented">
+        <view
+          class="seg-item {{staffFilter === 'all' ? 'active' : ''}}"
+          bindtap="onStaffFilterChange"
+          data-filter="all"
+        >
+          全部<text class="seg-count">{{staffFilterCounts.all}}</text>
+        </view>
+        <view
+          class="seg-item {{staffFilter === 'claimable' ? 'active' : ''}}"
+          bindtap="onStaffFilterChange"
+          data-filter="claimable"
+        >
+          可报名<text class="seg-count">{{staffFilterCounts.claimable}}</text>
+        </view>
+        <view
+          class="seg-item {{staffFilter === 'mine' ? 'active' : ''}}"
+          bindtap="onStaffFilterChange"
+          data-filter="mine"
+        >
+          我的<text class="seg-count">{{staffFilterCounts.mine}}</text>
+        </view>
+        <view
+          class="seg-item {{staffFilter === 'ended' ? 'active' : ''}}"
+          bindtap="onStaffFilterChange"
+          data-filter="ended"
+        >
+          已完结<text class="seg-count">{{staffFilterCounts.ended}}</text>
+        </view>
       </view>
-      <view wx:else>
-        <view class="row" wx:for="{{tasks}}" wx:key="_id">
-          <view class="row-info" bindtap="goTaskDetail" data-id="{{item._id}}">
-            <view class="row-heading">
-              <view class="row-name">{{item.name}}</view>
-              <text class="badge badge-{{item.publishStatus}}">{{item.publishLabel}}</text>
-              <text wx:if="{{item.activityStatus === 'cancelled'}}" class="badge badge-cancelled"
-                >活动已取消</text
-              >
-              <text wx:elif="{{item.activityStatus === 'closed'}}" class="badge badge-closed"
-                >活动已关闭</text
-              >
-            </view>
-            <view class="row-meta"
-              >{{item.activityName}} · {{item.category === 'photo' ? '摄影' : item.category ===
-              'video' ? '摄像' : item.category === 'editing' ? '剪辑' : item.category ===
-              'composite' ? '整体小组' : item.category}} · {{item.mode === 'open_claim' ? '开放认领'
-              : item.mode === 'assigned' ? '直接分派' : item.mode}} · {{item.quota}} 个名额</view
-            >
-            <view class="owner-note"
-              ><text class="owner-dot"></text>{{item.deliverOwnerId ? '已指定交付责任人' :
-              '待指定交付责任人'}}<text class="detail-link">查看详情 ›</text></view
-            >
+
+      <view class="search-bar">
+        <text class="search-icon">⌕</text>
+        <input
+          class="search-input"
+          placeholder="搜索任务名、所属活动"
+          value="{{staffKeyword}}"
+          bindinput="onStaffSearchInput"
+        />
+        <text wx:if="{{staffKeyword}}" class="search-clear" bindtap="onClearStaffSearch">清空</text>
+      </view>
+
+      <view class="card">
+        <view class="section-top">
+          <view class="title">任务记录</view>
+          <text class="section-count">{{staffFilteredTasks.length}} 项</text>
+        </view>
+        <block wx:if="{{loading && !tasks.length}}">
+          <view class="skeleton-bar"></view>
+          <view class="skeleton-bar mid"></view>
+          <view class="skeleton-bar short"></view>
+        </block>
+        <view wx:elif="{{!staffFilteredTasks.length}}" class="empty-state">
+          <view class="empty-symbol" aria-hidden="true"></view>
+          <view class="empty-title">{{tasks.length ? '没有匹配的任务' : '暂时没有任务'}}</view>
+          <view class="empty-note">
+            {{tasks.length ? '试试切换上方的筛选条件。' : '任务创建或发布后，会显示在这里。'}}
           </view>
-          <view class="row-actions">
-            <button
-              hover-class="button-hover"
-              hover-start-time="0"
-              hover-stay-time="80"
-              wx:if="{{item.viewer.canClaim}}"
-              class="mini-btn mini-btn-primary"
-              size="mini"
-              bindtap="onClaim"
-              data-id="{{item._id}}"
-            >
-              报名认领
-            </button>
-            <button
-              hover-class="button-hover"
-              hover-start-time="0"
-              hover-stay-time="80"
-              wx:if="{{item.viewer.canRequestExit}}"
-              class="mini-btn"
-              size="mini"
-              bindtap="onRequestExit"
-              data-id="{{item._id}}"
-            >
-              申请退出
-            </button>
+        </view>
+        <view wx:else>
+          <view class="row" wx:for="{{staffFilteredTasks}}" wx:key="_id">
+            <view class="row-info" bindtap="goTaskDetail" data-id="{{item._id}}">
+              <view class="row-heading">
+                <view class="row-name">{{item.name}}</view>
+                <text class="badge badge-{{item.publishStatus}}">{{item.publishLabel}}</text>
+                <text wx:if="{{item.activityStatus === 'cancelled'}}" class="badge badge-cancelled"
+                  >活动已取消</text
+                >
+                <text wx:elif="{{item.activityStatus === 'closed'}}" class="badge badge-closed"
+                  >活动已关闭</text
+                >
+                <text wx:elif="{{item.statusLabel}}" class="badge badge-{{item.status}}"
+                  >{{item.statusLabel}}</text
+                >
+              </view>
+              <view class="row-meta">
+                {{item.activityName}} · {{item.categoryLabel}} · {{item.modeLabel}}
+                <text wx:if="{{item.deliverableText}}"> · {{item.deliverableText}}</text>
+              </view>
+              <view class="quota-wrap">
+                <view class="quota-track">
+                  <view
+                    class="quota-fill {{item.quotaFull ? 'full' : ''}}"
+                    style="width: {{item.quotaPercent}}%"
+                  ></view>
+                </view>
+                <text class="quota-text">{{item.activeCount}} / {{item.quota}} 人</text>
+              </view>
+              <view class="owner-note">
+                <text class="owner-dot"></text>
+                {{item.deliverOwnerName ? '交付责任人：' + item.deliverOwnerName :
+                item.deliverOwnerId ? '已指定交付责任人' : '待指定交付责任人'}}
+                <text class="detail-link">查看详情 ›</text>
+              </view>
+            </view>
+            <view class="row-actions">
+              <button
+                hover-class="button-hover"
+                hover-start-time="0"
+                hover-stay-time="80"
+                wx:if="{{item.viewer.canClaim}}"
+                class="mini-btn mini-btn-primary"
+                size="mini"
+                bindtap="onClaim"
+                data-id="{{item._id}}"
+              >
+                报名认领
+              </button>
+              <button
+                hover-class="button-hover"
+                hover-start-time="0"
+                hover-stay-time="80"
+                wx:if="{{item.viewer.canRequestExit}}"
+                class="mini-btn"
+                size="mini"
+                bindtap="onRequestExit"
+                data-id="{{item._id}}"
+              >
+                申请退出
+              </button>
+            </view>
           </view>
         </view>
       </view>
+    </block>
+
+    <!-- 直接分派底部抽屉 -->
+    <view class="sheet-mask" wx:if="{{assignSheetOpen}}" bindtap="onCloseAssign">
+      <view class="sheet-panel" catchtap="noop">
+        <view class="sheet-handle"></view>
+        <view class="sheet-header">
+          <view class="sheet-title">分派成员 · {{assignTaskName}}</view>
+          <button class="sheet-close" bindtap="onCloseAssign">关闭</button>
+        </view>
+        <view class="search-bar sheet-search">
+          <text class="search-icon">⌕</text>
+          <input
+            class="search-input"
+            placeholder="搜索干事姓名"
+            value="{{assignKeyword}}"
+            bindinput="onAssignSearch"
+          />
+        </view>
+        <scroll-view class="sheet-body" scroll-y="true">
+          <view wx:if="{{!assignFilteredCandidates.length}}" class="checking">没有匹配的干事</view>
+          <view
+            class="picker-row {{assignSelectedId === item._id ? 'selected' : ''}} {{item.alreadyIn ? 'disabled' : ''}}"
+            wx:for="{{assignFilteredCandidates}}"
+            wx:key="_id"
+            data-id="{{item._id}}"
+            bindtap="onPickAssignMember"
+          >
+            <view class="picker-avatar">{{item.initial}}</view>
+            <view class="picker-main">
+              <view class="picker-name">{{item.name}}</view>
+              <view class="picker-meta">{{item.alreadyIn ? '已在当前任务中' : '影像部干事'}}</view>
+            </view>
+            <view class="picker-check">
+              <text wx:if="{{assignSelectedId === item._id}}">✓</text>
+            </view>
+          </view>
+        </scroll-view>
+        <view class="sheet-footer">
+          <view class="owner-toggle" bindtap="onToggleAssignOwner">
+            <view class="toggle-box {{assignAsOwner ? 'checked' : ''}}">
+              <text wx:if="{{assignAsOwner}}">✓</text>
+            </view>
+            <text class="toggle-label">同时设为交付责任人（负责更新进度与最终提交）</text>
+          </view>
+          <button
+            hover-class="button-hover"
+            hover-start-time="0"
+            hover-stay-time="80"
+            class="btn"
+            type="primary"
+            loading="{{sheetSubmitting}}"
+            disabled="{{sheetSubmitting || !assignSelectedId}}"
+            bindtap="onConfirmAssign"
+          >
+            确认分派
+          </button>
+        </view>
+      </view>
     </view>
+
+    <!-- 移出成员底部抽屉 -->
+    <view class="sheet-mask" wx:if="{{removeSheetOpen}}" bindtap="onCloseRemove">
+      <view class="sheet-panel" catchtap="noop">
+        <view class="sheet-handle"></view>
+        <view class="sheet-header">
+          <view class="sheet-title">移出成员 · {{removeTaskName}}</view>
+          <button class="sheet-close" bindtap="onCloseRemove">关闭</button>
+        </view>
+        <scroll-view class="sheet-body" scroll-y="true">
+          <view class="field-label">选择要移出的当前参与者</view>
+          <view
+            class="picker-row {{removeSelectedId === item.memberId ? 'selected' : ''}}"
+            wx:for="{{removeCandidates}}"
+            wx:key="memberId"
+            data-id="{{item.memberId}}"
+            bindtap="onPickRemoveMember"
+          >
+            <view class="picker-avatar">{{item.initial}}</view>
+            <view class="picker-main">
+              <view class="picker-name">{{item.name}}</view>
+              <view class="picker-meta">{{item.isOwner ? '当前交付责任人' : '在岗参与者'}}</view>
+            </view>
+            <view class="picker-check">
+              <text wx:if="{{removeSelectedId === item.memberId}}">✓</text>
+            </view>
+          </view>
+
+          <block wx:if="{{removingIsOwner && newOwnerCandidates.length}}">
+            <view class="field">
+              <view class="field-label"
+                >顺位指派新交付责任人<text class="field-note">选填</text></view
+              >
+              <view class="chip-group">
+                <view
+                  class="chip {{newDeliverOwnerId === item.memberId ? 'active' : ''}}"
+                  wx:for="{{newOwnerCandidates}}"
+                  wx:key="memberId"
+                  data-id="{{item.memberId}}"
+                  bindtap="onPickNewOwner"
+                >
+                  {{item.name}}
+                </view>
+              </view>
+            </view>
+          </block>
+
+          <view class="field">
+            <view class="field-label">调整原因<text class="field-note">必填</text></view>
+            <input
+              class="input"
+              placeholder="请填写移出或调整原因"
+              value="{{removeReason}}"
+              bindinput="onRemoveReasonInput"
+            />
+          </view>
+        </scroll-view>
+        <view class="sheet-footer">
+          <button
+            hover-class="button-hover"
+            hover-start-time="0"
+            hover-stay-time="80"
+            class="btn btn-danger"
+            loading="{{sheetSubmitting}}"
+            disabled="{{sheetSubmitting || !removeSelectedId}}"
+            bindtap="onConfirmRemove"
+          >
+            确认移出
+          </button>
+        </view>
+      </view>
+    </view>
+
+    <!-- 退出审批底部抽屉 -->
+    <view class="sheet-mask" wx:if="{{exitSheetOpen}}" bindtap="onCloseExitSheet">
+      <view class="sheet-panel" catchtap="noop">
+        <view class="sheet-handle"></view>
+        <view class="sheet-header">
+          <view class="sheet-title">退出申请审批 · {{exitTaskName}}</view>
+          <button class="sheet-close" bindtap="onCloseExitSheet">关闭</button>
+        </view>
+        <scroll-view class="sheet-body" scroll-y="true">
+          <view wx:if="{{exitSheetLoading}}" class="checking">正在加载申请…</view>
+          <view wx:elif="{{!exitRequests.length}}" class="checking">暂无待审批的退出申请</view>
+          <view wx:else>
+            <view class="exit-card" wx:for="{{exitRequests}}" wx:key="_id">
+              <view class="row-heading">
+                <view class="row-name">{{item.memberName || item.memberId}}</view>
+                <text class="badge badge-pending_review">待审批</text>
+              </view>
+              <view class="row-meta">任务：{{item.taskName || item.taskId}}</view>
+              <view class="note-panel">退出原因：{{item.reason}}</view>
+              <view wx:if="{{rejectingExitId === item._id}}" class="field">
+                <input
+                  class="input"
+                  placeholder="请填写拒绝原因（必填）"
+                  value="{{rejectExitReason}}"
+                  bindinput="onRejectExitReasonInput"
+                />
+                <view class="row-actions">
+                  <button
+                    class="mini-btn mini-btn-danger"
+                    size="mini"
+                    disabled="{{sheetSubmitting}}"
+                    bindtap="onConfirmRejectExit"
+                  >
+                    确认拒绝
+                  </button>
+                  <button class="mini-btn" size="mini" bindtap="onCancelRejectExit">取消</button>
+                </view>
+              </view>
+              <view wx:else class="row-actions">
+                <button
+                  class="mini-btn mini-btn-primary"
+                  size="mini"
+                  disabled="{{sheetSubmitting}}"
+                  data-id="{{item._id}}"
+                  bindtap="onApproveExit"
+                >
+                  批准释放名额
+                </button>
+                <button
+                  class="mini-btn mini-btn-danger"
+                  size="mini"
+                  disabled="{{sheetSubmitting}}"
+                  data-id="{{item._id}}"
+                  bindtap="onStartRejectExit"
+                >
+                  拒绝
+                </button>
+              </view>
+            </view>
+          </view>
+        </scroll-view>
+      </view>
+    </view>
+
     <env-footer />
   </view>
 </block>
-<view wx:elif="{{sessionReady}}" class="page"
-  ><view class="card"
-    ><view class="title">无法进入此页面</view><view class="desc">{{accessMessage}}</view
-    ><button class="btn" bindtap="goHome">返回我的工作台</button></view
-  ></view
->
+<view wx:elif="{{sessionReady}}" class="page">
+  <view class="card">
+    <view class="title">无法进入此页面</view>
+    <view class="desc">{{accessMessage}}</view>
+    <button class="btn" bindtap="goHome">返回我的工作台</button>
+  </view>
+</view>
 <view wx:else class="page"><view class="checking">正在确认身份…</view></view>

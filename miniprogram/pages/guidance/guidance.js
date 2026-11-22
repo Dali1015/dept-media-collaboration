@@ -80,7 +80,17 @@ Page(
     },
 
     onShow() {
-      this.loadTypes();
+      return this.loadTypes();
+    },
+
+    onPullDownRefresh() {
+      return this.loadTypes().finally(() => wx.stopPullDownRefresh());
+    },
+
+    onPreviewSample(e) {
+      const url = e.currentTarget.dataset.url;
+      if (!url || !wx.previewImage) return;
+      wx.previewImage({ current: url, urls: [url] });
     },
 
     async loadTypes() {

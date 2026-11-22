@@ -57,7 +57,7 @@ async function judgeAndClose(store, activityId, taskIds, auditCtx) {
   const published = [];
   for (const id of ids) {
     const t = await store.get('tasks', id);
-    if (!t) continue;
+    if (!t) return { closed: false };
     if (t.required === false) continue;
     if (t.publishStatus !== TASK_PUBLISH.PUBLISHED) continue;
     published.push(t);

@@ -1,29 +1,60 @@
 <block wx:if="{{sessionReady && accessAllowed}}">
   <view class="page">
-    <view class="hero"
-      ><view class="eyebrow">任务档案</view
-      ><view class="page-title">{{task ? task.name : '任务详情'}}</view
-      ><view class="page-subtitle">查看任务信息，参考指导，完成个人自查。</view></view
-    >
-    <view wx:if="{{loading && !task}}" class="hint">加载中…</view>
+    <view class="hero">
+      <view class="eyebrow">任务档案</view>
+      <view class="page-title">{{task ? task.name : '任务详情'}}</view>
+      <view class="page-subtitle">查看任务信息，参考指导，完成个人自查。</view>
+    </view>
+
+    <block wx:if="{{loading && !task}}">
+      <view class="skeleton-card">
+        <view class="skeleton-bar"></view>
+        <view class="skeleton-bar mid"></view>
+        <view class="skeleton-bar short"></view>
+      </view>
+    </block>
     <view wx:elif="{{!task}}" class="hint">任务不存在或无权查看</view>
     <block wx:else>
       <view class="card">
-        <view class="title">任务概览</view>
-        <view class="row"
-          ><text class="label">状态</text><text class="value">{{statusLabel}}</text></view
-        >
-        <view class="row" wx:if="{{task.category}}"
-          ><text class="label">类别</text
-          ><text class="value"
-            >{{task.category === 'photo' ? '摄影' : task.category === 'video' ? '摄像' :
-            task.category === 'editing' ? '剪辑' : task.category === 'composite' ? '整体小组' :
-            task.category}}</text
-          ></view
-        >
-        <view class="row" wx:if="{{task.quota}}"
-          ><text class="label">名额</text><text class="value">{{task.quota}}</text></view
-        >
+        <view class="section-top">
+          <view class="title">任务概览</view>
+          <text class="badge badge-{{task.status}}">{{statusLabel}}</text>
+        </view>
+        <view class="row" wx:if="{{activityName}}">
+          <text class="label">所属活动</text><text class="value">{{activityName}}</text>
+        </view>
+        <view class="row" wx:if="{{activityTime}}">
+          <text class="label">活动时间</text><text class="value">{{activityTime}}</text>
+        </view>
+        <view class="row" wx:if="{{activityPlace}}">
+          <text class="label">活动地点</text><text class="value">{{activityPlace}}</text>
+        </view>
+        <view class="row" wx:if="{{categoryLabel}}">
+          <text class="label">类别</text><text class="value">{{categoryLabel}}</text>
+        </view>
+        <view class="row" wx:if="{{deliverableLabels}}">
+          <text class="label">交付物</text><text class="value">{{deliverableLabels}}</text>
+        </view>
+        <view class="row" wx:if="{{task.quota}}">
+          <text class="label">名额进度</text
+          ><text class="value">{{activeCount}} / {{task.quota}} 人</text>
+        </view>
+        <view class="row" wx:if="{{deliverOwnerName}}">
+          <text class="label">交付责任人</text><text class="value">{{deliverOwnerName}}</text>
+        </view>
+        <view class="row" wx:if="{{participantNames.length}}">
+          <text class="label">参与成员</text>
+          <view class="value chip-group right-chips">
+            <text
+              class="chip-readonly {{name === deliverOwnerName ? 'owner' : ''}}"
+              wx:for="{{participantNames}}"
+              wx:for-item="name"
+              wx:key="*this"
+            >
+              {{name}}
+            </text>
+          </view>
+        </view>
       </view>
 
       <view class="card" wx:if="{{!applicable}}">
@@ -43,15 +74,13 @@
 
       <view class="card" wx:elif="{{snapshot && snapshot.matched}}">
         <view class="title">摄影指导</view>
-        <view class="row"
-          ><text class="label">活动类型</text><text class="value">{{snapshot.typeName}}</text></view
-        >
-        <view class="row"
-          ><text class="label">模板</text
-          ><text class="value"
-            >{{snapshot.templateName}} · v{{snapshot.templateVersion}}</text
-          ></view
-        >
+        <view class="row">
+          <text class="label">活动类型</text><text class="value">{{snapshot.typeName}}</text>
+        </view>
+        <view class="row">
+          <text class="label">模板</text>
+          <text class="value">{{snapshot.templateName}} · v{{snapshot.templateVersion}}</text>
+        </view>
 
         <view
           class="frame"
@@ -76,12 +105,14 @@
                 mode="aspectFill"
                 data-frame="{{frameIndex}}"
                 data-sample="{{sampleIndex}}"
+                data-url="{{sample.fileId}}"
+                bindtap="onPreviewSample"
                 binderror="onSampleError"
               />
               <view wx:else class="sample-broken">样片暂时不可读，文字与清单仍可参考</view>
             </block>
           </view>
-          <view class="sample-note" wx:if="{{frame.samples[0].sourceNote}}"
+          <view class="sample-note" wx:if="{{frame.samples[0] && frame.samples[0].sourceNote}}"
             >来源：{{frame.samples[0].sourceNote}}</view
           >
         </view>
@@ -111,18 +142,27 @@
 
       <view class="card" wx:if="{{checkSummaries.length}}">
         <view class="title">成员自查记录</view>
-        <view class="row" wx:for="{{checkSummaries}}" wx:key="memberId">
-          <text class="label">{{item.memberId}}</text>
-          <text class="value">{{item.checkedCount}}/{{item.total}}</text>
+        <view class="check-summary-item" wx:for="{{checkSummaries}}" wx:key="memberId">
+          <view class="row-heading">
+            <text class="summary-name">{{item.memberName}}</text>
+            <text class="quota-text">{{item.checkedCount}} / {{item.total}}</text>
+          </view>
+          <view class="quota-track summary-track">
+            <view
+              class="quota-fill {{item.percent === 100 ? 'full' : ''}}"
+              style="width: {{item.percent}}%"
+            ></view>
+          </view>
         </view>
       </view>
     </block>
   </view>
 </block>
-<view wx:elif="{{sessionReady}}" class="page"
-  ><view class="card"
-    ><view class="title">无法进入此页面</view><view class="desc">{{accessMessage}}</view
-    ><button class="btn" bindtap="goHome">返回我的工作台</button></view
-  ></view
->
+<view wx:elif="{{sessionReady}}" class="page">
+  <view class="card">
+    <view class="title">无法进入此页面</view>
+    <view class="desc">{{accessMessage}}</view>
+    <button class="btn" bindtap="goHome">返回我的工作台</button>
+  </view>
+</view>
 <view wx:else class="page"><view class="checking">正在确认身份…</view></view>
