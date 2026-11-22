@@ -10,11 +10,14 @@
   background: var(--surface);
   box-shadow: var(--shadow);
 }
-.month-nav-btn {
+.month-bar .month-nav-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 76rpx;
+  min-width: 0;
+  max-width: 76rpx;
+  flex: 0 0 76rpx;
   height: 76rpx;
   padding: 0;
   margin: 0;
@@ -99,7 +102,9 @@
   margin-bottom: 24rpx;
 }
 .stat {
-  width: calc(50% - 9rpx);
+  width: calc(50% - 12rpx);
+  min-width: 0;
+  flex: 1 1 calc(50% - 12rpx);
   padding: 26rpx 28rpx;
   border-radius: var(--radius-card);
   background: var(--surface);

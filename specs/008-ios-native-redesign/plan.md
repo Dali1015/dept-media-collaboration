@@ -46,3 +46,5 @@
 按用户后续授权复核并合并前端到 main，执行本地全量检查及开发者工具编译、主要 Tab 与表单视觉复核。新增任务/成员 Sheet 的开关须在 saving/creating 时拒绝，提交按钮同时禁用；补充模拟请求进行中的回归测试。新构建采用当前提交，握手严格比较 sourceVersion，因此需从新构建仅增量更新 13 个现有函数 shared/build-target.json，之后下载核对；不改云函数业务源码，不重建集合，不执行业务写入验收，不上传小程序正式版。
 
 工具内视觉复核补充：原 Sheet 的 z-index=900 低于开发者工具自定义底栏宿主；遮罩使用 10000，关闭按钮显式 width:auto、flex-shrink:0，避免遮盖提交和挤压标题。
+
+统计页工具实测补充：月份按钮实算宽度 184px，月份 picker 被挤至 0；使用 .month-bar .month-nav-btn 提升优先级并固定 flex-basis/max-width。390px 模拟器上指标容器 358px，两张卡片 175px 加 9px 间隙超出 1px；将 basis 调整为 calc(50% - 12rpx)，保留舍入余量并允许均分伸展。
