@@ -5,6 +5,10 @@
 
 ## Summary
 
+2026-11-22 维护补充：用户要求修复开发者工具导入后无法运行。源码仍为 Development 离线；登录页依据锁定的离线上下文解释缺少模拟服务，继续拒绝云调用。本机开发者工具通过 project.config.json 的两个目录字段选择同一份完整性已校验的 Production 构建，不修改构建元数据、不绕过握手、不执行上传部署；本机目录覆盖需在交接中记录。
+
+进一步现场核验发现云端探针拒绝调用链附带的 tcbContext。在 _shared/envGuard.js 的固定白名单中仅增加此键并完全忽略其值；实际环境继续由 getWXContext().ENV 决定。先补充存在上下文时的正常、目标参数混入、伪造环境和不泄露上下文回归，再同步生成 shared 副本。修复不直接修改旧构建或云端，发布仍遵循 release.md。
+
 复用原生微信小程序、现有13个云函数、微信文档库/传统存储及FakeStore。Development离线；新Test环境承接开发联调和测试版；Production保留现有资源和业务。显式构建目标、可信服务端实际环境检查、部署与执行权限隔离共同建立边界。当前云资源/线上版本未经实测（docs/handover.md记载Production约为001+002、19个集合、无joinApplications，仅作TV-08线索），不把main（b383052，含8358115）作为生产基线。
 
 ## Technical Context

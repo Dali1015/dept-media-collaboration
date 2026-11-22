@@ -37,7 +37,7 @@ async function handleEvent(actions, store, openid, event, functionName) {
  * 生产入口（006 T009）：每次请求先核验构建目标与请求内实际 ENV，一致后才创建业务 store、
  * 解析调用方与进入原鉴权分发；不一致时直接返回环境错误，业务 store / 成员解析 / 审计调用为零。
  * options.probes：仅在环境核验后、无需 store 即可返回的白名单纯元数据 action（config.environmentInfo）；
- *   探针入参只允许 action（及平台注入的 userInfo），多余输入拒绝。
+ *   探针入参只允许 action（及仅忽略的 userInfo、tcbContext），多余输入拒绝。
  * options.loadBuildTarget：测试注入构建目标读取器；生产读取产物内 shared/build-target.json。
  */
 function makeMain(actions, functionName, options) {

@@ -107,9 +107,9 @@ describe('services/cloud 握手', () => {
 });
 
 describe('登录页「刷新登录状态」', () => {
-  function openLogin(probe) {
+  function openLogin(probe, build = PROD_BUILD) {
     let page;
-    const env = boot({ build: PROD_BUILD, envVersion: 'trial', probe });
+    const env = boot({ build, envVersion: 'develop', probe });
     env.wx.cloud.callFunction.mockImplementation(async (args) => {
       env.calls.push(args);
       if (args.data.action === 'config.environmentInfo') return probe(args);
@@ -120,7 +120,7 @@ describe('登录页「刷新登录状态」', () => {
       page = definition;
     };
     jest.isolateModules(() => {
-      jest.doMock(path.join(ROOT, 'utils', 'build-target.js'), () => PROD_BUILD);
+      jest.doMock(path.join(ROOT, 'utils', 'build-target.js'), () => build);
       require(path.join(ROOT, 'services', 'cloud.js')).init();
       require(path.join(ROOT, 'pages', 'login', 'login.js'));
     });
@@ -148,5 +148,21 @@ describe('登录页「刷新登录状态」', () => {
     await page.onShow();
     expect(page.data.errorMessage).toContain('运行环境');
     expect(page.data.errorMessage).not.toContain('网络');
+  });
+
+  test('源码离线且无适配器时解释运行目录问题，刷新仍不调用云端', async () => {
+    const { page, env } = openLogin(null, {
+      profile: 'development',
+      targetEnvId: '',
+      sourceVersion: '',
+      resourceInventoryHash: ''
+    });
+    await page.onShow();
+    expect(page.data.errorMessage).toContain('离线开发模式');
+    expect(page.data.errorMessage).toContain('构建产物');
+    expect(page.data.errorMessage).not.toContain('运行环境校验未通过');
+    await page.onRefresh();
+    expect(env.wx.cloud.init).not.toHaveBeenCalled();
+    expect(env.wx.cloud.callFunction).not.toHaveBeenCalled();
   });
 });

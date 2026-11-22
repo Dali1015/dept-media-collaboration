@@ -72,10 +72,11 @@ function environmentInfo(target, actualEnv) {
 }
 
 /**
- * 探针入参白名单（PM 于 11-03 决定：多余输入 fail closed）。只允许路由字段 action，
- * 以及平台在小程序端调用时自动注入的 userInfo（不由调用方填写；是否注入待 TV-01 实测）。
+ * 探针入参白名单：只允许 action，以及调用链附带的 userInfo、tcbContext。
+ * 两个上下文字段仅忽略，不信任、不解析、不回显；环境和身份仍从服务端 SDK 获取。
+ * 2026-11-22 实测 tcbContext 出现于仅传 action 的调用，见契约 §7。
  */
-const PROBE_INPUT_KEYS = Object.freeze(['action', 'userInfo']);
+const PROBE_INPUT_KEYS = Object.freeze(['action', 'userInfo', 'tcbContext']);
 
 function probeInputAllowed(event) {
   return Object.keys(event || {}).every((k) => PROBE_INPUT_KEYS.indexOf(k) >= 0);

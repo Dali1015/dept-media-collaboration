@@ -101,6 +101,45 @@ test('平台注入的 userInfo 不算多余输入：仍返回 5 个字段', asyn
   expect(Object.keys(res.data).sort()).toEqual(FIELDS);
 });
 
+test('调用链附带 tcbContext：忽略其中的环境和身份，只返回可信五项元数据', async () => {
+  const { main } = configMain(TARGET.targetEnvId);
+  const res = await main({
+    action: 'config.environmentInfo',
+    userInfo: { openId: 'untrusted-user' },
+    tcbContext: { ENV: 'env-other', OPENID: 'untrusted-user', sourceVersion: 'untrusted-version' }
+  });
+  expect(res.ok).toBe(true);
+  expect(Object.keys(res.data).sort()).toEqual(FIELDS);
+  expect(res.data.actualEnvId).toBe(TARGET.targetEnvId);
+  expect(res.data.sourceVersion).toBe(TARGET.sourceVersion);
+  expect(JSON.stringify(res)).not.toMatch(/untrusted|env-other|tcbContext/);
+  expect(mockSdk.database).not.toHaveBeenCalled();
+  expect(mockSdk.collection).not.toHaveBeenCalled();
+});
+
+test('附带 tcbContext 仍不能夹带目标参数或绕过错误实际环境', async () => {
+  const good = configMain(TARGET.targetEnvId);
+  const extra = await good.main({
+    action: 'config.environmentInfo',
+    tcbContext: {},
+    env: TARGET.targetEnvId
+  });
+  expect(extra.ok).toBe(false);
+  expect(extra.data).toBeUndefined();
+  expect(mockSdk.database).not.toHaveBeenCalled();
+
+  const bad = configMain('env-other');
+  const mismatch = await bad.main({
+    action: 'config.environmentInfo',
+    tcbContext: { ENV: TARGET.targetEnvId }
+  });
+  expect(mismatch.ok).toBe(false);
+  expect(mismatch.error.code).toBe('ENV_TARGET_MISMATCH');
+  expect(mismatch.data).toBeUndefined();
+  expect(mockSdk.database).not.toHaveBeenCalled();
+  expect(mockSdk.collection).not.toHaveBeenCalled();
+});
+
 test.each([['local'], ['env-fake-prod-b2'], [''], [undefined]])(
   '实际环境 %s：探针也被拒绝，不返回元数据',
   async (env) => {

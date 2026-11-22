@@ -1,6 +1,7 @@
 const session = require('../../utils/session');
 const { homePath } = require('../../utils/navigation');
 const auth = require('../../services/auth');
+const config = require('../../utils/config');
 
 const DEPARTMENTS = [
   { value: 'office', label: '行政部' },
@@ -24,6 +25,9 @@ function friendly(code) {
 
 function loadErrorMessage(error) {
   const code = error && error.code;
+  const context = config.getContext();
+  if (code === 'ENV_CONFIG_INVALID' && context && context.ok && context.offline)
+    return '当前为离线开发模式，未配置模拟服务；连接云端请使用构建产物，并确认开发者工具的运行目录';
   if (code === 'ENV_NETWORK_ERROR') return '网络异常，请检查网络后点「刷新登录状态」重试';
   if (code === 'ENV_TARGET_MISMATCH' || code === 'ENV_CONFIG_INVALID')
     return '运行环境校验未通过，请关闭小程序后重新进入；仍有问题请联系管理员';

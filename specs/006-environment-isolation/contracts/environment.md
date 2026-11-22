@@ -14,7 +14,7 @@
 ## 2. config.environmentInfo（项目新action）
 
 **目的**：客户端启动先确认环境，而非调用可能写绑定码/审计的auth接口。
-**输入**：无业务输入，不允许传目标切换参数；除路由字段 action（及平台注入的 userInfo）外的任何多余输入一律拒绝（fail closed，PM 于 11-03 决定，见 §6）。
+**输入**：无业务输入，不允许传目标切换参数；除路由字段 action（及调用链附带的 userInfo、tcbContext）外的任何多余输入一律拒绝（fail closed，PM 于 11-03 决定，见 §6；2026-11-22 兼容修复补充）。userInfo、tcbContext 在探针中只忽略，不解析、不回显、不作为实际环境、身份或构建目标依据；实际环境仍只取请求内 getWXContext().ENV。
 **前置**：服务端环境保护已通过；仅该白名单action可跳过业务成员解析。
 **成功**：沿用现有ok/data响应形态，data只含profile、actualEnvId、buildTargetEnvId、sourceVersion、resourceInventoryHash等非敏感元数据。
 **失败**：稳定项目错误码，不输出完整SDK上下文、openid、密钥或敏感变量。
@@ -62,3 +62,7 @@ CLI环境变量及触发器保留无法确定时失败；不读取/输出敏感�
 3. 测试批次：标记字段 `testRunId`；runId 格式 `YYYYMMDD-HHmmss-xxxx`（xxxx 为 4 位小写字母数字）；对象 ID 为 `runId-key`。
 4. 探针：`config.environmentInfo` 只接受 action（及平台注入的 userInfo），多余输入拒绝。
 5. 新增 `ENV_NETWORK_ERROR`（F3，按只增不改规则）：小程序握手调用本身失败（超时/传输失败）时返回，可重试、不记为校验失败；握手返回不一致仍为 `ENV_TARGET_MISMATCH` 并在本进程内永久拒绝。
+
+## 7. 2026-11-22 导入运行兼容修复
+
+用户要求修复开发者工具导入后运行失败。现场显式调用 config.environmentInfo，仅传 action，云端返回 `ENV_CONFIG_INVALID`，错误消息为 `unexpected probe input:action,tcbContext,userInfo`。据此将 §6 第 4 项的上下文字段兼容范围补充为 userInfo、tcbContext；两者均不受信任，只容许出现而完全忽略。其余多余字段继续拒绝，错误实际环境仍在探针路由前拒绝，返回仍严格为五项元数据，业务读写为零。该证据只说明本次调用链出现此字段，不推断所有 SDK/通道都保证注入，也不证明云端源版本与本地一致。
