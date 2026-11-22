@@ -929,7 +929,7 @@ button:focus-visible {
 .sheet-mask {
   position: fixed;
   inset: 0;
-  z-index: 900;
+  z-index: 10000;
   background: var(--mask);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
@@ -975,6 +975,8 @@ button:focus-visible {
   min-width: 0;
 }
 .sheet-close {
+  width: auto;
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
