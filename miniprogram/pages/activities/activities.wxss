@@ -1,14 +1,9 @@
-.nav-arrow,
 .detail-arrow {
   color: var(--label-tertiary);
-  font-size: 36rpx;
+  font-size: 34rpx;
   font-weight: 400;
-}
-.nav-arrow {
-  margin-left: auto;
-}
-.detail-arrow {
   flex-shrink: 0;
+  line-height: 1;
 }
 .time-pickers {
   display: flex;
@@ -30,8 +25,8 @@
   border-color: var(--danger) !important;
 }
 .field-error {
-  margin-top: 10rpx;
+  margin-top: 8rpx;
   color: var(--danger);
-  font-size: 24rpx;
+  font-size: 23rpx;
   line-height: 1.4;
 }

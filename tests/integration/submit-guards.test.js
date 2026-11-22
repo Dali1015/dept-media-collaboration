@@ -99,3 +99,34 @@ test('「保存并发布」与「仅保存草稿」交替连点只创建一份',
   await Promise.all([page.onSaveAndPublish(), page.onSave()]);
   expect(await store.find('tasks', { name: '交替连点' })).toHaveLength(1);
 });
+
+test('008：任务提交中关闭或重新打开抽屉不丢失表单与重试状态', async () => {
+  actor = 'director';
+  const page = await open('pages/tasks/tasks');
+  page.onPickActivity({ detail: { value: 0 } });
+  page.onOpenTaskForm();
+  page.setData({ name: '抽屉中的任务', quota: '1' });
+  const submit = page.onSave();
+  expect(page.data.saving).toBe(true);
+  page.setRetryDraft({ key: 'retry-key', taskId: 'existing-draft' });
+  page.onCloseTaskForm();
+  page.onOpenTaskForm();
+  expect(page.data.taskFormOpen).toBe(true);
+  expect(page.data.name).toBe('抽屉中的任务');
+  expect(page.currentRetry()).toEqual({ key: 'retry-key', taskId: 'existing-draft' });
+  await submit;
+  expect(await store.find('tasks', { name: '抽屉中的任务' })).toHaveLength(1);
+  expect(page.data.taskFormOpen).toBe(false);
+});
+
+test('008：成员建档进行中不能关闭抽屉或重复提交', async () => {
+  actor = 'owner';
+  const page = await open('pages/admin/admin');
+  page.setData({ showCreate: true, name: '抽屉成员', department: 'image', roles: ['image_staff'] });
+  const submit = page.onCreate();
+  expect(page.data.creating).toBe(true);
+  page.onToggleCreate();
+  expect(page.data.showCreate).toBe(true);
+  await Promise.all([submit, page.onCreate()]);
+  expect(await store.find('members', { name: '抽屉成员' })).toHaveLength(1);
+});

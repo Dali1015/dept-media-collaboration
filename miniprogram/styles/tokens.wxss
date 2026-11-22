@@ -1,68 +1,95 @@
-/* Apple design tokens adapted for native WeChat pages. */
+/* Apple Titanium & Mist low-saturation design tokens for native WeChat Mini Program. */
 page {
-  --bg: #f5f5f7;
+  --bg: #f3f4f6;
   --surface: #ffffff;
-  --surface-secondary: #f0f1f5;
-  --surface-tinted: #edf3fc;
-  --label: #1d1d1f;
-  --label-secondary: #626570;
-  --label-tertiary: #8e929e;
-  --accent: #0066d6;
-  --accent-hover: #0055b8;
-  --accent-soft: #e9f1ff;
+  --surface-subtle: #f7f8fa;
+  --surface-secondary: #ebeef2;
+  --surface-tinted: #edf2f7;
+  --label: #1a1d24;
+  --label-secondary: #5f6673;
+  --label-tertiary: #939aa8;
+  --accent: #335c81;
+  --accent-hover: #284a69;
+  --accent-soft: rgba(51, 92, 129, 0.1);
   --on-accent: #ffffff;
-  --success: #187144;
-  --success-soft: #e9f5ee;
-  --warning: #8b5600;
-  --warning-soft: #fff3dc;
-  --danger: #b42e37;
-  --danger-soft: #fff0f1;
-  --separator: #e5e7ec;
+  --success: #3d705c;
+  --success-soft: rgba(61, 112, 92, 0.1);
+  --warning: #9a6a32;
+  --warning-soft: rgba(154, 106, 50, 0.11);
+  --danger: #a64b52;
+  --danger-soft: rgba(166, 75, 82, 0.1);
+  --indigo: #595885;
+  --indigo-soft: rgba(89, 88, 133, 0.1);
+  --separator: rgba(26, 29, 36, 0.08);
+  --separator-strong: rgba(26, 29, 36, 0.12);
   --rim: rgba(255, 255, 255, 0.9);
-  --material: rgba(255, 255, 255, 0.88);
-  --glass: rgba(255, 255, 255, 0.86);
-  --mask: rgba(15, 23, 42, 0.44);
-  --shadow: 0 4rpx 16rpx rgba(20, 32, 56, 0.03), 0 1rpx 3rpx rgba(20, 32, 56, 0.04);
-  --shadow-float: 0 12rpx 36rpx rgba(15, 23, 42, 0.12);
-  --shadow-sheet: 0 -8rpx 40rpx rgba(15, 23, 42, 0.14);
-  --radius-card: 36rpx;
-  --radius-control: 24rpx;
+  --material: rgba(255, 255, 255, 0.86);
+  --glass: rgba(255, 255, 255, 0.8);
+  --seg-bg: #e7ebf0;
+  --seg-active: #ffffff;
+  --sheet-bg: #f3f4f6;
+  --mask: rgba(15, 20, 30, 0.38);
+  --shadow: 0 2rpx 6rpx rgba(18, 24, 38, 0.03), 0 8rpx 26rpx rgba(18, 24, 38, 0.028);
+  --shadow-seg: 0 2rpx 8rpx rgba(18, 24, 38, 0.09);
+  --shadow-float:
+    0 18rpx 52rpx rgba(20, 28, 42, 0.11), 0 4rpx 12rpx rgba(20, 28, 42, 0.05),
+    inset 0 1rpx 0 rgba(255, 255, 255, 0.92);
+  --shadow-sheet: 0 -10rpx 44rpx rgba(15, 20, 30, 0.14);
+  --radius-card: 32rpx;
+  --radius-control: 22rpx;
   --space-1: 8rpx;
   --space-2: 16rpx;
   --space-3: 24rpx;
   --space-4: 32rpx;
   --space-5: 40rpx;
+  /* Four-tier native Apple font roles (zero extra bundle cost) */
   --font:
-    -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei',
+    'SF Pro Text', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue',
+    'Microsoft YaHei', sans-serif;
+  --font-display:
+    'SF Pro Display', 'PingFang SC', -apple-system, BlinkMacSystemFont, 'Helvetica Neue',
     sans-serif;
+  --font-editorial: 'New York', 'Songti SC', 'STSong', Georgia, serif;
+  --font-numeric:
+    'SF Pro Rounded', 'DIN Alternate', 'Avenir Next', -apple-system, BlinkMacSystemFont,
+    sans-serif;
+  --font-mono: 'SF Mono', Menlo, Consolas, monospace;
 }
 
 @media (prefers-color-scheme: dark) {
   page {
-    --bg: #000000;
-    --surface: #1c1c1e;
-    --surface-secondary: #2c2c2e;
-    --surface-tinted: #162435;
-    --label: #f5f5f7;
-    --label-secondary: #b0b2bb;
-    --label-tertiary: #8e919d;
-    --accent: #78b7ff;
-    --accent-hover: #5ea5f8;
-    --accent-soft: #172e4c;
-    --on-accent: #071a32;
-    --success: #79d6a2;
-    --success-soft: #153729;
-    --warning: #f0c575;
-    --warning-soft: #392b14;
-    --danger: #ff9ba5;
-    --danger-soft: #422127;
-    --separator: #38383d;
-    --rim: rgba(255, 255, 255, 0.08);
-    --material: rgba(28, 28, 30, 0.94);
-    --glass: rgba(28, 28, 30, 0.88);
-    --mask: rgba(0, 0, 0, 0.65);
-    --shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.22);
-    --shadow-float: 0 12rpx 36rpx rgba(0, 0, 0, 0.4);
-    --shadow-sheet: 0 -8rpx 40rpx rgba(0, 0, 0, 0.48);
+    --bg: #0f1115;
+    --surface: #181b21;
+    --surface-subtle: #1f232b;
+    --surface-secondary: #252a34;
+    --surface-tinted: #1c2430;
+    --label: #eef0f4;
+    --label-secondary: #98a0ae;
+    --label-tertiary: #636b7a;
+    --accent: #7ea6cc;
+    --accent-hover: #6c96be;
+    --accent-soft: rgba(126, 166, 204, 0.16);
+    --on-accent: #0f1822;
+    --success: #73b398;
+    --success-soft: rgba(115, 179, 152, 0.16);
+    --warning: #d4a56e;
+    --warning-soft: rgba(212, 165, 110, 0.16);
+    --danger: #d98289;
+    --danger-soft: rgba(217, 130, 137, 0.16);
+    --indigo: #9d9cc4;
+    --indigo-soft: rgba(157, 156, 196, 0.16);
+    --separator: rgba(255, 255, 255, 0.08);
+    --separator-strong: rgba(255, 255, 255, 0.14);
+    --rim: rgba(255, 255, 255, 0.09);
+    --material: rgba(24, 27, 33, 0.92);
+    --glass: rgba(28, 32, 40, 0.8);
+    --seg-bg: #20242d;
+    --seg-active: #343a47;
+    --sheet-bg: #14171c;
+    --mask: rgba(0, 0, 0, 0.64);
+    --shadow: 0 4rpx 22rpx rgba(0, 0, 0, 0.24);
+    --shadow-seg: 0 4rpx 12rpx rgba(0, 0, 0, 0.34);
+    --shadow-float: 0 20rpx 56rpx rgba(0, 0, 0, 0.5), inset 0 1rpx 0 rgba(255, 255, 255, 0.1);
+    --shadow-sheet: 0 -10rpx 44rpx rgba(0, 0, 0, 0.5);
   }
 }

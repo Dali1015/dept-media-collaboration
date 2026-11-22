@@ -1,31 +1,57 @@
 <block wx:if="{{sessionReady && accessAllowed}}">
   <view class="page">
     <view class="hero">
-      <view class="eyebrow">融媒同频 · 管理</view>
-      <view class="page-title">成员与权限</view>
-      <view class="page-subtitle">审核加入申请，分配身份，自动完成微信绑定。</view>
+      <view class="hero-row">
+        <view class="hero-main">
+          <view class="eyebrow">组织与权限</view>
+          <view class="page-title">成员</view>
+        </view>
+        <button
+          hover-class="button-hover"
+          hover-start-time="0"
+          hover-stay-time="80"
+          class="hero-action hero-action-soft"
+          bindtap="onToggleCreate"
+        >
+          ＋ 预建档案
+        </button>
+      </view>
     </view>
 
-    <view class="card">
-      <view class="section-top">
-        <view class="title">加入申请</view>
-        <text class="section-count">{{applications.length}} 份待审</text>
+    <!-- 加入申请：无待审时紧凑一行，有待审时完整审批组 -->
+    <view class="group-header">
+      <text class="group-title">加入申请</text>
+      <text class="group-count">{{applications.length}} 份待审</text>
+    </view>
+
+    <view class="card compact-queue" wx:if="{{!loading && !queueError && !applications.length}}">
+      <view class="compact-queue-left">
+        <view class="status-dot-sage"></view>
+        <text class="compact-queue-text">暂无待审核加入申请</text>
       </view>
-      <view class="desc">成员自行提交，你确认身份。选中后统一分配部门与角色，每批最多5人。</view>
+      <button
+        class="compact-refresh"
+        disabled="{{reviewing || loading}}"
+        bindtap="loadMembers"
+      >
+        刷新
+      </button>
+    </view>
+
+    <view class="card" wx:else>
+      <view class="desc">选中申请后统一分配部门与角色，每批最多 5 人，通过后自动绑定微信。</view>
       <view wx:if="{{loading && !queueLoaded}}" class="checking">正在加载申请…</view>
       <view wx:elif="{{queueError}}" class="note-panel">{{queueError}}</view>
-      <view wx:elif="{{!applications.length}}" class="empty-queue">
-        暂无待审核申请
-        <view class="desc">新成员打开小程序，填写姓名和申请部门即可。</view>
-      </view>
-      <checkbox-group bindchange="onSelectApplications">
+      <checkbox-group wx:else bindchange="onSelectApplications">
         <view class="application-row" wx:for="{{applications}}" wx:key="_id">
           <label class="application-select">
             <checkbox value="{{item._id}}" checked="{{item.checked}}" disabled="{{reviewing}}" />
+            <view class="member-avatar tone-ochre">{{item.name ? item.name[0] : '申'}}</view>
             <view class="application-info">
               <view class="member-name">{{item.name}}</view>
               <view class="member-meta"
-                >申请加入{{item.departmentLabel}} · 第{{item.version}}次申请</view
+                >申请加入{{item.departmentLabel}} · 第
+                <text class="t-mono">{{item.version}}</text> 次申请</view
               >
             </view>
           </label>
@@ -54,6 +80,7 @@
           </view>
         </view>
       </checkbox-group>
+
       <view wx:if="{{selectedCount}}" class="approval-panel">
         <view class="title">为所选 {{selectedCount}} 人分配身份</view>
         <view class="field">
@@ -70,7 +97,11 @@
         <view class="field-label roles-label">业务角色<text class="field-note">可多选</text></view>
         <checkbox-group bindchange="onApprovalRolesChange">
           <label class="role-item" wx:for="{{approvalRoleOptions}}" wx:key="value">
-            <checkbox value="{{item.value}}" checked="{{item.checked}}" disabled="{{reviewing}}" />{{item.label}}
+            <checkbox
+              value="{{item.value}}"
+              checked="{{item.checked}}"
+              disabled="{{reviewing}}"
+            />{{item.label}}
           </label>
         </checkbox-group>
         <view class="note-panel approval-note"
@@ -91,42 +122,18 @@
       </button>
     </view>
 
-    <button class="btn btn-plain create-toggle" bindtap="onToggleCreate">
-      {{showCreate ? '收起预建档案' : '需要提前建档？'}}
-    </button>
-
-    <!-- 预建成员档案 -->
-    <view class="card" wx:if="{{showCreate}}">
-      <view class="title">预建成员档案</view>
-      <view class="desc">可先建立档案，待成员提交加入申请后，在审核时明确关联此档案。</view>
-      <view class="field">
-        <view class="field-label">成员姓名</view>
-        <input class="input" placeholder="姓名" value="{{name}}" bindinput="onNameInput" />
-      </view>
-      <view class="field-label department-label">所属部门</view>
-      <picker mode="selector" range="{{deptOptions}}" range-key="label" bindchange="onDeptChange">
-        <view class="picker-value">{{departmentLabel || '选择部门'}}</view>
-      </picker>
-      <view class="field-label roles-label">业务角色<text class="field-note">可多选</text></view>
-      <checkbox-group bindchange="onRolesChange">
-        <label class="role-item" wx:for="{{roleOptions}}" wx:key="value">
-          <checkbox value="{{item.value}}" checked="{{item.checked}}" />{{item.label}}
-        </label>
-      </checkbox-group>
-      <button
-        hover-class="button-hover"
-        hover-start-time="0"
-        hover-stay-time="80"
-        class="btn"
-        type="primary"
-        loading="{{creating}}"
-        bindtap="onCreate"
-      >
-        建档
-      </button>
+    <!-- 成员搜索与分段筛选 -->
+    <view class="search-bar">
+      <text class="search-icon">⌕</text>
+      <input
+        class="search-input"
+        placeholder="搜索成员姓名或角色"
+        value="{{memberKeyword}}"
+        bindinput="onMemberSearchInput"
+      />
+      <text wx:if="{{memberKeyword}}" class="search-clear" bindtap="onClearMemberSearch">清空</text>
     </view>
 
-    <!-- 成员列表筛选与搜索 -->
     <view class="segmented">
       <view
         class="seg-item {{memberFilter === 'all' ? 'active' : ''}}"
@@ -158,37 +165,32 @@
       </view>
     </view>
 
-    <view class="search-bar">
-      <text class="search-icon">⌕</text>
-      <input
-        class="search-input"
-        placeholder="搜索成员姓名或角色"
-        value="{{memberKeyword}}"
-        bindinput="onMemberSearchInput"
-      />
-      <text wx:if="{{memberKeyword}}" class="search-clear" bindtap="onClearMemberSearch">清空</text>
+    <!-- 成员名录 -->
+    <view class="group-header">
+      <text class="group-title">成员名录</text>
+      <text class="group-count">{{filteredMembers.length}} 人</text>
     </view>
 
-    <!-- 成员列表 -->
     <view class="card">
-      <view class="section-top">
-        <view class="title">成员列表</view>
-        <text class="section-count">{{filteredMembers.length}} 人</text>
-      </view>
       <view wx:if="{{loading && !members.length}}" class="checking">加载中…</view>
-      <view wx:elif="{{!filteredMembers.length}}" class="checking">
-        {{members.length ? '没有匹配的成员' : '暂无成员，审核通过申请后自动建档'}}
+      <view wx:elif="{{!filteredMembers.length}}" class="empty-state">
+        <view class="empty-symbol" aria-hidden="true"></view>
+        <view class="empty-title">{{members.length ? '没有匹配的成员' : '暂无成员记录'}}</view>
+        <view class="empty-note">审核通过加入申请后将自动建档。</view>
       </view>
       <view wx:else>
         <view class="member-row" wx:for="{{filteredMembers}}" wx:key="_id">
           <view class="member-line">
-            <view class="member-avatar {{item.status === 'disabled' ? 'muted-avatar' : ''}}"
+            <view
+              class="member-avatar {{item.status === 'disabled' ? 'muted-avatar' : item.department === 'office' ? 'tone-indigo' : 'tone-accent'}}"
               >{{item.initial}}</view
             >
             <view class="member-info">
-              <view class="member-name">
+              <view class="member-name {{item.status === 'disabled' ? 'muted-name' : ''}}">
                 {{item.name}}
-                <text wx:if="{{item.status === 'disabled'}}" class="disabled-tag">已停用</text>
+                <text wx:if="{{item.status === 'disabled'}}" class="badge badge-disabled disabled-pill"
+                  >已停用</text
+                >
               </view>
               <view class="member-meta">{{item.departmentLabel}} · {{item.roleLabels}}</view>
             </view>
@@ -218,6 +220,54 @@
               停用
             </button>
           </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 预建成员档案底部抽屉 -->
+    <view class="sheet-mask" wx:if="{{showCreate}}" bindtap="onToggleCreate">
+      <view class="sheet-panel" catchtap="noop">
+        <view class="sheet-handle"></view>
+        <view class="sheet-header">
+          <view class="sheet-title">预建成员档案</view>
+          <button class="sheet-close" disabled="{{creating}}" bindtap="onToggleCreate">关闭</button>
+        </view>
+        <scroll-view class="sheet-body" scroll-y="true">
+          <view class="section-caption"
+            >可先建立档案，待成员提交加入申请后，在审核时明确关联此档案。</view
+          >
+          <view class="field">
+            <view class="field-label">成员姓名<text class="field-note">必填</text></view>
+            <input class="input" placeholder="填写真实姓名" value="{{name}}" bindinput="onNameInput" />
+          </view>
+          <view class="field">
+            <view class="field-label">所属部门<text class="field-note">必选</text></view>
+            <picker mode="selector" range="{{deptOptions}}" range-key="label" bindchange="onDeptChange">
+              <view class="picker-value">{{departmentLabel || '请选择所属部门'}}</view>
+            </picker>
+          </view>
+          <view class="field">
+            <view class="field-label">业务角色<text class="field-note">可多选</text></view>
+            <checkbox-group bindchange="onRolesChange">
+              <label class="role-item" wx:for="{{roleOptions}}" wx:key="value">
+                <checkbox value="{{item.value}}" checked="{{item.checked}}" />{{item.label}}
+              </label>
+            </checkbox-group>
+          </view>
+        </scroll-view>
+        <view class="sheet-footer">
+          <button
+            hover-class="button-hover"
+            hover-start-time="0"
+            hover-stay-time="80"
+            class="btn"
+            type="primary"
+            loading="{{creating}}"
+            disabled="{{creating}}"
+            bindtap="onCreate"
+          >
+            确认建档
+          </button>
         </view>
       </view>
     </view>

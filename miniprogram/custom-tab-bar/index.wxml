@@ -1,22 +1,24 @@
-<view class="tab-bar" wx:if="{{items.length}}">
-  <button
-    wx:for="{{items}}"
-    wx:key="pagePath"
-    class="tab {{route === item.pagePath ? 'selected' : ''}}"
-    bindtap="onSelect"
-    data-index="{{index}}"
-    aria-label="{{item.text}}"
-    aria-selected="{{route === item.pagePath}}"
-  >
-    <view class="tab-icon-wrap">
-      <image
-        class="icon"
-        src="/assets/icons/{{item.icon}}{{route === item.pagePath && item.icon !== 'members' ? '-active' : ''}}.png"
-      />
-      <text wx:if="{{item.icon === 'notifications' && unreadBadge}}" class="tab-badge"
-        >{{unreadBadge}}</text
-      >
-    </view>
-    <text class="tab-text">{{item.text}}</text>
-  </button>
+<view class="tab-bar-dock" wx:if="{{items.length}}">
+  <view class="tab-bar">
+    <button
+      wx:for="{{items}}"
+      wx:key="pagePath"
+      class="tab {{route === item.pagePath ? 'selected' : ''}}"
+      bindtap="onSelect"
+      data-index="{{index}}"
+      aria-label="{{item.text}}"
+      aria-selected="{{route === item.pagePath}}"
+    >
+      <view class="tab-icon-wrap">
+        <image
+          class="icon"
+          src="/assets/icons/{{item.icon}}{{route === item.pagePath ? '-active' : ''}}.png"
+        />
+        <text wx:if="{{item.icon === 'notifications' && unreadBadge}}" class="tab-badge"
+          >{{unreadBadge}}</text
+        >
+      </view>
+      <text class="tab-text">{{item.text}}</text>
+    </button>
+  </view>
 </view>

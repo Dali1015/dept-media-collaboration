@@ -1,9 +1,8 @@
 <block wx:if="{{sessionReady && accessAllowed}}">
   <view class="page">
     <view class="hero">
-      <view class="eyebrow">融媒同频 · 数据</view>
+      <view class="eyebrow">月度数据 · 回顾</view>
       <view class="page-title">工作概览</view>
-      <view class="page-subtitle">回看每个月的活动、任务与成员参与。</view>
     </view>
 
     <view class="month-bar">
@@ -14,7 +13,7 @@
         class="month-nav-btn"
         bindtap="onPrevMonth"
       >
-        ‹ 上月
+        ‹
       </button>
       <picker
         class="month-picker"
@@ -24,8 +23,8 @@
         bindchange="onMonthChange"
       >
         <view class="month-center">
-          <text class="month-label">统计月份</text>
-          <text class="month-value">{{month}} ⌄</text>
+          <text class="month-value t-mono">{{month}}</text>
+          <text class="month-label">点击切换统计月份</text>
         </view>
       </picker>
       <button
@@ -35,7 +34,7 @@
         class="month-nav-btn"
         bindtap="onNextMonth"
       >
-        下月 ›
+        ›
       </button>
     </view>
 
@@ -47,18 +46,23 @@
       </view>
     </block>
     <view wx:elif="{{staffOnly}}" class="card">
-      <view class="title">我的参与</view>
-      <view class="personal-number"
+      <view class="completion-heading">
+        <view class="metric-kicker">我的本月参与</view>
+        <text class="badge badge-neutral t-mono">{{month}}</text>
+      </view>
+      <view class="personal-number t-num"
         >{{participation.pairs}}<text class="metric-unit">项任务</text></view
       >
       <view class="note-panel">业务汇总仅对行政部与影像部负责人开放。</view>
     </view>
     <block wx:else>
+      <!-- Hero 完成率卡片 -->
       <view class="card completion-card">
         <view class="completion-heading">
-          <view class="title">任务完成率</view><text class="badge">本月</text>
+          <text class="metric-kicker">本月任务完成率</text>
+          <text class="badge badge-accepted t-mono">{{month}}</text>
         </view>
-        <view class="rate-number">
+        <view class="rate-number t-num">
           {{completionRate && completionRate.denominator ? completionRate.rate : '—'}}<text
             wx:if="{{completionRate && completionRate.denominator}}"
             class="percent"
@@ -66,68 +70,67 @@
           >
         </view>
         <view class="rate-desc">{{rateText || '暂无可统计数据'}}</view>
-        <progress
-          wx:if="{{completionRate && completionRate.denominator}}"
-          percent="{{completionRate.rate}}"
-          stroke-width="6"
-          activeColor="#0066d6"
-          backgroundColor="#dfe5ef"
-          border-radius="6"
-        />
-      </view>
-      <view class="card">
-        <view class="title">活动分布</view>
-        <view class="stats">
-          <view class="stat">
-            <view class="stat-num">{{activities.total}}</view>
-            <view class="stat-label"><text class="stat-dot dot-accent"></text>活动总数</view>
-          </view>
-          <view class="stat">
-            <view class="stat-num">{{activities.open}}</view>
-            <view class="stat-label"><text class="stat-dot dot-warning"></text>进行中</view>
-          </view>
-          <view class="stat">
-            <view class="stat-num">{{activities.closed}}</view>
-            <view class="stat-label"><text class="stat-dot dot-success"></text>正常关闭</view>
-          </view>
-          <view class="stat">
-            <view class="stat-num">{{activities.cancelled}}</view>
-            <view class="stat-label"><text class="stat-dot dot-danger"></text>已取消</view>
-          </view>
+        <view class="rate-track" wx:if="{{completionRate && completionRate.denominator}}">
+          <view class="rate-fill" style="width: {{completionRate.rate}}%"></view>
         </view>
       </view>
-      <view class="card">
-        <view class="title">任务分布</view>
-        <view class="stats">
-          <view class="stat">
-            <view class="stat-num">{{tasks.total}}</view>
-            <view class="stat-label"><text class="stat-dot dot-accent"></text>发布总数</view>
-          </view>
-          <view class="stat">
-            <view class="stat-num">{{tasks.supplement}}</view>
-            <view class="stat-label"><text class="stat-dot dot-success"></text>补充任务</view>
-          </view>
-          <view class="stat">
-            <view class="stat-num">{{tasks.cancelled}}</view>
-            <view class="stat-label"><text class="stat-dot dot-danger"></text>已取消</view>
-          </view>
-          <view class="stat">
-            <view class="stat-num">{{tasks.removed}}</view>
-            <view class="stat-label"><text class="stat-dot dot-muted"></text>已移出</view>
-          </view>
+
+      <!-- 2x2 Bento 活动分布 -->
+      <view class="group-header"><text class="group-title">活动分布</text></view>
+      <view class="stats">
+        <view class="stat">
+          <view class="stat-label"><text class="stat-dot dot-accent"></text>活动总数</view>
+          <view class="stat-num t-num">{{activities.total}}</view>
+        </view>
+        <view class="stat">
+          <view class="stat-label"><text class="stat-dot dot-warning"></text>进行中</view>
+          <view class="stat-num t-num">{{activities.open}}</view>
+        </view>
+        <view class="stat">
+          <view class="stat-label"><text class="stat-dot dot-success"></text>正常关闭</view>
+          <view class="stat-num t-num">{{activities.closed}}</view>
+        </view>
+        <view class="stat">
+          <view class="stat-label"><text class="stat-dot dot-danger"></text>已取消</view>
+          <view class="stat-num t-num">{{activities.cancelled}}</view>
         </view>
       </view>
-      <view class="card">
-        <view class="title">成员参与</view>
-        <view class="stats">
-          <view class="stat">
-            <view class="stat-num">{{participation.members}}</view>
-            <view class="stat-label"><text class="stat-dot dot-accent"></text>去重成员</view>
-          </view>
-          <view class="stat">
-            <view class="stat-num">{{participation.pairs}}</view>
-            <view class="stat-label"><text class="stat-dot dot-success"></text>成员—任务组合</view>
-          </view>
+
+      <!-- 2x2 Bento 任务分布 -->
+      <view class="group-header"><text class="group-title">任务分布</text></view>
+      <view class="stats">
+        <view class="stat">
+          <view class="stat-label"><text class="stat-dot dot-accent"></text>发布总数</view>
+          <view class="stat-num t-num">{{tasks.total}}</view>
+        </view>
+        <view class="stat">
+          <view class="stat-label"><text class="stat-dot dot-success"></text>补充任务</view>
+          <view class="stat-num t-num">{{tasks.supplement}}</view>
+        </view>
+        <view class="stat">
+          <view class="stat-label"><text class="stat-dot dot-danger"></text>已取消</view>
+          <view class="stat-num t-num">{{tasks.cancelled}}</view>
+        </view>
+        <view class="stat">
+          <view class="stat-label"><text class="stat-dot dot-muted"></text>已移出</view>
+          <view class="stat-num t-num">{{tasks.removed}}</view>
+        </view>
+      </view>
+
+      <!-- 分组行：成员参与 -->
+      <view class="group-header"><text class="group-title">成员参与</text></view>
+      <view class="card participation-card">
+        <view class="part-row">
+          <text class="part-label">去重参与成员</text>
+          <view class="part-val t-num tone-accent"
+            >{{participation.members}}<text class="part-unit">人</text></view
+          >
+        </view>
+        <view class="part-row">
+          <text class="part-label">成员—任务总组合</text>
+          <view class="part-val t-num tone-sage"
+            >{{participation.pairs}}<text class="part-unit">次</text></view
+          >
         </view>
       </view>
     </block>

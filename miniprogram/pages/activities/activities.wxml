@@ -5,7 +5,6 @@
         <view class="hero-main">
           <view class="eyebrow">融媒同频 · 协作空间</view>
           <view class="page-title">活动对接</view>
-          <view class="page-subtitle">需求在这里汇合，进度在这里同步。</view>
         </view>
         <button
           wx:if="{{capabilities.manageActivities}}"
@@ -15,37 +14,50 @@
           class="hero-action"
           bindtap="onOpenCreate"
         >
-          ＋ 新建活动
+          ＋ 新建
         </button>
       </view>
     </view>
 
-    <view class="toolbar" wx:if="{{capabilities.reviewActivities || capabilities.manageMembers}}">
-      <button
-        hover-class="button-hover"
-        hover-start-time="0"
-        hover-stay-time="80"
-        class="nav-btn"
-        size="mini"
+    <!-- 柔和低饱和 2 列摘要磁贴 -->
+    <view class="tile-grid" wx:if="{{capabilities.reviewActivities || capabilities.manageMembers}}">
+      <view
+        class="tile-card"
         wx:if="{{capabilities.reviewActivities}}"
         bindtap="goReview"
       >
-        <image class="nav-icon" src="/assets/icons/review.png" />活动审核
-        <text wx:if="{{pendingReviewCount > 0}}" class="nav-badge">{{pendingReviewCount}}</text>
-        <text class="nav-arrow">›</text>
-      </button>
-      <button
-        hover-class="button-hover"
-        hover-start-time="0"
-        hover-stay-time="80"
-        class="nav-btn"
-        size="mini"
+        <view class="tile-top">
+          <view class="tile-icon-box tone-ochre">
+            <image src="/assets/icons/review.png" />
+          </view>
+          <text class="tile-num">{{pendingReviewCount}}</text>
+        </view>
+        <view class="tile-label">活动审核 · 待处理</view>
+      </view>
+      <view
+        class="tile-card"
         wx:if="{{capabilities.manageMembers}}"
         bindtap="goAdmin"
       >
-        <image class="nav-icon" src="/assets/icons/members.png" />成员管理
-        <text class="nav-arrow">›</text>
-      </button>
+        <view class="tile-top">
+          <view class="tile-icon-box">
+            <image src="/assets/icons/members-active.png" />
+          </view>
+          <text class="tile-arrow">›</text>
+        </view>
+        <view class="tile-label">成员管理 · 组织权限</view>
+      </view>
+    </view>
+
+    <view class="search-bar">
+      <text class="search-icon">⌕</text>
+      <input
+        class="search-input"
+        placeholder="搜索活动名称、地点、主办部门"
+        value="{{searchKeyword}}"
+        bindinput="onSearchInput"
+      />
+      <text wx:if="{{searchKeyword}}" class="search-clear" bindtap="onClearSearch">清空</text>
     </view>
 
     <view class="segmented">
@@ -79,15 +91,9 @@
       </view>
     </view>
 
-    <view class="search-bar">
-      <text class="search-icon">⌕</text>
-      <input
-        class="search-input"
-        placeholder="搜索活动名称、地点、主办部门"
-        value="{{searchKeyword}}"
-        bindinput="onSearchInput"
-      />
-      <text wx:if="{{searchKeyword}}" class="search-clear" bindtap="onClearSearch">清空</text>
+    <view class="group-header">
+      <text class="group-title">活动记录</text>
+      <text class="group-count">{{filteredActivities.length}} 条</text>
     </view>
 
     <block wx:if="{{loading && !activities.length}}">
@@ -104,10 +110,6 @@
     </block>
 
     <view wx:else class="card">
-      <view class="section-top">
-        <view class="title">活动记录</view>
-        <text class="section-count">{{filteredActivities.length}} 条</text>
-      </view>
       <view wx:if="{{!filteredActivities.length}}" class="empty-state">
         <view class="empty-symbol" aria-hidden="true"></view>
         <view class="empty-title"
@@ -115,7 +117,7 @@
         >
         <view class="empty-note">
           {{activities.length ? '试试切换筛选条件或清除搜索关键字。' : capabilities.manageActivities
-          ? '点击右上角「新建活动」，开始部门协作。' : '行政提交活动后，会显示在这里。'}}
+          ? '点击右上角「新建」，开始部门协作。' : '行政提交活动后，会显示在这里。'}}
         </view>
       </view>
       <view wx:else>
@@ -125,12 +127,13 @@
               <view class="row-name">{{item.name}}</view>
               <text class="detail-arrow">›</text>
             </view>
-            <view class="row-meta"
-              >{{item.time || '时间待定'}} · {{item.place || '地点待定'}}</view
-            >
+            <view class="row-meta">
+              <text class="row-meta-mono">{{item.time || '时间待定'}}</text> ·
+              {{item.place || '地点待定'}}
+            </view>
             <view class="row-meta" wx:if="{{item.host || item.mediaRequirement}}">
-              {{item.host ? '主办：' + item.host : ''}}{{item.host && item.mediaRequirement ? ' · ' :
-              ''}}{{item.mediaRequirement ? '需求：' + item.mediaRequirement : ''}}
+              {{item.host ? item.host : ''}}{{item.host && item.mediaRequirement ? ' · ' :
+              ''}}{{item.mediaRequirement ? item.mediaRequirement : ''}}
             </view>
             <view class="badge-line">
               <text class="badge badge-{{item.reviewStatus}}">{{item.reviewLabel}}</text>
@@ -138,7 +141,9 @@
               <text wx:if="{{item.type === 'supplement'}}" class="badge badge-supplement"
                 >补充需求</text
               >
-              <text wx:if="{{item.majorChangeStatus === 'major_change_pending'}}" class="badge badge-major"
+              <text
+                wx:if="{{item.majorChangeStatus === 'major_change_pending'}}"
+                class="badge badge-major"
                 >变更待复核</text
               >
             </view>
@@ -161,7 +166,7 @@
               hover-start-time="0"
               hover-stay-time="80"
               wx:if="{{capabilities.manageActivities && item.closeStatus === 'open' && item.type !== 'supplement' && (item.reviewStatus === 'draft' || item.reviewStatus === 'rejected' || item.reviewStatus === 'need_more')}}"
-              class="mini-btn mini-btn-primary"
+              class="mini-btn mini-btn-solid"
               size="mini"
               bindtap="onSubmit"
               data-id="{{item._id}}"
@@ -173,7 +178,7 @@
               hover-start-time="0"
               hover-stay-time="80"
               wx:if="{{capabilities.manageActivities && item.reviewStatus === 'accepted' && item.closeStatus === 'open'}}"
-              class="mini-btn"
+              class="mini-btn mini-btn-primary"
               size="mini"
               bindtap="onMajorChange"
               data-id="{{item._id}}"
@@ -209,7 +214,7 @@
               hover-start-time="0"
               hover-stay-time="80"
               wx:if="{{capabilities.manageTasks && item.closeStatus === 'open' && item.type === 'supplement' && item.reviewStatus === 'pending_review'}}"
-              class="mini-btn mini-btn-primary"
+              class="mini-btn mini-btn-solid"
               size="mini"
               bindtap="onAcceptSupplement"
               data-id="{{item._id}}"

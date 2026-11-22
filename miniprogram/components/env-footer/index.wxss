@@ -1,9 +1,11 @@
-/* 浅灰小字，只用于核对环境；样式仅作用于本组件。 */
+/* 浅灰等宽小字，只用于核对环境；样式仅作用于本组件。 */
 .env-footer {
-  padding: 32rpx 0 8rpx;
+  padding: 36rpx 0 12rpx;
   text-align: center;
-  font-size: 22rpx;
+  font-family: var(--font-mono, 'SF Mono', Menlo, monospace);
+  font-size: 21rpx;
   line-height: 1.5;
-  color: var(--label-tertiary, #aeaeb2);
+  letter-spacing: 0.4rpx;
+  color: var(--label-tertiary, #939aa8);
   word-break: break-all;
 }

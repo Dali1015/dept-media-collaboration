@@ -1,12 +1,11 @@
 <block wx:if="{{sessionReady && accessAllowed}}">
-  <view class="page">
+  <view class="page sub-page">
     <view class="hero">
       <view class="eyebrow">融媒同频 · 交付</view>
       <view class="page-title">成果交付</view>
-      <view class="page-subtitle">记录工作进展，提交成果，跟进审核。</view>
     </view>
 
-    <!-- 负责人：待我审核 / 待老师终审 / 任务进度 分段导航 -->
+    <!-- 负责人：待我审核 / 老师终审 / 任务进度 分段导航 -->
     <block wx:if="{{capabilities.reviewDeliverables}}">
       <view class="segmented">
         <view
@@ -33,134 +32,150 @@
       </view>
 
       <!-- Tab 1: 待我审核 -->
-      <view class="card" wx:if="{{directorTab === 'pendingReview'}}">
-        <view class="section-top">
-          <view class="title">待负责人审核</view>
-          <text class="section-count">{{pendingReviews.length}} 条</text>
+      <block wx:if="{{directorTab === 'pendingReview'}}">
+        <view class="group-header">
+          <text class="group-title">待负责人审核</text>
+          <text class="group-count">{{pendingReviews.length}} 条</text>
         </view>
-        <view class="section-caption"
-          >普通素材确认即完成任务；含剪辑成片初审通过后将转待老师终审。</view
-        >
-        <view wx:if="{{loading && !pendingReviews.length}}" class="checking">正在加载…</view>
-        <view wx:elif="{{!pendingReviews.length}}" class="empty-state">
-          <view class="empty-symbol" aria-hidden="true"></view>
-          <view class="empty-title">暂无待审核成果</view>
-          <view class="empty-note">交付责任人完成最终提交后，会出现在这里。</view>
-        </view>
-        <view wx:else>
-          <view class="sub-card" wx:for="{{pendingReviews}}" wx:key="_id">
-            <view class="row-heading">
-              <view class="row-name">{{item.taskName || item.taskId}}</view>
-              <text class="badge badge-director_review">v{{item.version}}</text>
-            </view>
-            <view class="row-meta">
-              {{item.activityName ? item.activityName + ' · ' : ''}}提交人：{{item.submittedByName
-              || item.submittedById}}
-            </view>
-            <view class="badge-line">
-              <text class="badge {{item.needsTeacherReview ? 'badge-major' : 'badge-accepted'}}">
-                {{item.needsTeacherReview ? '含成片 · 需老师终审' : '普通素材 · 确认即完成'}}
-              </text>
-            </view>
-            <view class="contrib-list" wx:if="{{item.contributions.length}}">
-              <view class="contrib-item" wx:for="{{item.contributions}}" wx:for-item="c" wx:key="key">
-                <view class="contrib-author">{{c.contributorName}}</view>
-                <view class="contrib-note" wx:if="{{c.note}}">{{c.note}}</view>
-                <view class="contrib-loc" wx:if="{{c.location}}">
-                  <text class="contrib-loc-text">位置：{{c.location}}</text>
-                  <text
-                    class="copy-btn"
-                    data-location="{{c.location}}"
-                    bindtap="onCopyLocation"
-                    >复制</text
-                  >
-                </view>
-                <view class="contrib-note" wx:if="{{c.fallbackText}}">{{c.fallbackText}}</view>
+        <view class="card">
+          <view class="section-caption"
+            >普通素材确认即完成任务；含剪辑成片初审通过后转待老师终审。</view
+          >
+          <view wx:if="{{loading && !pendingReviews.length}}" class="checking">正在加载…</view>
+          <view wx:elif="{{!pendingReviews.length}}" class="empty-state">
+            <view class="empty-symbol" aria-hidden="true"></view>
+            <view class="empty-title">暂无待审核成果</view>
+            <view class="empty-note">交付责任人完成最终提交后，会出现在这里。</view>
+          </view>
+          <view wx:else>
+            <view class="sub-card" wx:for="{{pendingReviews}}" wx:key="_id">
+              <view class="row-heading">
+                <view class="row-name">{{item.taskName || item.taskId}}</view>
+                <text class="badge badge-director_review t-mono">v{{item.version}}</text>
               </view>
-            </view>
-            <view class="note-panel" wx:else>该版本无个人贡献明细（由责任人直接最终提交）。</view>
-            <view class="row-actions">
-              <button
-                hover-class="button-hover"
-                hover-start-time="0"
-                hover-stay-time="80"
-                class="mini-btn mini-btn-primary"
-                size="mini"
-                data-id="{{item._id}}"
-                bindtap="onApproveReview"
-              >
-                批准通过
-              </button>
-              <button
-                hover-class="button-hover"
-                hover-start-time="0"
-                hover-stay-time="80"
-                class="mini-btn mini-btn-danger"
-                size="mini"
-                data-id="{{item._id}}"
-                bindtap="onOpenRejectSheet"
-              >
-                退回重改
-              </button>
+              <view class="row-meta">
+                {{item.activityName ? item.activityName + ' · ' : ''}}提交人：{{item.submittedByName
+                || item.submittedById}}
+              </view>
+              <view class="badge-line">
+                <text class="badge {{item.needsTeacherReview ? 'badge-major' : 'badge-accepted'}}">
+                  {{item.needsTeacherReview ? '含成片 · 需老师终审' : '普通素材 · 确认即完成'}}
+                </text>
+              </view>
+              <view class="contrib-list" wx:if="{{item.contributions.length}}">
+                <view
+                  class="contrib-item"
+                  wx:for="{{item.contributions}}"
+                  wx:for-item="c"
+                  wx:key="key"
+                >
+                  <view class="contrib-author">{{c.contributorName}}</view>
+                  <view class="contrib-note" wx:if="{{c.note}}">{{c.note}}</view>
+                  <view class="contrib-loc" wx:if="{{c.location}}">
+                    <text class="contrib-loc-text t-mono">{{c.location}}</text>
+                    <text
+                      class="copy-btn"
+                      data-location="{{c.location}}"
+                      bindtap="onCopyLocation"
+                      >复制</text
+                    >
+                  </view>
+                  <view class="contrib-note" wx:if="{{c.fallbackText}}">{{c.fallbackText}}</view>
+                </view>
+              </view>
+              <view class="note-panel" wx:else>该版本无个人贡献明细（由责任人直接最终提交）。</view>
+              <view class="row-actions">
+                <button
+                  hover-class="button-hover"
+                  hover-start-time="0"
+                  hover-stay-time="80"
+                  class="mini-btn mini-btn-solid"
+                  size="mini"
+                  data-id="{{item._id}}"
+                  bindtap="onApproveReview"
+                >
+                  批准通过
+                </button>
+                <button
+                  hover-class="button-hover"
+                  hover-start-time="0"
+                  hover-stay-time="80"
+                  class="mini-btn mini-btn-danger"
+                  size="mini"
+                  data-id="{{item._id}}"
+                  bindtap="onOpenRejectSheet"
+                >
+                  退回重改
+                </button>
+              </view>
             </view>
           </view>
         </view>
-      </view>
+      </block>
 
       <!-- Tab 2: 待老师终审 -->
-      <view class="card" wx:if="{{directorTab === 'teacherReview'}}">
-        <view class="section-top">
-          <view class="title">待老师终审</view>
-          <text class="section-count">{{teacherPending.length}} 条</text>
+      <block wx:if="{{directorTab === 'teacherReview'}}">
+        <view class="group-header">
+          <text class="group-title">待老师终审</text>
+          <text class="group-count">{{teacherPending.length}} 条</text>
         </view>
-        <view class="section-caption">线下老师终审完成后，在此登记老师姓名、时间、结论与依据。</view>
-        <view wx:if="{{loading && !teacherPending.length}}" class="checking">正在加载…</view>
-        <view wx:elif="{{!teacherPending.length}}" class="empty-state">
-          <view class="empty-symbol" aria-hidden="true"></view>
-          <view class="empty-title">暂无待终审成片</view>
-          <view class="empty-note">成片初审通过后，会出现在这里。</view>
-        </view>
-        <view wx:else>
-          <view class="sub-card" wx:for="{{teacherPending}}" wx:key="_id">
-            <view class="row-heading">
-              <view class="row-name">{{item.taskName || item.taskId}}</view>
-              <text class="badge badge-teacher_review_pending">待老师终审</text>
-            </view>
-            <view class="row-meta">
-              {{item.activityName ? item.activityName + ' · ' : ''}}v{{item.version}} ·
-              提交人：{{item.submittedByName || item.submittedById}}
-            </view>
-            <view class="contrib-list" wx:if="{{item.contributions.length}}">
-              <view class="contrib-item" wx:for="{{item.contributions}}" wx:for-item="c" wx:key="key">
-                <view class="contrib-author">{{c.contributorName}}</view>
-                <view class="contrib-note" wx:if="{{c.note}}">{{c.note}}</view>
-                <view class="contrib-loc" wx:if="{{c.location}}">
-                  <text class="contrib-loc-text">位置：{{c.location}}</text>
-                  <text
-                    class="copy-btn"
-                    data-location="{{c.location}}"
-                    bindtap="onCopyLocation"
-                    >复制</text
-                  >
+        <view class="card">
+          <view class="section-caption">线下老师终审完成后，在此登记老师姓名、时间、结论与依据。</view>
+          <view wx:if="{{loading && !teacherPending.length}}" class="checking">正在加载…</view>
+          <view wx:elif="{{!teacherPending.length}}" class="empty-state">
+            <view class="empty-symbol" aria-hidden="true"></view>
+            <view class="empty-title">暂无待终审成片</view>
+            <view class="empty-note">成片初审通过后，会出现在这里。</view>
+          </view>
+          <view wx:else>
+            <view class="sub-card" wx:for="{{teacherPending}}" wx:key="_id">
+              <view class="row-heading">
+                <view class="row-name">{{item.taskName || item.taskId}}</view>
+                <text class="badge badge-teacher_review_pending">待老师终审</text>
+              </view>
+              <view class="row-meta">
+                {{item.activityName ? item.activityName + ' · ' : ''}}<text class="t-mono"
+                  >v{{item.version}}</text
+                >
+                · 提交人：{{item.submittedByName || item.submittedById}}
+              </view>
+              <view class="contrib-list" wx:if="{{item.contributions.length}}">
+                <view
+                  class="contrib-item"
+                  wx:for="{{item.contributions}}"
+                  wx:for-item="c"
+                  wx:key="key"
+                >
+                  <view class="contrib-author">{{c.contributorName}}</view>
+                  <view class="contrib-note" wx:if="{{c.note}}">{{c.note}}</view>
+                  <view class="contrib-loc" wx:if="{{c.location}}">
+                    <text class="contrib-loc-text t-mono">{{c.location}}</text>
+                    <text
+                      class="copy-btn"
+                      data-location="{{c.location}}"
+                      bindtap="onCopyLocation"
+                      >复制</text
+                    >
+                  </view>
                 </view>
               </view>
-            </view>
-            <view class="row-actions">
-              <button
-                hover-class="button-hover"
-                hover-start-time="0"
-                hover-stay-time="80"
-                class="mini-btn mini-btn-primary"
-                size="mini"
-                data-id="{{item._id}}"
-                bindtap="onOpenTeacherSheet"
-              >
-                登记老师终审
-              </button>
+              <view class="row-actions">
+                <button
+                  hover-class="button-hover"
+                  hover-start-time="0"
+                  hover-stay-time="80"
+                  class="mini-btn mini-btn-solid"
+                  size="mini"
+                  data-id="{{item._id}}"
+                  bindtap="onOpenTeacherSheet"
+                >
+                  登记老师终审
+                </button>
+              </view>
             </view>
           </view>
         </view>
-      </view>
+      </block>
     </block>
 
     <!-- 干事视图分段 -->
@@ -181,103 +196,102 @@
       </view>
     </view>
 
-    <!-- 任务交付列表（负责人切到「任务进度」时或干事视图） -->
-    <view
-      class="card"
-      wx:if="{{!capabilities.reviewDeliverables || directorTab === 'tasks'}}"
-    >
-      <view class="section-top">
-        <view class="title">任务交付</view>
-        <text class="section-count">
+    <!-- 任务交付列表 -->
+    <block wx:if="{{!capabilities.reviewDeliverables || directorTab === 'tasks'}}">
+      <view class="group-header">
+        <text class="group-title">任务交付</text>
+        <text class="group-count">
           {{capabilities.reviewDeliverables ? tasks.length : (staffTab === 'active' ?
           activeTasks.length : doneTasks.length)}} 项
         </text>
       </view>
-      <block wx:if="{{loading && !tasks.length}}">
-        <view class="skeleton-bar"></view>
-        <view class="skeleton-bar mid"></view>
-        <view class="skeleton-bar short"></view>
-      </block>
-      <view
-        wx:elif="{{capabilities.reviewDeliverables ? !tasks.length : (staffTab === 'active' ? !activeTasks.length : !doneTasks.length)}}"
-        class="empty-state"
-      >
-        <view class="empty-symbol" aria-hidden="true"></view>
-        <view class="empty-title">暂无相关任务</view>
-        <view class="empty-note">任务发布并参与后，可在此反馈进度并提交成果。</view>
-      </view>
-      <view wx:else>
+      <view class="card">
+        <block wx:if="{{loading && !tasks.length}}">
+          <view class="skeleton-bar"></view>
+          <view class="skeleton-bar mid"></view>
+          <view class="skeleton-bar short"></view>
+        </block>
         <view
-          class="row"
-          wx:for="{{capabilities.reviewDeliverables ? tasks : (staffTab === 'active' ? activeTasks : doneTasks)}}"
-          wx:key="_id"
+          wx:elif="{{capabilities.reviewDeliverables ? !tasks.length : (staffTab === 'active' ? !activeTasks.length : !doneTasks.length)}}"
+          class="empty-state"
         >
-          <view class="row-info" bindtap="goTaskDetail" data-id="{{item._id}}">
-            <view class="row-heading">
-              <view class="row-name">{{item.name}}</view>
-              <text class="badge badge-{{item.status}}">{{item.statusLabel}}</text>
+          <view class="empty-symbol" aria-hidden="true"></view>
+          <view class="empty-title">暂无相关任务</view>
+          <view class="empty-note">任务发布并参与后，可在此反馈进度并提交成果。</view>
+        </view>
+        <view wx:else>
+          <view
+            class="row"
+            wx:for="{{capabilities.reviewDeliverables ? tasks : (staffTab === 'active' ? activeTasks : doneTasks)}}"
+            wx:key="_id"
+          >
+            <view class="row-info" bindtap="goTaskDetail" data-id="{{item._id}}">
+              <view class="row-heading">
+                <view class="row-name">{{item.name}}</view>
+                <text class="badge badge-{{item.status}}">{{item.statusLabel}}</text>
+              </view>
+              <view class="row-meta">
+                {{item.activityName ? item.activityName + ' · ' : ''}}{{item.categoryLabel}} ·
+                <text class="t-mono">{{item.activeCount || 0}}/{{item.quota}}</text> 人
+              </view>
+              <view class="row-meta" wx:if="{{item.deliverOwnerName}}">
+                交付责任人：{{item.deliverOwnerName}}
+              </view>
             </view>
-            <view class="row-meta">
-              {{item.activityName ? item.activityName + ' · ' : ''}}{{item.categoryLabel}} ·
-              {{item.activeCount || 0}}/{{item.quota}} 人
+            <view class="row-actions">
+              <button
+                hover-class="button-hover"
+                hover-start-time="0"
+                hover-stay-time="80"
+                class="mini-btn"
+                size="mini"
+                wx:if="{{item.viewer.canExecute}}"
+                bindtap="onProgress"
+                data-id="{{item._id}}"
+              >
+                进度/异常
+              </button>
+              <button
+                hover-class="button-hover"
+                hover-start-time="0"
+                hover-stay-time="80"
+                class="mini-btn"
+                size="mini"
+                wx:if="{{item.viewer.canExecute}}"
+                bindtap="onContribute"
+                data-id="{{item._id}}"
+              >
+                提交贡献
+              </button>
+              <button
+                hover-class="button-hover"
+                hover-start-time="0"
+                hover-stay-time="80"
+                class="mini-btn mini-btn-solid"
+                size="mini"
+                wx:if="{{item.viewer.canFinalSubmit}}"
+                bindtap="onFinalSubmit"
+                data-id="{{item._id}}"
+              >
+                最终提交
+              </button>
+              <button
+                hover-class="button-hover"
+                hover-start-time="0"
+                hover-stay-time="80"
+                class="mini-btn"
+                size="mini"
+                wx:if="{{item.viewer.canAppendHistorical}}"
+                bindtap="onAppendHistorical"
+                data-id="{{item._id}}"
+              >
+                追加历史
+              </button>
             </view>
-            <view class="row-meta" wx:if="{{item.deliverOwnerName}}">
-              交付责任人：{{item.deliverOwnerName}}
-            </view>
-          </view>
-          <view class="row-actions">
-            <button
-              hover-class="button-hover"
-              hover-start-time="0"
-              hover-stay-time="80"
-              class="mini-btn"
-              size="mini"
-              wx:if="{{item.viewer.canExecute}}"
-              bindtap="onProgress"
-              data-id="{{item._id}}"
-            >
-              进度/异常
-            </button>
-            <button
-              hover-class="button-hover"
-              hover-start-time="0"
-              hover-stay-time="80"
-              class="mini-btn"
-              size="mini"
-              wx:if="{{item.viewer.canExecute}}"
-              bindtap="onContribute"
-              data-id="{{item._id}}"
-            >
-              提交贡献
-            </button>
-            <button
-              hover-class="button-hover"
-              hover-start-time="0"
-              hover-stay-time="80"
-              class="mini-btn mini-btn-primary"
-              size="mini"
-              wx:if="{{item.viewer.canFinalSubmit}}"
-              bindtap="onFinalSubmit"
-              data-id="{{item._id}}"
-            >
-              最终提交
-            </button>
-            <button
-              hover-class="button-hover"
-              hover-start-time="0"
-              hover-stay-time="80"
-              class="mini-btn"
-              size="mini"
-              wx:if="{{item.viewer.canAppendHistorical}}"
-              bindtap="onAppendHistorical"
-              data-id="{{item._id}}"
-            >
-              追加历史
-            </button>
           </view>
         </view>
       </view>
-    </view>
+    </block>
 
     <!-- 退回审核抽屉 -->
     <view class="sheet-mask" wx:if="{{rejectSheetOpen}}" bindtap="onCloseRejectSheet">

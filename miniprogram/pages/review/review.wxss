@@ -1,9 +1,13 @@
+.sub-page {
+  padding-bottom: calc(64rpx + env(safe-area-inset-bottom));
+}
 .row-info .row-meta + .row-meta {
-  margin-top: 8rpx;
+  margin-top: 6rpx;
 }
 .detail-arrow {
   color: var(--label-tertiary);
-  font-size: 36rpx;
+  font-size: 34rpx;
   font-weight: 400;
   flex-shrink: 0;
+  line-height: 1;
 }

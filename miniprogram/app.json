@@ -52,7 +52,7 @@
         "pagePath": "pages/admin/admin",
         "text": "成员",
         "iconPath": "assets/icons/members.png",
-        "selectedIconPath": "assets/icons/members.png"
+        "selectedIconPath": "assets/icons/members-active.png"
       }
     ],
     "borderStyle": "@tabBarBorderStyle",

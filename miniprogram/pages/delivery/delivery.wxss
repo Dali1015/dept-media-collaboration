@@ -1,9 +1,12 @@
+.sub-page {
+  padding-bottom: calc(64rpx + env(safe-area-inset-bottom));
+}
 .sub-card {
   padding: 26rpx 0;
   border-bottom: 1rpx solid var(--separator);
 }
 .sub-card:first-child {
-  padding-top: 8rpx;
+  padding-top: 6rpx;
 }
 .sub-card:last-child {
   border-bottom: none;
@@ -11,12 +14,12 @@
 }
 .contrib-list {
   margin-top: 16rpx;
-  padding: 18rpx 20rpx;
-  border-radius: 20rpx;
-  background: var(--surface-secondary);
+  padding: 18rpx 22rpx;
+  border-radius: 22rpx;
+  background: var(--surface-subtle);
 }
 .contrib-item {
-  padding: 12rpx 0;
+  padding: 14rpx 0;
   border-bottom: 1rpx solid var(--separator);
 }
 .contrib-item:first-child {
@@ -33,7 +36,7 @@
 }
 .contrib-note {
   margin-top: 6rpx;
-  font-size: 25rpx;
+  font-size: 24rpx;
   color: var(--label-secondary);
   line-height: 1.55;
   word-break: break-all;
@@ -43,11 +46,11 @@
   align-items: center;
   justify-content: space-between;
   gap: 16rpx;
-  margin-top: 8rpx;
-  padding: 10rpx 14rpx;
-  border-radius: 14rpx;
+  margin-top: 10rpx;
+  padding: 12rpx 16rpx;
+  border-radius: 16rpx;
   background: var(--surface);
-  font-size: 23rpx;
+  font-size: 22rpx;
   color: var(--accent);
 }
 .contrib-loc-text {
@@ -56,10 +59,11 @@
   word-break: break-all;
 }
 .copy-btn {
-  padding: 4rpx 14rpx;
-  border-radius: 10rpx;
+  padding: 6rpx 16rpx;
+  border-radius: 999rpx;
   background: var(--accent-soft);
   color: var(--accent);
   font-weight: 600;
+  font-size: 21rpx;
   flex-shrink: 0;
 }

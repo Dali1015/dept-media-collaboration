@@ -224,6 +224,7 @@ Page(
     },
 
     async onCreate() {
+      if (this.data.creating) return;
       const name = (this.data.name || '').trim();
       if (!name) {
         wx.showToast({ title: '请输入姓名', icon: 'none' });
@@ -247,6 +248,7 @@ Page(
         });
         wx.showToast({ title: '建档成功', icon: 'success' });
         this.setData({
+          showCreate: false,
           name: '',
           department: '',
           departmentLabel: '',
@@ -262,6 +264,7 @@ Page(
     },
 
     onToggleCreate() {
+      if (this.data.creating) return;
       this.setData({ showCreate: !this.data.showCreate });
     },
 

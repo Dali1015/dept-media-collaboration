@@ -1,25 +1,87 @@
+.sub-page {
+  padding-bottom: calc(64rpx + env(safe-area-inset-bottom));
+}
+.picker-card {
+  padding: 6rpx 30rpx;
+}
+.type-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+  min-height: 48px;
+  padding: 20rpx 0;
+}
+.type-label {
+  font-size: 27rpx;
+  color: var(--label-secondary);
+  flex-shrink: 0;
+}
+.type-val {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  min-width: 0;
+}
+.type-val-text {
+  font-size: 28rpx;
+  font-weight: 500;
+  color: var(--accent);
+  word-break: break-all;
+}
+.detail-arrow {
+  color: var(--label-tertiary);
+  font-size: 34rpx;
+  line-height: 1;
+}
 .frame {
-  margin-top: 28rpx;
-  padding: 24rpx;
-  background: var(--surface-secondary);
+  margin-top: 26rpx;
+  padding: 26rpx;
+  background: var(--surface-subtle);
   border-radius: 26rpx;
 }
 .frame .input {
   background: var(--surface);
 }
+.frame-head {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-bottom: 18rpx;
+}
+.frame-num {
+  width: 40rpx;
+  height: 40rpx;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 21rpx;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
 .frame-title {
+  font-family: var(--font-display);
   font-size: 29rpx;
   font-weight: 600;
+  color: var(--label);
+  flex: 1;
+}
+.frame-del {
+  min-height: 32px;
+  padding: 6rpx 20rpx;
 }
 .sample-row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 20rpx;
-  margin-top: 24rpx;
+  gap: 16rpx;
+  margin-top: 20rpx;
 }
 .sample-thumb {
-  width: 144rpx;
+  width: 152rpx;
   height: 112rpx;
   border-radius: 18rpx;
   background: var(--surface);
@@ -27,16 +89,10 @@
 .verify-row {
   display: flex;
   align-items: flex-start;
-  min-height: 48px;
-  gap: 10rpx;
-  padding: 24rpx 0;
+  gap: 12rpx;
+  min-height: 44px;
+  padding: 16rpx 0 4rpx;
   font-size: 24rpx;
-  line-height: 1.7;
   color: var(--label-secondary);
-}
-.verify-row checkbox {
-  flex-shrink: 0;
-}
-.frame > .mini-btn {
-  margin-top: 12rpx;
+  line-height: 1.55;
 }

@@ -204,6 +204,7 @@ Page(
       categories: CATEGORIES,
       modes: MODES,
       // 创建/编辑草稿任务表单（默认开放认领，干事发布后即可报名）
+      taskFormOpen: false,
       editingTaskId: '',
       name: '',
       categoryIndex: 0,
@@ -479,6 +480,7 @@ Page(
     resetForm() {
       this.setRetryDraft(null);
       this.setData({
+        taskFormOpen: false,
         editingTaskId: '',
         name: '',
         categoryIndex: 0,
@@ -488,6 +490,17 @@ Page(
         modeIndex: 1,
         quota: '1'
       });
+    },
+
+    onOpenTaskForm() {
+      if (this.data.saving) return;
+      this.resetForm();
+      this.setData({ taskFormOpen: true });
+    },
+
+    onCloseTaskForm() {
+      if (this.data.saving) return;
+      this.resetForm();
     },
 
     /** F4：记录/清除重试记忆（内存 + 本地存储）。 */
@@ -571,6 +584,7 @@ Page(
       );
       const delivs = Array.isArray(t.deliverables) ? t.deliverables : [];
       this.setData({
+        taskFormOpen: true,
         editingTaskId: taskId,
         name: t.name || '',
         categoryIndex,
@@ -580,9 +594,6 @@ Page(
         deliverableOptions: buildDeliverableOptions(delivs),
         deliverablesManual: true
       });
-      if (wx.pageScrollTo) {
-        wx.pageScrollTo({ selector: '#task-form', duration: 250 });
-      }
     },
 
     onCancelEditDraft() {

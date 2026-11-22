@@ -3,16 +3,15 @@
     <view class="hero">
       <view class="hero-row">
         <view class="hero-main">
-          <view class="eyebrow">融媒同频 · 消息</view>
-          <view class="page-title">通知中心</view>
-          <view class="page-subtitle">任务安排、审批结果与活动变更，集中查看。</view>
+          <view class="eyebrow">融媒同频 · 动态</view>
+          <view class="page-title">通知</view>
         </view>
         <button
           wx:if="{{unreadCount > 0}}"
           hover-class="button-hover"
           hover-start-time="0"
           hover-stay-time="80"
-          class="mini-btn mini-btn-primary read-all-btn"
+          class="read-all-link"
           bindtap="onMarkAllRead"
         >
           全部已读
@@ -37,42 +36,47 @@
       </view>
     </view>
 
-    <view class="card">
-      <view class="section-top">
-        <view class="title">{{filter === 'unread' ? '未读通知' : '全部通知'}}</view>
-        <text class="section-count">{{filteredItems.length}} 条</text>
-      </view>
-      <block wx:if="{{loading && !items.length}}">
+    <view class="group-header">
+      <text class="group-title">{{filter === 'unread' ? '未读通知' : '最新动态'}}</text>
+      <text class="group-count">{{filteredItems.length}} 条</text>
+    </view>
+
+    <block wx:if="{{loading && !items.length}}">
+      <view class="skeleton-card">
         <view class="skeleton-bar"></view>
         <view class="skeleton-bar mid"></view>
-      </block>
-      <view wx:elif="{{!filteredItems.length}}" class="empty-state">
+      </view>
+    </block>
+    <view wx:else class="card">
+      <view wx:if="{{!filteredItems.length}}" class="empty-state">
         <view class="empty-symbol" aria-hidden="true"></view>
         <view class="empty-title"
           >{{filter === 'unread' ? '没有未读通知' : '暂时没有新动态'}}</view
         >
-        <view class="empty-note">相关业务通知会显示在这里。</view>
+        <view class="empty-note">任务安排、审批结果与活动变更会显示在这里。</view>
       </view>
       <view wx:else>
         <view
-          class="row notice-row {{item.read ? '' : 'unread'}}"
+          class="row notice-row"
           wx:for="{{filteredItems}}"
           wx:key="_id"
           data-id="{{item._id}}"
           bindtap="onTapNotice"
         >
+          <view class="dot-col">
+            <view wx:if="{{!item.read}}" class="unread-dot"></view>
+          </view>
           <view class="notice-icon tone-{{item.tone}}">
             <image src="/assets/icons/notifications-active.png" />
-            <view wx:if="{{!item.read}}" class="unread-dot"></view>
           </view>
           <view class="row-info">
             <view class="row-heading">
-              <view class="row-name">{{item.typeLabel}}</view>
-              <text wx:if="{{item.canJump}}" class="notice-arrow">›</text>
+              <view class="row-name {{item.read ? 'read-title' : ''}}">{{item.typeLabel}}</view>
+              <text class="row-time t-mono">{{item.timeLabel}}</text>
             </view>
             <view class="row-meta">{{item.summaryText}}</view>
-            <view class="row-time">{{item.timeLabel}}</view>
           </view>
+          <text wx:if="{{item.canJump}}" class="notice-arrow">›</text>
         </view>
       </view>
     </view>
