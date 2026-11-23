@@ -50,9 +50,25 @@
           </view>
           <view class="field">
             <view class="field-label">申请部门</view>
-            <picker range="{{deptOptions}}" range-key="label" bindchange="onDeptChange">
-              <view class="picker-value">{{departmentLabel || '请选择申请部门'}}</view>
-            </picker>
+            <view class="dept-card-grid">
+              <view
+                class="dept-card {{requestedDepartment === item.value ? 'selected' : ''}}"
+                wx:for="{{deptOptions}}"
+                wx:key="value"
+                data-value="{{item.value}}"
+                bindtap="onPickDept"
+              >
+                <view class="dept-card-head">
+                  <text class="dept-card-name">{{item.label}}</text>
+                  <view
+                    class="apple-check {{requestedDepartment === item.value ? 'checked' : ''}}"
+                  >
+                    <text wx:if="{{requestedDepartment === item.value}}">✓</text>
+                  </view>
+                </view>
+                <view class="dept-card-desc">{{item.desc}}</view>
+              </view>
+            </view>
           </view>
           <button
             hover-class="button-hover"
@@ -88,7 +104,10 @@
           <view wx:if="{{legacyOpen}}">
             <view class="bindcode-tip">已发出的邀请凭证仍可使用。</view>
             <view wx:if="{{bindCode}}" class="bindcode">
-              <view class="bindcode-label">旧凭证核验使用的绑定码</view>
+              <view class="bindcode-head">
+                <view class="bindcode-label">旧凭证核验使用的绑定码</view>
+                <text class="bindcode-copy" bindtap="onCopyBindCode">复制绑定码</text>
+              </view>
               <view class="bindcode-value t-mono" selectable="true">{{bindCode}}</view>
               <view class="bindcode-tip">15 分钟内有效；过期请刷新状态。</view>
             </view>

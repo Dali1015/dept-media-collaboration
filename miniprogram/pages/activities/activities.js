@@ -5,6 +5,7 @@ const schedule = require('../../utils/schedule');
 const { parseNoticeText } = require('../../utils/notice-parser');
 const subscribe = require('../../utils/subscribe');
 const haptics = require('../../utils/haptics');
+const workflowKit = require('../../utils/workflow-kit');
 
 const REVIEW_LABELS = {
   draft: '草稿',
@@ -290,6 +291,25 @@ Page(
         this.setData({ viewMode: 'list' });
         this.applyView(this.data.activities, 'pending', this.data.searchKeyword, '');
       }
+    },
+
+    onCopyWeeklyBroadcast() {
+      const res = workflowKit.buildWeeklyBroadcast(this.data.activities, []);
+      if (!res.activityCount) {
+        wx.showToast({ title: '未来 7 天暂无已承接活动安排', icon: 'none' });
+        return;
+      }
+      if (!wx.setClipboardData) return;
+      wx.setClipboardData({
+        data: res.text,
+        success: () => {
+          haptics.medium();
+          wx.showToast({
+            title: '已复制本周 ' + res.activityCount + ' 场活动播报',
+            icon: 'success'
+          });
+        }
+      });
     },
 
     onSwitchViewMode(e) {

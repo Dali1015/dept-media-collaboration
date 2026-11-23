@@ -3,6 +3,7 @@ const activitySvc = require('../../services/activity');
 const supplementSvc = require('../../services/supplement');
 const haptics = require('../../utils/haptics');
 const subscribe = require('../../utils/subscribe');
+const workflowKit = require('../../utils/workflow-kit');
 
 const REVIEW_LABELS = {
   draft: '草稿',
@@ -89,6 +90,7 @@ Page(
       decisionTone: 'warn',
       majorDiffs: [],
       canArrangeTasks: false,
+      contactPhones: [],
       reasonPresets: REASON_PRESETS,
       decisionSheetOpen: false,
       decisionKind: '',
@@ -122,7 +124,8 @@ Page(
           activity: null,
           flowSteps: [],
           majorDiffs: [],
-          canArrangeTasks: false
+          canArrangeTasks: false,
+          contactPhones: []
         });
         return;
       }
@@ -147,6 +150,7 @@ Page(
           (latestDecision.decision === 'reject' || latestDecision.decision === 'rejected')
             ? 'danger'
             : 'warn';
+        const contactPhones = workflowKit.extractPhones(activity && activity.externalContact);
         this.setData({
           activity,
           reviewLabel: activity
@@ -156,7 +160,8 @@ Page(
           flowSteps: buildFlowSteps(activity),
           decisionTone,
           majorDiffs,
-          canArrangeTasks
+          canArrangeTasks,
+          contactPhones
         });
       } catch (e) {
         wx.showToast({ title: friendly(e.code), icon: 'none' });
@@ -164,7 +169,8 @@ Page(
           activity: null,
           flowSteps: [],
           majorDiffs: [],
-          canArrangeTasks: false
+          canArrangeTasks: false,
+          contactPhones: []
         });
       } finally {
         this.setData({ loading: false });
@@ -173,6 +179,25 @@ Page(
 
     goTaskWorkspace() {
       if (this.activityId) session.openTaskActivity(this.activityId);
+    },
+
+    onCallPhone(e) {
+      const phoneNumber = e.currentTarget.dataset.phone;
+      if (!phoneNumber || typeof wx.makePhoneCall !== 'function') return;
+      haptics.light();
+      wx.makePhoneCall({ phoneNumber });
+    },
+
+    onCopyContact() {
+      const contact = this.data.activity && this.data.activity.externalContact;
+      if (!contact || !wx.setClipboardData) return;
+      wx.setClipboardData({
+        data: contact,
+        success: () => {
+          haptics.light();
+          wx.showToast({ title: '已复制对接信息', icon: 'success' });
+        }
+      });
     },
 
     onCopyBrief() {

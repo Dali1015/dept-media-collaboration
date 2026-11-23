@@ -5,8 +5,22 @@
       <!-- 第一级：活动清单（进入活动后收起，避免上下跨屏） -->
       <block wx:if="{{!workspaceOpen || !selectedActivity}}">
         <view class="hero">
-          <view class="eyebrow">影像协作 · 排班</view>
-          <view class="page-title">任务</view>
+          <view class="hero-row">
+            <view class="hero-main">
+              <view class="eyebrow">影像协作 · 排班</view>
+              <view class="page-title">任务</view>
+            </view>
+            <button
+              wx:if="{{activities.length}}"
+              hover-class="button-hover"
+              hover-start-time="0"
+              hover-stay-time="80"
+              class="hero-action hero-action-soft"
+              bindtap="onCopyWeeklyBroadcast"
+            >
+              本周播报
+            </button>
+          </view>
         </view>
 
         <!-- 首屏待办聚合条 -->
@@ -195,15 +209,27 @@
       <block wx:else>
         <view class="workspace-nav">
           <view class="workspace-back" bindtap="onBackToActivities">‹ 全部活动</view>
-          <button
-            hover-class="button-hover"
-            hover-start-time="0"
-            hover-stay-time="80"
-            class="hero-action"
-            bindtap="onOpenTaskForm"
-          >
-            ＋ 新建任务
-          </button>
+          <view class="hero-action-group">
+            <button
+              wx:if="{{selectedActivity.closeStatus === 'open' && selectedActivity.reviewStatus === 'accepted' && selectedActivity.majorChangeStatus !== 'major_change_pending'}}"
+              hover-class="button-hover"
+              hover-start-time="0"
+              hover-stay-time="80"
+              class="hero-action hero-action-soft"
+              bindtap="onOpenPackSheet"
+            >
+              ⚡ 排班套餐
+            </button>
+            <button
+              hover-class="button-hover"
+              hover-start-time="0"
+              hover-stay-time="80"
+              class="hero-action"
+              bindtap="onOpenTaskForm"
+            >
+              ＋ 新建任务
+            </button>
+          </view>
         </view>
 
         <!-- 活动摘要 + 拍摄模板（Inset Grouped 合并卡） -->
@@ -867,7 +893,16 @@
             <view class="picker-avatar">{{item.initial}}</view>
             <view class="picker-main">
               <view class="picker-name">{{item.name}}</view>
-              <view class="picker-meta">{{item.alreadyIn ? '已在当前任务中' : '影像部干事'}}</view>
+              <view class="picker-meta"
+                >{{item.workloadLabel || (item.alreadyIn ? '已在当前任务中' : '影像部干事')}}</view
+              >
+              <view
+                wx:if="{{!item.alreadyIn && (item.sameDayClash || item.activeTaskCount > 0)}}"
+                class="workload-tag {{item.workloadTone}}"
+              >
+                {{item.sameDayClash ? '同日冲突：' + (item.clashActivityName || '已有安排') :
+                '在办任务 ' + item.activeTaskCount + ' 项'}}
+              </view>
             </view>
             <view class="picker-check">
               <text wx:if="{{assignSelectedId === item._id}}">✓</text>
@@ -1136,6 +1171,58 @@
             bindtap="onConfirmExitApply"
           >
             提交退出申请
+          </button>
+        </view>
+      </view>
+    </view>
+
+    <!-- 快捷套用排班套餐底部抽屉 -->
+    <view class="sheet-mask" wx:if="{{packSheetOpen && selectedActivity}}" bindtap="onClosePackSheet">
+      <view class="sheet-panel" catchtap="noop">
+        <view class="sheet-handle"></view>
+        <view class="sheet-header">
+          <view class="sheet-title">一键套用排班套餐</view>
+          <button class="sheet-close" disabled="{{packCreating}}" bindtap="onClosePackSheet"
+            >关闭</button
+          >
+        </view>
+        <scroll-view class="sheet-body" scroll-y="true">
+          <view class="section-caption"
+            >将整组常用机位一次建为草稿任务，后续可单独微调名额后一键发布。</view
+          >
+          <view
+            class="pack-card {{selectedPackId === item.id ? 'selected' : ''}}"
+            wx:for="{{presetPacks}}"
+            wx:key="id"
+            data-id="{{item.id}}"
+            bindtap="onSelectPack"
+          >
+            <view class="pack-head">
+              <text class="pack-title">{{item.name}}</text>
+              <view class="apple-check {{selectedPackId === item.id ? 'checked' : ''}}">
+                <text wx:if="{{selectedPackId === item.id}}">✓</text>
+              </view>
+            </view>
+            <view class="pack-desc">{{item.desc}}</view>
+            <view class="pack-tags">
+              <text class="pack-tag" wx:for="{{item.tags}}" wx:for-item="tag" wx:key="*this"
+                >{{tag}}</text
+              >
+            </view>
+          </view>
+        </scroll-view>
+        <view class="sheet-footer">
+          <button
+            hover-class="button-hover"
+            hover-start-time="0"
+            hover-stay-time="80"
+            class="btn"
+            type="primary"
+            loading="{{packCreating}}"
+            disabled="{{packCreating || !selectedPackId}}"
+            bindtap="onApplyPack"
+          >
+            生成草稿任务
           </button>
         </view>
       </view>

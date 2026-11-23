@@ -1,4 +1,5 @@
 const { tabsFor } = require('../utils/navigation');
+const haptics = require('../utils/haptics');
 
 Component({
   data: { items: [], route: '', unreadCount: 0, unreadBadge: '' },
@@ -19,7 +20,15 @@ Component({
     },
     onSelect(event) {
       const item = this.data.items[Number(event.currentTarget.dataset.index)];
-      if (item) wx.switchTab({ url: '/' + item.pagePath });
+      if (!item) return;
+      haptics.light();
+      if (this.data.route === item.pagePath) {
+        if (typeof wx !== 'undefined' && typeof wx.pageScrollTo === 'function') {
+          wx.pageScrollTo({ scrollTop: 0, duration: 240 });
+        }
+        return;
+      }
+      wx.switchTab({ url: '/' + item.pagePath });
     }
   }
 });

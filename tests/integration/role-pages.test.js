@@ -292,3 +292,22 @@ test('角色改变后迟到的旧业务响应不能覆盖新身份的任务范�
   expect(page.data.tasks.map((task) => task._id)).toEqual(['open']);
   expect(page.data.tasks.every((task) => !task.viewer.canAssign)).toBe(true);
 });
+
+test('010 排班套餐连点只生成一组草稿，提交中不关闭且不自动发布', async () => {
+  actor = 'director';
+  const page = pageAt('tasks/tasks');
+  await page.onShow();
+  page.onPickActivity({ detail: { value: 0 } });
+  page.onOpenPackSheet();
+  page.setData({ selectedPackId: 'meeting_std' });
+  const first = page.onApplyPack();
+  page.onClosePackSheet();
+  expect(page.data.packCreating).toBe(true);
+  expect(page.data.packSheetOpen).toBe(true);
+  await Promise.all([first, page.onApplyPack()]);
+  const drafts = await store.find('tasks', { publishStatus: 'draft' });
+  expect(drafts).toHaveLength(2);
+  expect(drafts.map((t) => t.name).sort()).toEqual(['活动全程摄像', '活动现场摄影']);
+  expect(page.data.packCreating).toBe(false);
+  expect(page.data.packSheetOpen).toBe(false);
+});

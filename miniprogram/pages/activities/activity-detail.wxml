@@ -63,7 +63,22 @@
           <text class="label">主办部门</text><text class="value">{{activity.host}}</text>
         </view>
         <view class="row" wx:if="{{activity.externalContact}}">
-          <text class="label">外部对接</text><text class="value">{{activity.externalContact}}</text>
+          <text class="label">外部对接</text>
+          <view class="value">
+            <view>{{activity.externalContact}}</view>
+            <view class="inline-action-row">
+              <text
+                class="inline-pill-btn"
+                wx:for="{{contactPhones}}"
+                wx:key="*this"
+                data-phone="{{item}}"
+                bindtap="onCallPhone"
+              >
+                拨打 {{item}}
+              </text>
+              <text class="inline-pill-btn plain" bindtap="onCopyContact">复制</text>
+            </view>
+          </view>
         </view>
       </view>
 

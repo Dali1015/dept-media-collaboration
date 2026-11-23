@@ -1060,9 +1060,11 @@ button:focus-visible {
 @keyframes sheetSlideUp {
   from {
     transform: translateY(100%);
+    opacity: 0.92;
   }
   to {
     transform: translateY(0);
+    opacity: 1;
   }
 }
 .sheet-mask {
@@ -1086,7 +1088,7 @@ button:focus-visible {
   flex-direction: column;
   padding: 18rpx 32rpx calc(30rpx + env(safe-area-inset-bottom));
   box-shadow: var(--shadow-sheet);
-  animation: sheetSlideUp 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: sheetSlideUp 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .sheet-handle {
   width: 72rpx;
@@ -1748,4 +1750,109 @@ button:focus-visible {
 }
 .chip-quick-row {
   margin-top: 12rpx;
+}
+
+/* 010: Quick Delight Pack Shared UI Primitives */
+.hero-action-group {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  min-width: 0;
+  max-width: 100%;
+  flex-shrink: 1;
+}
+.hero-action-group .hero-action {
+  width: auto;
+  min-width: 0;
+  flex-shrink: 1;
+  padding: 0 18rpx;
+}
+.workload-tag {
+  display: inline-block;
+  margin-top: 4rpx;
+  padding: 2rpx 12rpx;
+  border-radius: 999rpx;
+  font-size: 21rpx;
+  font-weight: 500;
+  background: var(--surface-secondary);
+  color: var(--label-secondary);
+}
+.workload-tag.idle {
+  background: var(--success-soft);
+  color: var(--success);
+}
+.workload-tag.warn {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+.workload-tag.danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.pack-card {
+  padding: 24rpx;
+  margin-bottom: 16rpx;
+  border-radius: 24rpx;
+  background: var(--surface-subtle);
+  border: 2rpx solid transparent;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease;
+}
+.pack-card.selected {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.pack-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14rpx;
+}
+.pack-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--label);
+}
+.pack-desc {
+  margin-top: 8rpx;
+  font-size: 23rpx;
+  color: var(--label-secondary);
+  line-height: 1.5;
+}
+.pack-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+  margin-top: 12rpx;
+}
+.pack-tag {
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  background: var(--surface);
+  color: var(--label-secondary);
+  font-size: 21rpx;
+}
+.inline-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10rpx;
+  margin-top: 10rpx;
+}
+.inline-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 6rpx 16rpx;
+  border-radius: 999rpx;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 22rpx;
+  font-weight: 600;
+}
+.inline-pill-btn.plain {
+  background: var(--surface-secondary);
+  color: var(--label-secondary);
 }

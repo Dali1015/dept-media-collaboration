@@ -6,16 +6,28 @@
           <view class="eyebrow">融媒同频 · 协作空间</view>
           <view class="page-title">活动对接</view>
         </view>
-        <button
-          wx:if="{{capabilities.manageActivities}}"
-          hover-class="button-hover"
-          hover-start-time="0"
-          hover-stay-time="80"
-          class="hero-action"
-          bindtap="onOpenCreate"
-        >
-          ＋ 新建
-        </button>
+        <view class="hero-action-group">
+          <button
+            wx:if="{{capabilities.manageActivities || capabilities.manageTasks}}"
+            hover-class="button-hover"
+            hover-start-time="0"
+            hover-stay-time="80"
+            class="hero-action hero-action-soft"
+            bindtap="onCopyWeeklyBroadcast"
+          >
+            本周播报
+          </button>
+          <button
+            wx:if="{{capabilities.manageActivities}}"
+            hover-class="button-hover"
+            hover-start-time="0"
+            hover-stay-time="80"
+            class="hero-action"
+            bindtap="onOpenCreate"
+          >
+            ＋ 新建
+          </button>
+        </view>
       </view>
     </view>
 

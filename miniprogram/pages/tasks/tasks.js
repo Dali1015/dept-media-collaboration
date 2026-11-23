@@ -10,6 +10,7 @@ const { planSaveAndPublish } = require('../../utils/publish-confirm');
 const schedule = require('../../utils/schedule');
 const subscribe = require('../../utils/subscribe');
 const haptics = require('../../utils/haptics');
+const workflowKit = require('../../utils/workflow-kit');
 
 const PUBLISH_LABELS = { draft: '草稿', published: '已发布', removed_from_scope: '已移出' };
 const STATUS_LABELS = {
@@ -57,6 +58,12 @@ const MODES = [
 const SCOPE_PRESETS = ['活动需求新增拍摄任务', '现场机位与分工调整', '任务合并或取消执行'];
 const EXIT_APPLY_PRESETS = ['与课程或考试时间冲突', '突发身体不适需请假', '器材或档期冲突需换人'];
 const CAL_WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日'];
+const PRESET_PACKS = workflowKit.TASK_PRESET_PACKS.map((p) => ({
+  ...p,
+  tags: p.tasks.map(
+    (t) => t.name + ' · ' + (CATEGORY_LABELS[t.category] || t.category) + ' ' + t.quota + '人'
+  )
+}));
 
 function buildDeliverableOptions(selectedList) {
   const selected = Array.isArray(selectedList) ? selectedList : [];
@@ -298,6 +305,12 @@ Page(
       deliverablesManual: false,
       modeIndex: 1,
       quota: '1',
+
+      // 快捷排班套餐抽屉
+      presetPacks: PRESET_PACKS,
+      packSheetOpen: false,
+      packCreating: false,
+      selectedPackId: PRESET_PACKS[0] ? PRESET_PACKS[0].id : '',
 
       // 直接分派底部抽屉
       assignSheetOpen: false,
@@ -825,6 +838,82 @@ Page(
       this.setData({ taskFormOpen: true });
     },
 
+    onOpenPackSheet() {
+      if (this.data.saving || this.data.packCreating) return;
+      this.setData({
+        packSheetOpen: true,
+        selectedPackId: this.data.selectedPackId || (PRESET_PACKS[0] ? PRESET_PACKS[0].id : '')
+      });
+    },
+
+    onClosePackSheet() {
+      if (this.data.packCreating) return;
+      this.setData({ packSheetOpen: false });
+    },
+
+    onSelectPack(e) {
+      haptics.light();
+      this.setData({ selectedPackId: e.currentTarget.dataset.id });
+    },
+
+    async onApplyPack() {
+      if (this.data.packCreating) return;
+      const act = currentActivity(this.data);
+      const pack = workflowKit.TASK_PRESET_PACKS.find((p) => p.id === this.data.selectedPackId);
+      if (!act || !pack) return;
+      this.setData({ packCreating: true });
+      let createdCount = 0;
+      try {
+        for (const tpl of pack.tasks) {
+          await taskSvc.createTask({
+            activityId: act._id,
+            name: tpl.name,
+            category: tpl.category,
+            deliverables: tpl.deliverables.slice(),
+            mode: tpl.mode,
+            quota: tpl.quota
+          });
+          createdCount += 1;
+        }
+        haptics.medium();
+        wx.showToast({ title: '已生成 ' + createdCount + ' 项任务草稿', icon: 'success' });
+        this.setData({ packSheetOpen: false });
+        await this.load();
+      } catch (err) {
+        if (createdCount > 0) {
+          wx.showToast({
+            title: '已生成 ' + createdCount + ' 项草稿，其余失败：' + friendly(err.code),
+            icon: 'none'
+          });
+          this.setData({ packSheetOpen: false });
+          await this.load();
+        } else {
+          wx.showToast({ title: friendly(err.code), icon: 'none' });
+        }
+      } finally {
+        this.setData({ packCreating: false });
+      }
+    },
+
+    onCopyWeeklyBroadcast() {
+      const res = workflowKit.buildWeeklyBroadcast(this.data.activities, this.data.tasks);
+      if (!res.activityCount) {
+        wx.showToast({ title: '未来 7 天暂无已承接活动安排', icon: 'none' });
+        return;
+      }
+      if (!wx.setClipboardData) return;
+      wx.setClipboardData({
+        data: res.text,
+        success: () => {
+          haptics.medium();
+          wx.showToast({
+            title: '已复制本周 ' + res.activityCount + ' 场排班播报',
+            icon: 'success'
+          });
+        }
+      });
+    },
+
     onCloseTaskForm() {
       if (this.data.saving) return;
       if (
@@ -1192,15 +1281,12 @@ Page(
         return;
       }
       const t = this.data.tasks.find((x) => x._id === taskId);
-      const activeIds = (t && t.activeParticipants ? t.activeParticipants : []).map(
-        (p) => p.memberId
+      const assignCandidates = workflowKit.buildAssignCandidates(
+        staff,
+        this.data.tasks,
+        t,
+        this.data.selectedActivity
       );
-      const assignCandidates = staff.map((m) => ({
-        _id: m._id,
-        name: m.name || '',
-        initial: (m.name || '?').slice(0, 1),
-        alreadyIn: activeIds.indexOf(m._id) >= 0
-      }));
       this.setData({
         assignSheetOpen: true,
         assignTaskId: taskId,

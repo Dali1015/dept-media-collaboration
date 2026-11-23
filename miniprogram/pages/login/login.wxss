@@ -129,3 +129,56 @@
   margin-top: 16rpx;
   text-align: center;
 }
+.dept-card-grid {
+  display: flex;
+  gap: 16rpx;
+}
+.dept-card {
+  flex: 1;
+  min-width: 0;
+  padding: 22rpx 20rpx;
+  border-radius: 24rpx;
+  background: var(--surface-secondary);
+  border: 2rpx solid transparent;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease;
+}
+.dept-card.selected {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.dept-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8rpx;
+}
+.dept-card-name {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--label);
+}
+.dept-card.selected .dept-card-name {
+  color: var(--accent);
+}
+.dept-card-desc {
+  margin-top: 8rpx;
+  font-size: 22rpx;
+  line-height: 1.45;
+  color: var(--label-secondary);
+}
+.bindcode-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+.bindcode-copy {
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  background: var(--surface);
+  color: var(--accent);
+  font-size: 22rpx;
+  font-weight: 600;
+}

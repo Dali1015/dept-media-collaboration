@@ -6,8 +6,8 @@ const subscribe = require('../../utils/subscribe');
 const haptics = require('../../utils/haptics');
 
 const DEPARTMENTS = [
-  { value: 'office', label: '行政部' },
-  { value: 'image', label: '影像部' }
+  { value: 'office', label: '行政部', desc: '发起活动对接与协作' },
+  { value: 'image', label: '影像部', desc: '拍摄、摄像与剪辑交付' }
 ];
 
 function friendly(code) {
@@ -99,6 +99,24 @@ Page({
   onDeptChange(e) {
     const dept = DEPARTMENTS[Number(e.detail.value)];
     if (dept) this.setData({ requestedDepartment: dept.value, departmentLabel: dept.label });
+  },
+  onPickDept(e) {
+    const val = e.currentTarget.dataset.value;
+    const dept = DEPARTMENTS.find((d) => d.value === val);
+    if (!dept) return;
+    haptics.light();
+    this.setData({ requestedDepartment: dept.value, departmentLabel: dept.label });
+  },
+  onCopyBindCode() {
+    const code = this.data.bindCode;
+    if (!code || !wx.setClipboardData) return;
+    wx.setClipboardData({
+      data: code,
+      success: () => {
+        haptics.light();
+        wx.showToast({ title: '已复制绑定码', icon: 'success' });
+      }
+    });
   },
   onToggleLegacy() {
     this.setData({ legacyOpen: !this.data.legacyOpen, token: '' });
