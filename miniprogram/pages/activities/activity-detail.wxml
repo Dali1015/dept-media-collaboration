@@ -1,5 +1,5 @@
 <block wx:if="{{sessionReady && accessAllowed}}">
-  <view class="page detail-page">
+  <view class="page detail-page {{activity ? 'detail-page-with-bar' : ''}}">
     <view class="hero">
       <view class="eyebrow">活动档案</view>
       <view class="page-title">{{activity ? activity.name : '活动详情'}}</view>
@@ -26,6 +26,27 @@
     </block>
     <view wx:elif="{{!activity}}" class="hint">活动不存在或无权查看</view>
     <block wx:else>
+      <!-- 4 节点极简流程条 -->
+      <view class="flow-stepper" wx:if="{{flowSteps.length}}">
+        <view class="flow-step {{item.state}}" wx:for="{{flowSteps}}" wx:key="label">
+          <view class="flow-node">
+            <text wx:if="{{item.state === 'done'}}">✓</text>
+            <text wx:elif="{{item.state === 'danger'}}">!</text>
+          </view>
+          <text class="flow-label">{{item.label}}</text>
+        </view>
+      </view>
+
+      <!-- 最新审核 / 变更反馈提示 -->
+      <view
+        wx:if="{{activity.latestDecision && activity.latestDecision.reason}}"
+        class="card reason-card"
+      >
+        <view class="{{decisionTone === 'danger' ? 'danger-panel' : 'warn-panel'}}">
+          <text class="reason-kicker">最新审核反馈：</text>{{activity.latestDecision.reason}}
+        </view>
+      </view>
+
       <view class="group-header"><text class="group-title">基本概况</text></view>
       <view class="card kv-card">
         <view class="row" wx:if="{{activity.time}}">
@@ -85,19 +106,179 @@
           >
         </view>
       </block>
-
-      <button
-        wx:if="{{canArrangeTasks}}"
-        hover-class="button-hover"
-        hover-start-time="0"
-        hover-stay-time="80"
-        class="btn"
-        type="primary"
-        bindtap="goTaskWorkspace"
-      >
-        前往任务工作台安排 ›
-      </button>
     </block>
+
+    <!-- 底部悬浮主操作栏 -->
+    <view class="sticky-action-bar" wx:if="{{activity}}">
+      <block wx:if="{{canArrangeTasks}}">
+        <button class="btn" type="primary" bindtap="goTaskWorkspace">前往任务排班 ›</button>
+        <button class="btn btn-plain sticky-sub-btn" bindtap="onCopyBrief">复制简报</button>
+      </block>
+      <block
+        wx:elif="{{capabilities.reviewActivities && activity.closeStatus === 'open' && activity.type !== 'supplement' && activity.reviewStatus === 'pending_review'}}"
+      >
+        <button class="btn" type="primary" disabled="{{submitting}}" bindtap="onAcceptActivity">
+          承接活动
+        </button>
+        <button
+          class="btn btn-plain sticky-sub-btn"
+          data-decision="need_more"
+          bindtap="onOpenDecision"
+        >
+          要求补充
+        </button>
+        <button
+          class="btn btn-danger sticky-sub-btn"
+          data-decision="reject"
+          bindtap="onOpenDecision"
+        >
+          拒绝
+        </button>
+      </block>
+      <block
+        wx:elif="{{capabilities.reviewActivities && activity.majorChangeStatus === 'major_change_pending'}}"
+      >
+        <button class="btn" type="primary" disabled="{{submitting}}" bindtap="onApproveMajor">
+          通过变更
+        </button>
+        <button class="btn btn-danger sticky-sub-btn" bindtap="onOpenRejectMajor">拒绝变更</button>
+      </block>
+      <block
+        wx:elif="{{capabilities.manageActivities && activity.closeStatus === 'open' && activity.type !== 'supplement' && (activity.reviewStatus === 'draft' || activity.reviewStatus === 'rejected' || activity.reviewStatus === 'need_more')}}"
+      >
+        <button class="btn" type="primary" disabled="{{submitting}}" bindtap="onSubmitReview">
+          提交审核
+        </button>
+        <button class="btn btn-danger sticky-sub-btn" bindtap="onOpenCancel">取消</button>
+        <button class="btn btn-plain sticky-sub-btn" bindtap="onCopyBrief">简报</button>
+      </block>
+      <block wx:elif="{{capabilities.manageActivities && activity.closeStatus === 'open'}}">
+        <button class="btn btn-danger" bindtap="onOpenCancel">取消活动</button>
+        <button class="btn btn-plain sticky-sub-btn" bindtap="onCopyBrief">复制简报</button>
+      </block>
+      <block
+        wx:elif="{{capabilities.manageActivities && activity.closeStatus === 'closed' && activity.type !== 'supplement'}}"
+      >
+        <button class="btn" type="primary" bindtap="onOpenSupplement">补充需求</button>
+        <button class="btn btn-plain sticky-sub-btn" bindtap="onCopyBrief">复制简报</button>
+      </block>
+      <block wx:else>
+        <button class="btn btn-plain" bindtap="onCopyBrief">复制活动简报</button>
+      </block>
+    </view>
+
+    <!-- 审核意见抽屉 -->
+    <view class="sheet-mask" wx:if="{{decisionSheetOpen}}" bindtap="onCloseDecision">
+      <view class="sheet-panel" catchtap="noop">
+        <view class="sheet-handle"></view>
+        <view class="sheet-header">
+          <view class="sheet-title">{{decisionTitle}}</view>
+          <button class="sheet-close" disabled="{{submitting}}" bindtap="onCloseDecision">关闭</button>
+        </view>
+        <scroll-view class="sheet-body" scroll-y="true">
+          <view class="field-label">快捷说明</view>
+          <view class="chip-group">
+            <view
+              class="chip {{decisionReason === item ? 'active' : ''}}"
+              wx:for="{{reasonPresets}}"
+              wx:key="*this"
+              data-text="{{item}}"
+              bindtap="onPickReasonPreset"
+            >
+              {{item}}
+            </view>
+          </view>
+          <view class="field">
+            <view class="field-label">详细说明<text class="field-note">必填</text></view>
+            <textarea
+              class="input textarea"
+              placeholder="请填写原因，便于行政部调整或对接"
+              value="{{decisionReason}}"
+              bindinput="onDecisionReasonInput"
+            />
+          </view>
+        </scroll-view>
+        <view class="sheet-footer">
+          <button
+            class="btn btn-danger"
+            loading="{{submitting}}"
+            disabled="{{submitting}}"
+            bindtap="onConfirmDecision"
+          >
+            确认提交
+          </button>
+        </view>
+      </view>
+    </view>
+
+    <!-- 补充需求抽屉 -->
+    <view class="sheet-mask" wx:if="{{supplementSheetOpen}}" bindtap="onCloseSupplement">
+      <view class="sheet-panel" catchtap="noop">
+        <view class="sheet-handle"></view>
+        <view class="sheet-header">
+          <view class="sheet-title">录入补充需求</view>
+          <button class="sheet-close" disabled="{{submitting}}" bindtap="onCloseSupplement"
+            >关闭</button
+          >
+        </view>
+        <scroll-view class="sheet-body" scroll-y="true">
+          <view class="note-panel">为已关闭活动追加影像需求；原活动保持已关闭。</view>
+          <view class="field">
+            <view class="field-label">补充需求说明<text class="field-note">必填</text></view>
+            <textarea
+              class="input textarea"
+              placeholder="填写需要追加拍摄或剪辑的内容"
+              value="{{supplementRequirement}}"
+              bindinput="onSupplementInput"
+            />
+          </view>
+        </scroll-view>
+        <view class="sheet-footer">
+          <button
+            class="btn"
+            type="primary"
+            loading="{{submitting}}"
+            disabled="{{submitting}}"
+            bindtap="onConfirmSupplement"
+          >
+            提交补充需求
+          </button>
+        </view>
+      </view>
+    </view>
+
+    <!-- 取消活动抽屉 -->
+    <view class="sheet-mask" wx:if="{{cancelSheetOpen}}" bindtap="onCloseCancel">
+      <view class="sheet-panel" catchtap="noop">
+        <view class="sheet-handle"></view>
+        <view class="sheet-header">
+          <view class="sheet-title">取消活动</view>
+          <button class="sheet-close" disabled="{{submitting}}" bindtap="onCloseCancel">关闭</button>
+        </view>
+        <scroll-view class="sheet-body" scroll-y="true">
+          <view class="warn-panel">取消后不可恢复，未完成拍摄任务将停止。</view>
+          <view class="field">
+            <view class="field-label">取消原因<text class="field-note">选填</text></view>
+            <textarea
+              class="input textarea"
+              placeholder="请填写取消原因"
+              value="{{cancelReason}}"
+              bindinput="onCancelReasonInput"
+            />
+          </view>
+        </scroll-view>
+        <view class="sheet-footer">
+          <button
+            class="btn btn-danger"
+            loading="{{submitting}}"
+            disabled="{{submitting}}"
+            bindtap="onConfirmCancel"
+          >
+            确认取消活动
+          </button>
+        </view>
+      </view>
+    </view>
   </view>
 </block>
 <view wx:elif="{{sessionReady}}" class="page">

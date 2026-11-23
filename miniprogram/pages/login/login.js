@@ -2,6 +2,8 @@ const session = require('../../utils/session');
 const { homePath } = require('../../utils/navigation');
 const auth = require('../../services/auth');
 const config = require('../../utils/config');
+const subscribe = require('../../utils/subscribe');
+const haptics = require('../../utils/haptics');
 
 const DEPARTMENTS = [
   { value: 'office', label: '行政部' },
@@ -114,11 +116,13 @@ Page({
     }
     this.setData({ loading: true });
     try {
+      await subscribe.requestSubscribe(['joinReview']);
       const res = await auth.submitJoinApplication({
         name,
         requestedDepartment: this.data.requestedDepartment
       });
       this.setData({ application: res.application, errorMessage: '' });
+      haptics.medium();
       wx.showToast({ title: '已提交，等待审核', icon: 'success' });
     } catch (error) {
       wx.showToast({ title: friendly(error.code), icon: 'none' });

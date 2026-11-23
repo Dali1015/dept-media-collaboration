@@ -43,7 +43,7 @@
           >
           <view wx:if="{{loading && !pendingReviews.length}}" class="checking">正在加载…</view>
           <view wx:elif="{{!pendingReviews.length}}" class="empty-state">
-            <view class="empty-symbol" aria-hidden="true"></view>
+            <view class="empty-symbol is-check" aria-hidden="true"></view>
             <view class="empty-title">暂无待审核成果</view>
             <view class="empty-note">交付责任人完成最终提交后，会出现在这里。</view>
           </view>
@@ -123,7 +123,7 @@
           <view class="section-caption">线下老师终审完成后，在此登记老师姓名、时间、结论与依据。</view>
           <view wx:if="{{loading && !teacherPending.length}}" class="checking">正在加载…</view>
           <view wx:elif="{{!teacherPending.length}}" class="empty-state">
-            <view class="empty-symbol" aria-hidden="true"></view>
+            <view class="empty-symbol is-check" aria-hidden="true"></view>
             <view class="empty-title">暂无待终审成片</view>
             <view class="empty-note">成片初审通过后，会出现在这里。</view>
           </view>
@@ -215,7 +215,7 @@
           wx:elif="{{capabilities.reviewDeliverables ? !tasks.length : (staffTab === 'active' ? !activeTasks.length : !doneTasks.length)}}"
           class="empty-state"
         >
-          <view class="empty-symbol" aria-hidden="true"></view>
+          <view class="empty-symbol is-film" aria-hidden="true"></view>
           <view class="empty-title">暂无相关任务</view>
           <view class="empty-note">任务发布并参与后，可在此反馈进度并提交成果。</view>
         </view>
@@ -233,9 +233,15 @@
               <view class="row-meta">
                 {{item.activityName ? item.activityName + ' · ' : ''}}{{item.categoryLabel}} ·
                 <text class="t-mono">{{item.activeCount || 0}}/{{item.quota}}</text> 人
+                <text wx:if="{{item.contributionCount > 0}}">
+                  · 已交 {{item.contributionCount}} 人贡献</text
+                >
               </view>
               <view class="row-meta" wx:if="{{item.deliverOwnerName}}">
                 交付责任人：{{item.deliverOwnerName}}
+              </view>
+              <view wx:if="{{item.status === 'returned' && item.latestReturnReason}}" class="danger-panel">
+                退回修改意见：{{item.latestReturnReason}}
               </view>
             </view>
             <view class="row-actions">
@@ -243,13 +249,13 @@
                 hover-class="button-hover"
                 hover-start-time="0"
                 hover-stay-time="80"
-                class="mini-btn"
+                class="mini-btn mini-btn-primary"
                 size="mini"
-                wx:if="{{item.viewer.canExecute}}"
-                bindtap="onProgress"
+                wx:if="{{item.viewer.canUpdateStatus && (item.status === 'pending_exec' || item.status === 'pending_arrange')}}"
+                bindtap="onQuickStartExec"
                 data-id="{{item._id}}"
               >
-                进度/异常
+                开始执行
               </button>
               <button
                 hover-class="button-hover"
@@ -279,6 +285,18 @@
                 hover-class="button-hover"
                 hover-start-time="0"
                 hover-stay-time="80"
+                class="mini-btn mini-btn-warn"
+                size="mini"
+                wx:if="{{item.viewer.canExecute}}"
+                bindtap="onProgress"
+                data-id="{{item._id}}"
+              >
+                上报异常
+              </button>
+              <button
+                hover-class="button-hover"
+                hover-start-time="0"
+                hover-stay-time="80"
                 class="mini-btn"
                 size="mini"
                 wx:if="{{item.viewer.canAppendHistorical}}"
@@ -299,7 +317,9 @@
         <view class="sheet-handle"></view>
         <view class="sheet-header">
           <view class="sheet-title">退回重改 · {{rejectTaskName}}</view>
-          <button class="sheet-close" bindtap="onCloseRejectSheet">关闭</button>
+          <button class="sheet-close" disabled="{{submitting}}" bindtap="onCloseRejectSheet"
+            >关闭</button
+          >
         </view>
         <scroll-view class="sheet-body" scroll-y="true">
           <view class="field-label">快捷原因</view>
@@ -343,7 +363,9 @@
         <view class="sheet-handle"></view>
         <view class="sheet-header">
           <view class="sheet-title">老师终审登记 · {{teacherTaskName}}</view>
-          <button class="sheet-close" bindtap="onCloseTeacherSheet">关闭</button>
+          <button class="sheet-close" disabled="{{submitting}}" bindtap="onCloseTeacherSheet"
+            >关闭</button
+          >
         </view>
         <scroll-view class="sheet-body" scroll-y="true">
           <view class="field-label">终审结论</view>
@@ -404,13 +426,15 @@
       </view>
     </view>
 
-    <!-- 提交个人贡献抽屉 -->
+    <!-- 提交个人贡献抽屉（支持责任人勾选同时送审） -->
     <view class="sheet-mask" wx:if="{{contributeSheetOpen}}" bindtap="onCloseContribute">
       <view class="sheet-panel" catchtap="noop">
         <view class="sheet-handle"></view>
         <view class="sheet-header">
           <view class="sheet-title">提交个人贡献 · {{contributeTaskName}}</view>
-          <button class="sheet-close" bindtap="onCloseContribute">关闭</button>
+          <button class="sheet-close" disabled="{{submitting}}" bindtap="onCloseContribute"
+            >关闭</button
+          >
         </view>
         <scroll-view class="sheet-body" scroll-y="true">
           <view class="field">
@@ -436,6 +460,18 @@
             />
             <view class="note-panel">此字段仅影像部负责人审核时可见，行政部成员不可见。</view>
           </view>
+          <view
+            wx:if="{{contributeIsOwner}}"
+            class="apple-check-row {{contributeAlsoFinal ? 'checked' : ''}}"
+            bindtap="onToggleContributeFinal"
+          >
+            <view class="apple-check {{contributeAlsoFinal ? 'checked' : ''}}">
+              <text wx:if="{{contributeAlsoFinal}}">✓</text>
+            </view>
+            <text class="apple-check-label"
+              >同时提交负责人审核（最终提交，免去再点一次）</text
+            >
+          </view>
         </scroll-view>
         <view class="sheet-footer">
           <button
@@ -445,50 +481,29 @@
             disabled="{{submitting}}"
             bindtap="onSubmitContribute"
           >
-            提交个人贡献
+            {{contributeIsOwner && contributeAlsoFinal ? '保存并提交审核' : '提交个人贡献'}}
           </button>
         </view>
       </view>
     </view>
 
-    <!-- 进度与异常抽屉 -->
+    <!-- 独立异常上报抽屉 -->
     <view class="sheet-mask" wx:if="{{progressSheetOpen}}" bindtap="onCloseProgress">
       <view class="sheet-panel" catchtap="noop">
         <view class="sheet-handle"></view>
         <view class="sheet-header">
-          <view class="sheet-title">进度与异常 · {{progressTaskName}}</view>
-          <button class="sheet-close" bindtap="onCloseProgress">关闭</button>
+          <view class="sheet-title">上报异常 · {{progressTaskName}}</view>
+          <button class="sheet-close" disabled="{{submitting}}" bindtap="onCloseProgress"
+            >关闭</button
+          >
         </view>
         <scroll-view class="sheet-body" scroll-y="true">
-          <block wx:if="{{progressCanUpdateStatus}}">
-            <view class="field-label">更新任务执行状态</view>
-            <view class="chip-group">
-              <button
-                class="mini-btn {{progressStatus === 'pending_exec' ? 'mini-btn-primary' : ''}}"
-                size="mini"
-                disabled="{{submitting}}"
-                data-status="pending_exec"
-                bindtap="onSetExecStatus"
-              >
-                待执行
-              </button>
-              <button
-                class="mini-btn {{progressStatus === 'executing' ? 'mini-btn-primary' : ''}}"
-                size="mini"
-                disabled="{{submitting}}"
-                data-status="executing"
-                bindtap="onSetExecStatus"
-              >
-                开始执行 / 执行中
-              </button>
-            </view>
-            <view class="section-label">或上报异常</view>
-          </block>
+          <view class="warn-panel">提交异常或冲突说明后，系统会第一时间提醒当前交付责任人。</view>
           <view class="field">
-            <view class="field-label">异常或冲突说明</view>
+            <view class="field-label">异常或冲突说明<text class="field-note">必填</text></view>
             <textarea
               class="input textarea"
-              placeholder="如设备故障、时间冲突或人员不足，提交后将通知交付责任人"
+              placeholder="如设备故障、时间冲突或人员不足"
               value="{{progressAnomaly}}"
               bindinput="onAnomalyInput"
             />
@@ -496,13 +511,12 @@
         </scroll-view>
         <view class="sheet-footer">
           <button
-            class="btn"
-            type="primary"
+            class="btn btn-danger"
             loading="{{submitting}}"
             disabled="{{submitting}}"
             bindtap="onSubmitAnomaly"
           >
-            上报异常
+            确认上报异常
           </button>
         </view>
       </view>
@@ -514,7 +528,9 @@
         <view class="sheet-handle"></view>
         <view class="sheet-header">
           <view class="sheet-title">登记历史贡献 · {{historicalTaskName}}</view>
-          <button class="sheet-close" bindtap="onCloseHistorical">关闭</button>
+          <button class="sheet-close" disabled="{{submitting}}" bindtap="onCloseHistorical"
+            >关闭</button
+          >
         </view>
         <scroll-view class="sheet-body" scroll-y="true">
           <view class="field-label">选择实际贡献人<text class="field-note">必选</text></view>

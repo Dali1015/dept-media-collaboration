@@ -9,6 +9,20 @@
           <view class="page-title">任务</view>
         </view>
 
+        <!-- 首屏待办聚合条 -->
+        <view class="todo-strip" wx:if="{{directorTodoItems.length}}">
+          <text class="todo-strip-kicker">待我处理</text>
+          <view
+            class="todo-pill {{item.tone}}"
+            wx:for="{{directorTodoItems}}"
+            wx:key="key"
+            data-kind="{{item.kind}}"
+            bindtap="onTapDirectorTodo"
+          >
+            {{item.label}} ›
+          </view>
+        </view>
+
         <view
           class="tile-grid"
           wx:if="{{capabilities.maintainGuidance || capabilities.viewDelivery}}"
@@ -43,9 +57,76 @@
           </view>
         </view>
 
+        <view class="toolbar-row">
+          <view class="search-bar">
+            <view class="search-lens" aria-hidden="true"></view>
+            <input
+              class="search-input"
+              placeholder="搜索活动名或地点"
+              value="{{directorKeyword}}"
+              bindinput="onDirectorSearchInput"
+            />
+            <text wx:if="{{directorKeyword}}" class="search-clear" bindtap="onClearDirectorSearch"
+              >清空</text
+            >
+          </view>
+          <view class="view-switch">
+            <view
+              class="view-switch-btn {{directorViewMode === 'list' ? 'active' : ''}}"
+              data-mode="list"
+              bindtap="onSwitchDirectorView"
+            >
+              列表
+            </view>
+            <view
+              class="view-switch-btn {{directorViewMode === 'calendar' ? 'active' : ''}}"
+              data-mode="calendar"
+              bindtap="onSwitchDirectorView"
+            >
+              日历
+            </view>
+          </view>
+        </view>
+
+        <!-- 排期月历 -->
+        <view class="card calendar-card" wx:if="{{directorViewMode === 'calendar'}}">
+          <view class="cal-head">
+            <text class="cal-title">{{calYear}} 年 {{calMonth}} 月</text>
+            <view class="cal-nav">
+              <button class="cal-nav-btn" bindtap="onCalPrevMonth">‹</button>
+              <button class="cal-nav-btn" bindtap="onCalNextMonth">›</button>
+            </view>
+          </view>
+          <view class="cal-weekdays">
+            <text class="cal-wk" wx:for="{{calWeekdays}}" wx:key="*this">{{item}}</text>
+          </view>
+          <view class="cal-grid">
+            <view
+              class="cal-cell {{item.empty ? '' : (directorSelectedDate === item.dateKey ? 'selected' : (item.isToday ? 'today' : ''))}}"
+              wx:for="{{directorCalCells}}"
+              wx:key="key"
+              data-date="{{item.dateKey}}"
+              bindtap="onPickDirectorDate"
+            >
+              <text wx:if="{{!item.empty}}" class="cal-day">{{item.day}}</text>
+              <view wx:if="{{!item.empty && item.count > 0}}" class="cal-dots">
+                <view class="cal-dot"></view>
+                <view wx:if="{{item.count > 1}}" class="cal-dot"></view>
+              </view>
+            </view>
+          </view>
+          <view class="cal-foot" wx:if="{{directorSelectedDate}}">
+            <text>已筛选 {{directorSelectedDate}} 的活动（{{filteredActivityCards.length}} 项）</text>
+            <text class="cal-clear" bindtap="onClearDirectorDate">查看全部</text>
+          </view>
+          <view class="cal-foot" wx:else>
+            <text>点击带圆点日期，查看当天排班活动</text>
+          </view>
+        </view>
+
         <view class="group-header">
           <text class="group-title">选择活动进行安排</text>
-          <text class="group-count">{{activityCards.length}} 项</text>
+          <text class="group-count">{{filteredActivityCards.length}} 项</text>
         </view>
 
         <block wx:if="{{loading && !activityCards.length}}">
@@ -56,38 +137,54 @@
           </view>
         </block>
         <view wx:else class="card">
-          <view wx:if="{{!activityCards.length}}" class="empty-state">
-            <view class="empty-symbol" aria-hidden="true"></view>
-            <view class="empty-title">暂时没有已承接的活动</view>
-            <view class="empty-note">行政提交审核、你承接后，活动会出现在这里。</view>
+          <view wx:if="{{!filteredActivityCards.length}}" class="empty-state">
+            <view class="empty-symbol is-film" aria-hidden="true"></view>
+            <view class="empty-title"
+              >{{activityCards.length ? '没有匹配的活动' : '暂时没有已承接的活动'}}</view
+            >
+            <view class="empty-note"
+              >{{activityCards.length ? '试试更换搜索词或清除日期筛选。' :
+              '行政提交审核、你承接后，活动会出现在这里。'}}</view
+            >
           </view>
           <view wx:else>
             <view
               class="activity-row"
-              wx:for="{{activityCards}}"
+              wx:for="{{filteredActivityCards}}"
               wx:key="_id"
               bindtap="onOpenActivity"
               data-id="{{item._id}}"
             >
-              <view class="row-heading">
-                <view class="row-name">{{item.name}}</view>
-                <text class="badge {{item.firstPublishedAt ? 'badge-published' : 'badge-draft'}}">
-                  {{item.firstPublishedAt ? '已发布' : '待安排'}}
-                </text>
-              </view>
-              <view class="row-meta">
-                <text class="row-meta-mono">{{item.time || '时间待定'}}</text> ·
-                {{item.place || '地点待定'}}
-              </view>
-              <view class="owner-note">
-                <text class="t-mono"
-                  >{{item.taskCount}} 个任务 · 草稿 {{item.draftCount}} · 已发布
-                  {{item.publishedCount}}</text
-                >
-                <text wx:if="{{item.pendingExitCount > 0}}" class="badge badge-major"
-                  >退出待批 {{item.pendingExitCount}}</text
-                >
-                <text class="detail-arrow">›</text>
+              <view class="row-with-date">
+                <view class="date-badge {{item.isToday ? 'today' : ''}}">
+                  <view class="date-badge-month">{{item.dateMonth}}</view>
+                  <view class="date-badge-day">{{item.dateDay}}</view>
+                  <view wx:if="{{item.dateRel}}" class="date-badge-rel">{{item.dateRel}}</view>
+                </view>
+                <view class="row-body-flex">
+                  <view class="row-heading">
+                    <view class="row-name">{{item.name}}</view>
+                    <text
+                      class="badge {{item.firstPublishedAt ? 'badge-published' : 'badge-draft'}}"
+                    >
+                      {{item.firstPublishedAt ? '已发布' : '待安排'}}
+                    </text>
+                  </view>
+                  <view class="row-meta">
+                    <text class="row-meta-mono">{{item.time || '时间待定'}}</text> ·
+                    {{item.place || '地点待定'}}
+                  </view>
+                  <view class="owner-note">
+                    <text class="t-mono"
+                      >{{item.taskCount}} 个任务 · 草稿 {{item.draftCount}} · 已发布
+                      {{item.publishedCount}}</text
+                    >
+                    <text wx:if="{{item.pendingExitCount > 0}}" class="badge badge-major"
+                      >退出待批 {{item.pendingExitCount}}</text
+                    >
+                    <text class="detail-arrow">›</text>
+                  </view>
+                </view>
               </view>
             </view>
           </view>
@@ -164,7 +261,7 @@
 
         <view class="card">
           <view wx:if="{{!activityTasks.length}}" class="empty-state">
-            <view class="empty-symbol" aria-hidden="true"></view>
+            <view class="empty-symbol is-film" aria-hidden="true"></view>
             <view class="empty-title">还没有拍摄任务</view>
             <view class="empty-note">点击右上角「新建任务」，填写信息后即可直接发布。</view>
           </view>
@@ -174,7 +271,11 @@
                 <view class="row-heading">
                   <view class="row-name">{{item.name}}</view>
                   <view class="heading-badges">
-                    <text class="badge badge-{{item.publishStatus}}">{{item.publishLabel}}</text>
+                    <text
+                      wx:if="{{item.publishStatus !== 'published'}}"
+                      class="badge badge-{{item.publishStatus}}"
+                      >{{item.publishLabel}}</text
+                    >
                     <text wx:if="{{item.statusLabel}}" class="badge badge-{{item.status}}"
                       >{{item.statusLabel}}</text
                     >
@@ -183,6 +284,9 @@
                 <view class="row-meta">
                   {{item.categoryLabel}} · {{item.modeLabel}}
                   <text wx:if="{{item.deliverableText}}"> · {{item.deliverableText}}</text>
+                  <text wx:if="{{item.contributionCount > 0}}">
+                    · 已交 {{item.contributionCount}} 人贡献</text
+                  >
                 </view>
                 <view class="quota-wrap">
                   <view class="quota-track">
@@ -203,6 +307,9 @@
                     {{name === item.deliverOwnerName ? '★ ' + name : name}}
                   </text>
                 </view>
+                <view wx:if="{{item.status === 'returned' && item.latestReturnReason}}" class="danger-panel">
+                  退回意见：{{item.latestReturnReason}}
+                </view>
                 <view class="owner-note">
                   <text class="owner-dot"></text>
                   {{item.deliverOwnerName ? '交付责任人：' + item.deliverOwnerName :
@@ -211,6 +318,21 @@
                 </view>
               </view>
               <view class="row-actions">
+                <button
+                  hover-class="button-hover"
+                  hover-start-time="0"
+                  hover-stay-time="80"
+                  wx:if="{{item.publishStatus === 'published' && item.mode === 'open_claim' && !item.quotaFull && item.status !== 'done'}}"
+                  class="mini-btn mini-btn-primary"
+                  size="mini"
+                  open-type="share"
+                  data-id="{{item._id}}"
+                  data-name="{{item.name}}"
+                  data-act="{{selectedActivity.name}}"
+                  data-remain="{{item.quota - item.activeCount}}"
+                >
+                  转发招募
+                </button>
                 <button
                   hover-class="button-hover"
                   hover-start-time="0"
@@ -312,7 +434,7 @@
         </button>
       </block>
 
-      <!-- 新建 / 编辑拍摄任务底部抽屉 -->
+      <!-- 新建 / 编辑拍摄任务底部抽屉（胶囊直选 + 步进器） -->
       <view
         class="sheet-mask"
         wx:if="{{taskFormOpen && selectedActivity}}"
@@ -341,16 +463,17 @@
             </view>
             <view class="field">
               <view class="field-label">任务类别</view>
-              <picker
-                class="picker"
-                mode="selector"
-                range="{{categories}}"
-                range-key="label"
-                value="{{categoryIndex}}"
-                bindchange="onPickCategory"
-              >
-                <view class="picker-value">{{categories[categoryIndex].label}}</view>
-              </picker>
+              <view class="chip-group">
+                <view
+                  class="chip {{categoryIndex === index ? 'active' : ''}}"
+                  wx:for="{{categories}}"
+                  wx:key="value"
+                  data-index="{{index}}"
+                  bindtap="onSelectCategoryChip"
+                >
+                  {{item.label}}
+                </view>
+              </view>
             </view>
             <view class="field">
               <view class="field-label">交付物<text class="field-note">必选 · 可多选</text></view>
@@ -368,27 +491,31 @@
             </view>
             <view class="field">
               <view class="field-label">分派方式</view>
-              <picker
-                class="picker"
-                mode="selector"
-                range="{{modes}}"
-                range-key="label"
-                value="{{modeIndex}}"
-                bindchange="onPickMode"
-              >
-                <view class="picker-value">{{modes[modeIndex].label}}</view>
-              </picker>
+              <view class="chip-group">
+                <view
+                  class="chip {{modeIndex === index ? 'active' : ''}}"
+                  wx:for="{{modes}}"
+                  wx:key="value"
+                  data-index="{{index}}"
+                  bindtap="onSelectModeChip"
+                >
+                  {{item.label}}
+                </view>
+              </view>
             </view>
             <view class="field">
               <view class="field-label">人员名额<text class="field-note">必填</text></view>
-              <input
-                class="input"
-                type="number"
-                placeholder="填写所需人数"
-                value="{{quota}}"
-                data-field="quota"
-                bindinput="onInput"
-              />
+              <view class="quota-stepper">
+                <button class="stepper-btn" data-delta="-1" bindtap="onQuotaStep">－</button>
+                <input
+                  class="input stepper-input"
+                  type="number"
+                  value="{{quota}}"
+                  data-field="quota"
+                  bindinput="onInput"
+                />
+                <button class="stepper-btn" data-delta="1" bindtap="onQuotaStep">＋</button>
+              </view>
             </view>
           </scroll-view>
           <view class="sheet-footer">
@@ -453,6 +580,33 @@
         <view class="page-title">任务</view>
       </view>
 
+      <!-- 首屏待办聚合条 + 下一场拍摄提醒 -->
+      <view class="todo-strip" wx:if="{{staffTodoItems.length}}">
+        <text class="todo-strip-kicker">提醒</text>
+        <view
+          class="todo-pill {{item.tone}}"
+          wx:for="{{staffTodoItems}}"
+          wx:key="key"
+          data-filter="{{item.filter}}"
+          bindtap="onTapStaffTodo"
+        >
+          {{item.label}} ›
+        </view>
+      </view>
+
+      <view
+        wx:if="{{nextUpcomingTask}}"
+        class="action-banner upcoming-banner"
+        data-id="{{nextUpcomingTask._id}}"
+        bindtap="goTaskDetail"
+      >
+        <view class="action-banner-dot upcoming-dot"></view>
+        <view class="action-banner-text">
+          下一场拍摄：{{nextUpcomingTask.activityName}} · {{nextUpcomingTask.activityTime}}
+        </view>
+        <text class="action-banner-arrow">›</text>
+      </view>
+
       <view class="tile-grid" wx:if="{{capabilities.viewDelivery}}">
         <view class="tile-card tile-row" bindtap="goDelivery">
           <view class="tile-icon-box tone-sage">
@@ -466,15 +620,71 @@
         </view>
       </view>
 
-      <view class="search-bar">
-        <text class="search-icon">⌕</text>
-        <input
-          class="search-input"
-          placeholder="搜索任务名、所属活动"
-          value="{{staffKeyword}}"
-          bindinput="onStaffSearchInput"
-        />
-        <text wx:if="{{staffKeyword}}" class="search-clear" bindtap="onClearStaffSearch">清空</text>
+      <view class="toolbar-row">
+        <view class="search-bar">
+          <view class="search-lens" aria-hidden="true"></view>
+          <input
+            class="search-input"
+            placeholder="搜索任务名、所属活动"
+            value="{{staffKeyword}}"
+            bindinput="onStaffSearchInput"
+          />
+          <text wx:if="{{staffKeyword}}" class="search-clear" bindtap="onClearStaffSearch"
+            >清空</text
+          >
+        </view>
+        <view class="view-switch">
+          <view
+            class="view-switch-btn {{staffViewMode === 'list' ? 'active' : ''}}"
+            data-mode="list"
+            bindtap="onSwitchStaffView"
+          >
+            列表
+          </view>
+          <view
+            class="view-switch-btn {{staffViewMode === 'calendar' ? 'active' : ''}}"
+            data-mode="calendar"
+            bindtap="onSwitchStaffView"
+          >
+            日历
+          </view>
+        </view>
+      </view>
+
+      <!-- 干事/行政 排期月历 -->
+      <view class="card calendar-card" wx:if="{{staffViewMode === 'calendar'}}">
+        <view class="cal-head">
+          <text class="cal-title">{{calYear}} 年 {{calMonth}} 月</text>
+          <view class="cal-nav">
+            <button class="cal-nav-btn" bindtap="onCalPrevMonth">‹</button>
+            <button class="cal-nav-btn" bindtap="onCalNextMonth">›</button>
+          </view>
+        </view>
+        <view class="cal-weekdays">
+          <text class="cal-wk" wx:for="{{calWeekdays}}" wx:key="*this">{{item}}</text>
+        </view>
+        <view class="cal-grid">
+          <view
+            class="cal-cell {{item.empty ? '' : (staffSelectedDate === item.dateKey ? 'selected' : (item.isToday ? 'today' : ''))}}"
+            wx:for="{{staffCalCells}}"
+            wx:key="key"
+            data-date="{{item.dateKey}}"
+            bindtap="onPickStaffDate"
+          >
+            <text wx:if="{{!item.empty}}" class="cal-day">{{item.day}}</text>
+            <view wx:if="{{!item.empty && item.count > 0}}" class="cal-dots">
+              <view class="cal-dot"></view>
+              <view wx:if="{{item.count > 1}}" class="cal-dot"></view>
+            </view>
+          </view>
+        </view>
+        <view class="cal-foot" wx:if="{{staffSelectedDate}}">
+          <text>已筛选 {{staffSelectedDate}} 的任务（{{staffFilteredTasks.length}} 项）</text>
+          <text class="cal-clear" bindtap="onClearStaffDate">查看全部</text>
+        </view>
+        <view class="cal-foot" wx:else>
+          <text>点击带圆点日期，查看当天拍摄任务</text>
+        </view>
       </view>
 
       <view class="segmented">
@@ -522,45 +732,65 @@
       </block>
       <view wx:else class="card">
         <view wx:if="{{!staffFilteredTasks.length}}" class="empty-state">
-          <view class="empty-symbol" aria-hidden="true"></view>
+          <view class="empty-symbol is-film" aria-hidden="true"></view>
           <view class="empty-title">{{tasks.length ? '没有匹配的任务' : '暂时没有任务'}}</view>
           <view class="empty-note">
-            {{tasks.length ? '试试切换上方的筛选条件。' : '任务创建或发布后，会显示在这里。'}}
+            {{tasks.length ? '试试切换上方的筛选条件或清除日期。' :
+            '任务创建或发布后，会显示在这里。'}}
           </view>
         </view>
         <view wx:else>
           <view class="row" wx:for="{{staffFilteredTasks}}" wx:key="_id">
             <view class="row-info" bindtap="goTaskDetail" data-id="{{item._id}}">
-              <view class="row-heading">
-                <view class="row-name">{{item.name}}</view>
-                <view class="heading-badges">
-                  <text class="badge badge-{{item.publishStatus}}">{{item.publishLabel}}</text>
-                  <text wx:if="{{item.activityStatus === 'cancelled'}}" class="badge badge-cancelled">活动已取消</text>
-                  <text wx:elif="{{item.activityStatus === 'closed'}}" class="badge badge-closed">活动已关闭</text>
-                  <text wx:elif="{{item.statusLabel}}" class="badge badge-{{item.status}}">{{item.statusLabel}}</text>
+              <view class="row-with-date">
+                <view class="date-badge {{item.isToday ? 'today' : ''}}">
+                  <view class="date-badge-month">{{item.dateMonth}}</view>
+                  <view class="date-badge-day">{{item.dateDay}}</view>
+                  <view wx:if="{{item.dateRel}}" class="date-badge-rel">{{item.dateRel}}</view>
                 </view>
-              </view>
-              <view class="row-meta">
-                {{item.activityName}} · {{item.categoryLabel}} · {{item.modeLabel}}
-                <text wx:if="{{item.deliverableText}}"> · {{item.deliverableText}}</text>
-              </view>
-              <view class="quota-wrap">
-                <view class="quota-track">
-                  <view
-                    class="quota-fill {{item.quotaFull ? 'full' : ''}}"
-                    style="width: {{item.quotaPercent}}%"
-                  ></view>
+                <view class="row-body-flex">
+                  <view class="row-heading">
+                    <view class="row-name">{{item.name}}</view>
+                    <view class="heading-badges">
+                      <text
+                        wx:if="{{item.publishStatus !== 'published'}}"
+                        class="badge badge-{{item.publishStatus}}"
+                        >{{item.publishLabel}}</text
+                      >
+                      <text wx:if="{{item.activityStatus === 'cancelled'}}" class="badge badge-cancelled">活动已取消</text>
+                      <text wx:elif="{{item.activityStatus === 'closed'}}" class="badge badge-closed">活动已关闭</text>
+                      <text wx:elif="{{item.statusLabel}}" class="badge badge-{{item.status}}">{{item.statusLabel}}</text>
+                    </view>
+                  </view>
+                  <view class="row-meta">
+                    {{item.activityName}}<text wx:if="{{item.activityPlace}}"> · {{item.activityPlace}}</text> · {{item.categoryLabel}} · {{item.modeLabel}}
+                    <text wx:if="{{item.deliverableText}}"> · {{item.deliverableText}}</text>
+                  </view>
+                  <view class="quota-wrap">
+                    <view class="quota-track">
+                      <view
+                        class="quota-fill {{item.quotaFull ? 'full' : ''}}"
+                        style="width: {{item.quotaPercent}}%"
+                      ></view>
+                    </view>
+                    <text class="quota-text">{{item.activeCount}}/{{item.quota}} 人</text>
+                  </view>
+                  <view wx:if="{{item.status === 'returned' && item.latestReturnReason}}" class="danger-panel">
+                    退回意见：{{item.latestReturnReason}}
+                  </view>
+                  <view class="owner-note">
+                    <text class="owner-dot"></text>
+                    {{item.deliverOwnerName ? '交付责任人：' + item.deliverOwnerName :
+                    item.deliverOwnerId ? '已指定交付责任人' : '待指定交付责任人'}}
+                    <text class="detail-link">详情 ›</text>
+                  </view>
                 </view>
-                <text class="quota-text">{{item.activeCount}}/{{item.quota}} 人</text>
-              </view>
-              <view class="owner-note">
-                <text class="owner-dot"></text>
-                {{item.deliverOwnerName ? '交付责任人：' + item.deliverOwnerName :
-                item.deliverOwnerId ? '已指定交付责任人' : '待指定交付责任人'}}
-                <text class="detail-link">详情 ›</text>
               </view>
             </view>
-            <view class="row-actions" wx:if="{{item.viewer.canClaim || item.viewer.canRequestExit}}">
+            <view
+              class="row-actions"
+              wx:if="{{item.viewer.canClaim || item.viewer.canRequestExit || (item.publishStatus === 'published' && item.mode === 'open_claim' && !item.quotaFull && item.activityStatus === 'open')}}"
+            >
               <button
                 hover-class="button-hover"
                 hover-start-time="0"
@@ -572,6 +802,21 @@
                 data-id="{{item._id}}"
               >
                 报名认领
+              </button>
+              <button
+                hover-class="button-hover"
+                hover-start-time="0"
+                hover-stay-time="80"
+                wx:if="{{item.publishStatus === 'published' && item.mode === 'open_claim' && !item.quotaFull && item.activityStatus === 'open'}}"
+                class="mini-btn mini-btn-primary"
+                size="mini"
+                open-type="share"
+                data-id="{{item._id}}"
+                data-name="{{item.name}}"
+                data-act="{{item.activityName}}"
+                data-remain="{{item.quota - item.activeCount}}"
+              >
+                转发招募
               </button>
               <button
                 hover-class="button-hover"
@@ -597,10 +842,12 @@
         <view class="sheet-handle"></view>
         <view class="sheet-header">
           <view class="sheet-title">分派成员 · {{assignTaskName}}</view>
-          <button class="sheet-close" bindtap="onCloseAssign">关闭</button>
+          <button class="sheet-close" disabled="{{sheetSubmitting}}" bindtap="onCloseAssign"
+            >关闭</button
+          >
         </view>
         <view class="search-bar sheet-search">
-          <text class="search-icon">⌕</text>
+          <view class="search-lens" aria-hidden="true"></view>
           <input
             class="search-input"
             placeholder="搜索干事姓名"
@@ -656,7 +903,9 @@
         <view class="sheet-handle"></view>
         <view class="sheet-header">
           <view class="sheet-title">移出成员 · {{removeTaskName}}</view>
-          <button class="sheet-close" bindtap="onCloseRemove">关闭</button>
+          <button class="sheet-close" disabled="{{sheetSubmitting}}" bindtap="onCloseRemove"
+            >关闭</button
+          >
         </view>
         <scroll-view class="sheet-body" scroll-y="true">
           <view class="field-label">选择要移出的当前参与者</view>
@@ -728,7 +977,9 @@
         <view class="sheet-handle"></view>
         <view class="sheet-header">
           <view class="sheet-title">退出申请审批 · {{exitTaskName}}</view>
-          <button class="sheet-close" bindtap="onCloseExitSheet">关闭</button>
+          <button class="sheet-close" disabled="{{sheetSubmitting}}" bindtap="onCloseExitSheet"
+            >关闭</button
+          >
         </view>
         <scroll-view class="sheet-body" scroll-y="true">
           <view wx:if="{{exitSheetLoading}}" class="checking">正在加载申请…</view>
@@ -783,6 +1034,110 @@
             </view>
           </view>
         </scroll-view>
+      </view>
+    </view>
+
+    <!-- 范围变更（纳入/移出）底部抽屉（替代 Editable Modal） -->
+    <view class="sheet-mask" wx:if="{{scopeSheetOpen}}" bindtap="onCloseScopeSheet">
+      <view class="sheet-panel" catchtap="noop">
+        <view class="sheet-handle"></view>
+        <view class="sheet-header">
+          <view class="sheet-title"
+            >{{scopeMode === 'add' ? '纳入必要范围' : '移出必要范围'}} · {{scopeTaskName}}</view
+          >
+          <button class="sheet-close" disabled="{{sheetSubmitting}}" bindtap="onCloseScopeSheet"
+            >关闭</button
+          >
+        </view>
+        <scroll-view class="sheet-body" scroll-y="true">
+          <view class="note-panel">
+            {{scopeMode === 'add' ? '将草稿任务纳入本次活动必要范围并立即发布。' :
+            '将任务移出必要范围，不再阻塞活动自动关闭，历史记录保留。'}}
+          </view>
+          <view class="field">
+            <view class="field-label">快捷原因</view>
+            <view class="chip-group">
+              <view
+                class="chip {{scopeReason === item ? 'active' : ''}}"
+                wx:for="{{scopePresets}}"
+                wx:key="*this"
+                data-text="{{item}}"
+                bindtap="onPickScopePreset"
+              >
+                {{item}}
+              </view>
+            </view>
+          </view>
+          <view class="field">
+            <view class="field-label">变更原因<text class="field-note">必填</text></view>
+            <textarea
+              class="input textarea"
+              placeholder="请填写范围调整说明"
+              value="{{scopeReason}}"
+              bindinput="onScopeReasonInput"
+            />
+          </view>
+        </scroll-view>
+        <view class="sheet-footer">
+          <button
+            class="btn {{scopeMode === 'remove' ? 'btn-danger' : ''}}"
+            type="primary"
+            loading="{{sheetSubmitting}}"
+            disabled="{{sheetSubmitting}}"
+            bindtap="onConfirmScope"
+          >
+            {{scopeMode === 'add' ? '确认纳入并发布' : '确认移出范围'}}
+          </button>
+        </view>
+      </view>
+    </view>
+
+    <!-- 干事申请退出底部抽屉（替代 Editable Modal） -->
+    <view class="sheet-mask" wx:if="{{exitApplySheetOpen}}" bindtap="onCloseExitApply">
+      <view class="sheet-panel" catchtap="noop">
+        <view class="sheet-handle"></view>
+        <view class="sheet-header">
+          <view class="sheet-title">申请退出 · {{exitApplyTaskName}}</view>
+          <button class="sheet-close" disabled="{{sheetSubmitting}}" bindtap="onCloseExitApply"
+            >关闭</button
+          >
+        </view>
+        <scroll-view class="sheet-body" scroll-y="true">
+          <view class="warn-panel">提交后原名额仍保留至负责人审批决定；批准后自动释放名额。</view>
+          <view class="field">
+            <view class="field-label">快捷原因</view>
+            <view class="chip-group">
+              <view
+                class="chip {{exitApplyReason === item ? 'active' : ''}}"
+                wx:for="{{exitApplyPresets}}"
+                wx:key="*this"
+                data-text="{{item}}"
+                bindtap="onPickExitApplyPreset"
+              >
+                {{item}}
+              </view>
+            </view>
+          </view>
+          <view class="field">
+            <view class="field-label">退出原因<text class="field-note">必填</text></view>
+            <textarea
+              class="input textarea"
+              placeholder="请填写退出原因"
+              value="{{exitApplyReason}}"
+              bindinput="onExitApplyReasonInput"
+            />
+          </view>
+        </scroll-view>
+        <view class="sheet-footer">
+          <button
+            class="btn btn-danger"
+            loading="{{sheetSubmitting}}"
+            disabled="{{sheetSubmitting}}"
+            bindtap="onConfirmExitApply"
+          >
+            提交退出申请
+          </button>
+        </view>
       </view>
     </view>
 

@@ -7,6 +7,9 @@ const guidanceSvc = require('../../services/guidance');
 const supplementSvc = require('../../services/supplement');
 const { callFunction } = require('../../services/cloud');
 const { planSaveAndPublish } = require('../../utils/publish-confirm');
+const schedule = require('../../utils/schedule');
+const subscribe = require('../../utils/subscribe');
+const haptics = require('../../utils/haptics');
 
 const PUBLISH_LABELS = { draft: '草稿', published: '已发布', removed_from_scope: '已移出' };
 const STATUS_LABELS = {
@@ -51,6 +54,9 @@ const MODES = [
   { value: 'assigned', label: '直接分派' },
   { value: 'open_claim', label: '开放认领' }
 ];
+const SCOPE_PRESETS = ['活动需求新增拍摄任务', '现场机位与分工调整', '任务合并或取消执行'];
+const EXIT_APPLY_PRESETS = ['与课程或考试时间冲突', '突发身体不适需请假', '器材或档期冲突需换人'];
+const CAL_WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日'];
 
 function buildDeliverableOptions(selectedList) {
   const selected = Array.isArray(selectedList) ? selectedList : [];
@@ -77,6 +83,7 @@ function decorateTask(t) {
   const quota = t.quota || 1;
   const quotaPercent = Math.min(100, Math.round((activeCount / quota) * 100));
   const deliverableText = (t.deliverables || []).map((d) => DELIVERABLE_LABELS[d] || d).join('、');
+  const parsed = schedule.parseDateTime(t.activityTime);
   return {
     ...t,
     publishLabel: PUBLISH_LABELS[t.publishStatus] || t.publishStatus,
@@ -86,19 +93,30 @@ function decorateTask(t) {
     deliverableText,
     activeCount,
     quotaPercent,
-    quotaFull: activeCount >= quota
+    quotaFull: activeCount >= quota,
+    dateKey: parsed ? parsed.dateKey : '',
+    dateMonth: parsed ? parsed.monthShort : '待定',
+    dateDay: parsed ? parsed.dayText : '--',
+    dateRel: parsed ? parsed.relativeLabel || parsed.weekday : '',
+    isToday: !!(parsed && parsed.isToday),
+    activityTimestamp: parsed ? parsed.timestamp : 0,
+    activityIsPast: !!(parsed && parsed.isPast)
   };
 }
 
-function computeStaffView(tasks, staffFilter, staffKeyword) {
+function computeStaffView(tasks, staffFilter, staffKeyword, selectedDate) {
   const kw = (staffKeyword || '').trim().toLowerCase();
   const counts = { all: tasks.length, claimable: 0, mine: 0, ended: 0 };
+  const dateCounts = {};
   tasks.forEach((t) => {
     const isEnded =
       t.status === 'done' || t.activityStatus === 'closed' || t.activityStatus === 'cancelled';
     if (t.viewer && t.viewer.canClaim) counts.claimable += 1;
     if (t.viewer && t.viewer.isParticipant) counts.mine += 1;
     if (isEnded) counts.ended += 1;
+    if (t.dateKey && t.activityStatus !== 'cancelled') {
+      dateCounts[t.dateKey] = (dateCounts[t.dateKey] || 0) + 1;
+    }
   });
   const list = tasks.filter((t) => {
     const isEnded =
@@ -106,12 +124,61 @@ function computeStaffView(tasks, staffFilter, staffKeyword) {
     if (staffFilter === 'claimable' && !(t.viewer && t.viewer.canClaim)) return false;
     if (staffFilter === 'mine' && !(t.viewer && t.viewer.isParticipant)) return false;
     if (staffFilter === 'ended' && !isEnded) return false;
+    if (selectedDate && t.dateKey !== selectedDate) return false;
     if (!kw) return true;
-    return [t.name, t.activityName, t.categoryLabel, t.deliverableText].some(
+    return [t.name, t.activityName, t.activityPlace, t.categoryLabel, t.deliverableText].some(
       (f) => f && String(f).toLowerCase().indexOf(kw) >= 0
     );
   });
-  return { staffFilterCounts: counts, staffFilteredTasks: list };
+  return { staffFilterCounts: counts, staffFilteredTasks: list, staffDateCounts: dateCounts };
+}
+
+function buildStaffHighlights(tasks) {
+  const todoItems = [];
+  const returnedMine = tasks.filter(
+    (t) => t.viewer && t.viewer.isParticipant && t.status === 'returned'
+  ).length;
+  const claimable = tasks.filter((t) => t.viewer && t.viewer.canClaim).length;
+  const activeMine = tasks.filter(
+    (t) => t.viewer && t.viewer.isParticipant && t.status !== 'done' && t.activityStatus === 'open'
+  ).length;
+  if (returnedMine > 0) {
+    todoItems.push({
+      key: 'returned',
+      filter: 'mine',
+      tone: 'tone-danger',
+      label: '待修改退回 ' + returnedMine
+    });
+  }
+  if (claimable > 0) {
+    todoItems.push({
+      key: 'claimable',
+      filter: 'claimable',
+      tone: 'tone-accent',
+      label: '可报名任务 ' + claimable
+    });
+  }
+  if (activeMine > 0) {
+    todoItems.push({
+      key: 'mine',
+      filter: 'mine',
+      tone: 'tone-sage',
+      label: '我参与进行中 ' + activeMine
+    });
+  }
+  const upcomingList = tasks
+    .filter(
+      (t) =>
+        t.viewer &&
+        t.viewer.isParticipant &&
+        t.activityStatus === 'open' &&
+        t.status !== 'done' &&
+        t.activityTimestamp &&
+        !t.activityIsPast
+    )
+    .sort((a, b) => a.activityTimestamp - b.activityTimestamp);
+  const upcoming = upcomingList[0] || null;
+  return { staffTodoItems: todoItems, nextUpcomingTask: upcoming };
 }
 
 function friendly(code) {
@@ -134,7 +201,6 @@ function friendly(code) {
   return map[code] || '操作失败，请重试';
 }
 
-// wx.showModal 的 Promise 包装；调用失败按取消处理（不写入）。
 function confirmModal(options) {
   return new Promise((resolve) => {
     wx.showModal(
@@ -150,12 +216,10 @@ function currentActivity(data) {
   return data.activities[data.activityIndex];
 }
 
-/** F4：草稿复用键——活动与表单内容完全一致才视为同一次「保存并发布」的重试。 */
 function draftKey(built) {
   return JSON.stringify([built.activity._id, built.payload]);
 }
 
-// F4（PM 11-03）：重试记忆存本地，离开页面（含页面被销毁、重进小程序）后仍可复用同一份草稿。
 const RETRY_STORAGE_KEY = 'tasks.retryDraft';
 
 function readRetryMemory(memberId) {
@@ -178,6 +242,8 @@ function writeRetryMemory(memberId, retry) {
   }
 }
 
+const nowInit = new Date();
+
 Page(
   session.withGuard('viewTasks', {
     data: {
@@ -187,14 +253,30 @@ Page(
       activities: [],
       activityIndex: -1,
       activityCards: [],
+      filteredActivityCards: [],
+      directorViewMode: 'list',
+      directorKeyword: '',
+      directorSelectedDate: '',
+      directorDateCounts: {},
+      directorCalCells: [],
+      directorTodoItems: [],
       workspaceOpen: false,
       activityTasks: [],
       activityPendingExitCount: 0,
       tasks: [],
       staffFilter: 'all',
       staffKeyword: '',
+      staffViewMode: 'list',
+      staffSelectedDate: '',
+      staffDateCounts: {},
+      staffCalCells: [],
       staffFilterCounts: { all: 0, claimable: 0, mine: 0, ended: 0 },
       staffFilteredTasks: [],
+      staffTodoItems: [],
+      nextUpcomingTask: null,
+      calYear: nowInit.getFullYear(),
+      calMonth: nowInit.getMonth() + 1,
+      calWeekdays: CAL_WEEKDAYS,
       staffMembers: [],
       guidanceChoices: [],
       guidanceIndex: 0,
@@ -203,8 +285,11 @@ Page(
       selectedActivity: null,
       categories: CATEGORIES,
       modes: MODES,
-      // 创建/编辑草稿任务表单（默认开放认领，干事发布后即可报名）
+      scopePresets: SCOPE_PRESETS,
+      exitApplyPresets: EXIT_APPLY_PRESETS,
+      // 创建/编辑草稿任务表单
       taskFormOpen: false,
+      taskFormDirty: false,
       editingTaskId: '',
       name: '',
       categoryIndex: 0,
@@ -214,7 +299,7 @@ Page(
       modeIndex: 1,
       quota: '1',
 
-      // 直接分派底部抽屉（无 6 人上限）
+      // 直接分派底部抽屉
       assignSheetOpen: false,
       assignTaskId: '',
       assignTaskName: '',
@@ -242,7 +327,21 @@ Page(
       exitTaskName: '',
       exitRequests: [],
       rejectingExitId: '',
-      rejectExitReason: ''
+      rejectExitReason: '',
+
+      // 范围变更抽屉
+      scopeSheetOpen: false,
+      scopeMode: 'add',
+      scopeTaskId: '',
+      scopeActivityId: '',
+      scopeTaskName: '',
+      scopeReason: '',
+
+      // 干事申请退出抽屉
+      exitApplySheetOpen: false,
+      exitApplyTaskId: '',
+      exitApplyTaskName: '',
+      exitApplyReason: ''
     },
 
     onShow() {
@@ -255,15 +354,62 @@ Page(
 
     noop() {},
 
-    applyStaffView(tasks, filterArg, keywordArg) {
+    applyDirectorView(cards, kwArg, dateArg) {
+      const directorKeyword = kwArg !== undefined ? kwArg : this.data.directorKeyword;
+      const directorSelectedDate = dateArg !== undefined ? dateArg : this.data.directorSelectedDate;
+      const kw = (directorKeyword || '').trim().toLowerCase();
+      const directorDateCounts = {};
+      (cards || []).forEach((c) => {
+        if (c.dateKey) directorDateCounts[c.dateKey] = (directorDateCounts[c.dateKey] || 0) + 1;
+      });
+      const filteredActivityCards = (cards || []).filter((c) => {
+        if (directorSelectedDate && c.dateKey !== directorSelectedDate) return false;
+        if (!kw) return true;
+        return [c.name, c.place].some((f) => f && String(f).toLowerCase().indexOf(kw) >= 0);
+      });
+      const directorCalCells = schedule.buildMonthGrid(
+        this.data.calYear,
+        this.data.calMonth,
+        directorDateCounts
+      );
+      this.setData({
+        activityCards: cards,
+        filteredActivityCards,
+        directorKeyword,
+        directorSelectedDate,
+        directorDateCounts,
+        directorCalCells
+      });
+    },
+
+    applyStaffView(tasks, filterArg, keywordArg, selectedDateArg) {
       const staffFilter = filterArg !== undefined ? filterArg : this.data.staffFilter;
       const staffKeyword = keywordArg !== undefined ? keywordArg : this.data.staffKeyword;
-      const { staffFilterCounts, staffFilteredTasks } = computeStaffView(
+      const staffSelectedDate =
+        selectedDateArg !== undefined ? selectedDateArg : this.data.staffSelectedDate;
+      const { staffFilterCounts, staffFilteredTasks, staffDateCounts } = computeStaffView(
         tasks,
         staffFilter,
-        staffKeyword
+        staffKeyword,
+        staffSelectedDate
       );
-      this.setData({ staffFilter, staffKeyword, staffFilterCounts, staffFilteredTasks });
+      const staffCalCells = schedule.buildMonthGrid(
+        this.data.calYear,
+        this.data.calMonth,
+        staffDateCounts
+      );
+      const { staffTodoItems, nextUpcomingTask } = buildStaffHighlights(tasks);
+      this.setData({
+        staffFilter,
+        staffKeyword,
+        staffSelectedDate,
+        staffFilterCounts,
+        staffFilteredTasks,
+        staffDateCounts,
+        staffCalCells,
+        staffTodoItems,
+        nextUpcomingTask
+      });
     },
 
     async load() {
@@ -272,6 +418,7 @@ Page(
         const res = await taskSvc.listTasks();
         const tasks = (res.tasks || []).map(decorateTask);
         let activities = [];
+        let allActivities = [];
         let staffMembers = [];
         let guidanceChoices = [{ _id: null, label: '不使用拍摄模板' }];
         if (this.data.capabilities.manageTasks) {
@@ -281,7 +428,8 @@ Page(
             guidanceSvc.listTypes(),
             guidanceSvc.listTemplates()
           ]);
-          activities = (acts.activities || []).filter(
+          allActivities = acts.activities || [];
+          activities = allActivities.filter(
             (a) =>
               a.closeStatus === 'open' &&
               (a.reviewStatus === 'accepted' ||
@@ -312,9 +460,11 @@ Page(
         const targetId =
           app.globalData.pendingTaskActivityId ||
           (this.data.selectedActivity && this.data.selectedActivity._id);
+        const pendingExitTaskId = app.globalData.pendingOpenExitTaskId || '';
         delete app.globalData.pendingTaskActivityId;
+        delete app.globalData.pendingOpenExitTaskId;
+
         const activityIndex = activities.findIndex((a) => a._id === targetId);
-        // 任务工作台按活动分块：每块展示任务数量与发布进度，点击进入对应活动。
         const tasksByActivity = {};
         tasks.forEach((t) => {
           const list = tasksByActivity[t.activityId] || (tasksByActivity[t.activityId] = []);
@@ -323,23 +473,75 @@ Page(
         const activityCards = activities.map((a) => {
           const list = tasksByActivity[a._id] || [];
           const pendingExitCount = list.reduce((sum, t) => sum + (t.pendingExitCount || 0), 0);
+          const parsed = schedule.parseDateTime(a.time);
           return {
             ...a,
             taskCount: list.length,
             draftCount: list.filter((t) => t.publishStatus === 'draft').length,
             publishedCount: list.filter((t) => t.publishStatus === 'published').length,
-            pendingExitCount
+            pendingExitCount,
+            dateKey: parsed ? parsed.dateKey : '',
+            dateMonth: parsed ? parsed.monthShort : '待定',
+            dateDay: parsed ? parsed.dayText : '--',
+            dateRel: parsed ? parsed.relativeLabel || parsed.weekday : '',
+            isToday: !!(parsed && parsed.isToday)
           };
         });
+
+        // 负责人首屏待办聚合（复用已有数据，无额外请求）
+        const directorTodoItems = [];
+        if (this.data.capabilities.manageTasks) {
+          const pendingActReview = allActivities.filter(
+            (a) =>
+              (a.type !== 'supplement' &&
+                a.closeStatus === 'open' &&
+                a.reviewStatus === 'pending_review') ||
+              a.majorChangeStatus === 'major_change_pending'
+          ).length;
+          const pendingDeliv = tasks.filter(
+            (t) =>
+              t.publishStatus === 'published' &&
+              (t.status === 'pending_review' ||
+                t.status === 'director_review' ||
+                t.status === 'teacher_review_pending')
+          ).length;
+          const totalExits = tasks.reduce((sum, t) => sum + (t.pendingExitCount || 0), 0);
+          if (pendingActReview > 0) {
+            directorTodoItems.push({
+              key: 'reviewAct',
+              kind: 'goReview',
+              tone: '',
+              label: '待审活动 ' + pendingActReview
+            });
+          }
+          if (pendingDeliv > 0) {
+            directorTodoItems.push({
+              key: 'reviewDeliv',
+              kind: 'goDelivery',
+              tone: 'tone-sage',
+              label: '待审交付 ' + pendingDeliv
+            });
+          }
+          if (totalExits > 0) {
+            directorTodoItems.push({
+              key: 'reviewExit',
+              kind: 'openExit',
+              tone: 'tone-danger',
+              label: '退出待批 ' + totalExits
+            });
+          }
+        }
+
         this.setData({
           activities,
-          activityCards,
           tasks,
           staffMembers,
           guidanceChoices,
+          directorTodoItems,
           activityIndex,
           workspaceOpen: activityIndex >= 0
         });
+        this.applyDirectorView(activityCards);
         this.applyStaffView(tasks);
         if (activityIndex >= 0) this.selectActivity(activityIndex);
         else {
@@ -349,6 +551,9 @@ Page(
             activityPendingExitCount: 0
           });
         }
+        if (pendingExitTaskId && this.data.capabilities.manageTasks) {
+          this.onReviewExit({ currentTarget: { dataset: { id: pendingExitTaskId } } });
+        }
       } catch (error) {
         wx.showToast({ title: friendly(error.code), icon: 'none' });
       } finally {
@@ -356,8 +561,104 @@ Page(
       }
     },
 
+    onTapDirectorTodo(e) {
+      const kind = e.currentTarget.dataset.kind;
+      haptics.light();
+      if (kind === 'goReview') wx.navigateTo({ url: '/pages/review/review' });
+      else if (kind === 'goDelivery') this.goDelivery();
+      else if (kind === 'openExit') this.onReviewExit({});
+    },
+
+    onTapStaffTodo(e) {
+      const filter = e.currentTarget.dataset.filter || 'all';
+      haptics.light();
+      this.setData({ staffViewMode: 'list' });
+      this.applyStaffView(this.data.tasks, filter, this.data.staffKeyword, '');
+    },
+
+    onSwitchDirectorView(e) {
+      const directorViewMode = e.currentTarget.dataset.mode || 'list';
+      haptics.light();
+      this.setData({ directorViewMode });
+      if (directorViewMode === 'list' && this.data.directorSelectedDate) {
+        this.applyDirectorView(this.data.activityCards, this.data.directorKeyword, '');
+      }
+    },
+
+    onSwitchStaffView(e) {
+      const staffViewMode = e.currentTarget.dataset.mode || 'list';
+      haptics.light();
+      this.setData({ staffViewMode });
+      if (staffViewMode === 'list' && this.data.staffSelectedDate) {
+        this.applyStaffView(this.data.tasks, this.data.staffFilter, this.data.staffKeyword, '');
+      }
+    },
+
+    onCalPrevMonth() {
+      let y = this.data.calYear;
+      let m = this.data.calMonth - 1;
+      if (m < 1) {
+        y -= 1;
+        m = 12;
+      }
+      this.setData({
+        calYear: y,
+        calMonth: m,
+        directorCalCells: schedule.buildMonthGrid(y, m, this.data.directorDateCounts),
+        staffCalCells: schedule.buildMonthGrid(y, m, this.data.staffDateCounts)
+      });
+    },
+
+    onCalNextMonth() {
+      let y = this.data.calYear;
+      let m = this.data.calMonth + 1;
+      if (m > 12) {
+        y += 1;
+        m = 1;
+      }
+      this.setData({
+        calYear: y,
+        calMonth: m,
+        directorCalCells: schedule.buildMonthGrid(y, m, this.data.directorDateCounts),
+        staffCalCells: schedule.buildMonthGrid(y, m, this.data.staffDateCounts)
+      });
+    },
+
+    onPickDirectorDate(e) {
+      const d = e.currentTarget.dataset.date;
+      if (!d) return;
+      haptics.light();
+      const next = this.data.directorSelectedDate === d ? '' : d;
+      this.applyDirectorView(this.data.activityCards, this.data.directorKeyword, next);
+    },
+
+    onClearDirectorDate() {
+      this.applyDirectorView(this.data.activityCards, this.data.directorKeyword, '');
+    },
+
+    onPickStaffDate(e) {
+      const d = e.currentTarget.dataset.date;
+      if (!d) return;
+      haptics.light();
+      const next = this.data.staffSelectedDate === d ? '' : d;
+      this.applyStaffView(this.data.tasks, this.data.staffFilter, this.data.staffKeyword, next);
+    },
+
+    onClearStaffDate() {
+      this.applyStaffView(this.data.tasks, this.data.staffFilter, this.data.staffKeyword, '');
+    },
+
+    onDirectorSearchInput(e) {
+      this.applyDirectorView(this.data.activityCards, e.detail.value || '');
+    },
+
+    onClearDirectorSearch() {
+      this.applyDirectorView(this.data.activityCards, '');
+    },
+
     onStaffFilterChange(e) {
       const filter = e.currentTarget.dataset.filter || 'all';
+      haptics.light();
       this.applyStaffView(this.data.tasks, filter, this.data.staffKeyword);
     },
 
@@ -436,6 +737,7 @@ Page(
         );
         this.setData({ activities });
         this.selectActivity(this.data.activityIndex);
+        haptics.light();
         wx.showToast({ title: '模板选择已保存', icon: 'success' });
       } catch (error) {
         wx.showToast({ title: friendly(error.code), icon: 'none' });
@@ -444,8 +746,7 @@ Page(
       }
     },
 
-    onPickCategory(e) {
-      const categoryIndex = Number(e.detail.value);
+    applyCategoryIndex(categoryIndex) {
       const patch = { categoryIndex };
       if (!this.data.deliverablesManual) {
         const cat = CATEGORIES[categoryIndex] ? CATEGORIES[categoryIndex].value : 'photo';
@@ -456,15 +757,27 @@ Page(
       this.setData(patch);
     },
 
+    onPickCategory(e) {
+      this.applyCategoryIndex(Number(e.detail.value));
+    },
+
+    onSelectCategoryChip(e) {
+      haptics.light();
+      this.setData({ taskFormDirty: true });
+      this.applyCategoryIndex(Number(e.currentTarget.dataset.index));
+    },
+
     onToggleDeliverable(e) {
       const val = e.currentTarget.dataset.value;
       const current = parseDeliverablesText(this.data.deliverables);
       const next =
         current.indexOf(val) >= 0 ? current.filter((x) => x !== val) : current.concat(val);
+      haptics.light();
       this.setData({
         deliverables: next.join(','),
         deliverableOptions: buildDeliverableOptions(next),
-        deliverablesManual: true
+        deliverablesManual: true,
+        taskFormDirty: true
       });
     },
 
@@ -472,15 +785,29 @@ Page(
       this.setData({ modeIndex: Number(e.detail.value) });
     },
 
+    onSelectModeChip(e) {
+      haptics.light();
+      this.setData({ modeIndex: Number(e.currentTarget.dataset.index), taskFormDirty: true });
+    },
+
+    onQuotaStep(e) {
+      const delta = Number(e.currentTarget.dataset.delta) || 0;
+      const cur = Math.max(1, Number(this.data.quota) || 1);
+      const next = Math.max(1, cur + delta);
+      haptics.light();
+      this.setData({ quota: String(next), taskFormDirty: true });
+    },
+
     onInput(e) {
       const field = e.currentTarget.dataset.field;
-      this.setData({ [field]: e.detail.value });
+      this.setData({ [field]: e.detail.value, taskFormDirty: true });
     },
 
     resetForm() {
       this.setRetryDraft(null);
       this.setData({
         taskFormOpen: false,
+        taskFormDirty: false,
         editingTaskId: '',
         name: '',
         categoryIndex: 0,
@@ -500,17 +827,31 @@ Page(
 
     onCloseTaskForm() {
       if (this.data.saving) return;
+      if (
+        this.data.taskFormDirty &&
+        typeof wx !== 'undefined' &&
+        typeof wx.showModal === 'function'
+      ) {
+        wx.showModal({
+          title: '放弃未保存任务？',
+          content: '当前填写的任务内容尚未保存，关闭后将不会保留。',
+          confirmText: '放弃并关闭',
+          cancelText: '继续填写',
+          success: (r) => {
+            if (r && r.confirm) this.resetForm();
+          }
+        });
+        return;
+      }
       this.resetForm();
     },
 
-    /** F4：记录/清除重试记忆（内存 + 本地存储）。 */
     setRetryDraft(retry) {
       this.retryDraft = retry;
       this.retryMemberId = this.data.currentMemberId;
       writeRetryMemory(this.data.currentMemberId, retry);
     },
 
-    /** F4：当前重试记忆；页面重建后从本地存储恢复。 */
     currentRetry() {
       const memberId = this.data.currentMemberId;
       if (this.retryDraft === undefined || this.retryMemberId !== memberId) {
@@ -520,7 +861,6 @@ Page(
       return this.retryDraft;
     },
 
-    /** F4：上次发布失败留下、仍是草稿的任务（不论表单是否改动），否则 null。 */
     pendingRetryDraft(built) {
       const r = this.currentRetry();
       if (!r) return null;
@@ -528,7 +868,6 @@ Page(
       return t && t.publishStatus === 'draft' && t.activityId === built.activity._id ? t : null;
     },
 
-    /** F4：返回可复用的上次草稿（同一活动、表单内容未变、仍在本页任务列表中），否则 null。 */
     reusableDraft(built) {
       const r = this.currentRetry();
       if (!r || r.key !== draftKey(built)) return null;
@@ -585,6 +924,7 @@ Page(
       const delivs = Array.isArray(t.deliverables) ? t.deliverables : [];
       this.setData({
         taskFormOpen: true,
+        taskFormDirty: false,
         editingTaskId: taskId,
         name: t.name || '',
         categoryIndex,
@@ -607,6 +947,7 @@ Page(
       this.setData({ saving: true });
       try {
         await taskSvc.updateDraft(this.data.editingTaskId, built.payload);
+        haptics.light();
         wx.showToast({ title: '草稿已更新', icon: 'success' });
         this.resetForm();
         await this.load();
@@ -631,6 +972,7 @@ Page(
       try {
         await taskSvc.deleteDraft(taskId);
         if (this.data.editingTaskId === taskId) this.resetForm();
+        haptics.light();
         wx.showToast({ title: '已删除草稿', icon: 'success' });
         await this.load();
       } catch (err) {
@@ -639,7 +981,7 @@ Page(
     },
 
     async onSave() {
-      if (this.data.saving) return; // 防止连点重复创建
+      if (this.data.saving) return;
       const built = this.buildPayload();
       if (!built) return;
       this.setData({ saving: true });
@@ -649,11 +991,11 @@ Page(
           await supplementSvc.acceptSupplement(built.activity._id, built.payload);
           title = '已承接并发布补充任务';
         } else {
-          // F4：「保存并发布」失败后已留下同内容草稿时，「仅保存草稿」直接复用，不再新建。
           const reuse = this.reusableDraft(built);
           if (!reuse) await taskSvc.createTask(built.payload);
           else if (reuse.publishStatus !== 'draft') title = '该任务已发布';
         }
+        haptics.light();
         wx.showToast({ title, icon: 'success' });
         this.resetForm();
         await this.load();
@@ -664,9 +1006,8 @@ Page(
       }
     },
 
-    // 承接活动后填完拍摄信息直接发布：创建任务并立即发布该活动的全部草稿。
     async onSaveAndPublish() {
-      if (this.data.saving) return; // 防止连点重复创建
+      if (this.data.saving) return;
       const built = this.buildPayload();
       if (!built) return;
       this.setData({ saving: true });
@@ -730,6 +1071,7 @@ Page(
               plan.draftIds.concat(created.taskId)
             );
           }
+          haptics.medium();
           wx.showToast({ title: '已创建并发布', icon: 'success' });
         }
         this.resetForm();
@@ -749,7 +1091,6 @@ Page(
       }
     },
 
-    // 首次完整发布：一次性发布选中活动的全部草稿任务（CLOSE-004）。
     async onPublishAll() {
       const d = this.data;
       const act = currentActivity(d);
@@ -766,6 +1107,7 @@ Page(
       }
       try {
         await taskSvc.publishFirstFullSet(act._id, draftIds);
+        haptics.medium();
         wx.showToast({ title: '已首次完整发布', icon: 'success' });
         this.load();
       } catch (e) {
@@ -773,65 +1115,75 @@ Page(
       }
     },
 
-    // 范围新增：活动已首次发布后，将单个草稿任务纳入范围（changeScope added）。
+    // 范围新增 / 移出底部抽屉（替代 Editable Modal）
     onAddToScope(e) {
       const taskId = e.currentTarget.dataset.id;
       const t = this.data.tasks.find((x) => x._id === taskId);
       if (!t) return;
-      const that = this;
-      wx.showModal({
-        title: '纳入范围',
-        content: '把「' + t.name + '」纳入必要范围，整体生效',
-        editable: true,
-        placeholderText: '请填写变更原因',
-        success: async (r) => {
-          if (!r.confirm) return;
-          const reason = (r.content || '').trim();
-          if (!reason) {
-            wx.showToast({ title: '请填写原因', icon: 'none' });
-            return;
-          }
-          try {
-            await taskSvc.changeScope(t.activityId, [taskId], [], reason);
-            wx.showToast({ title: '已纳入范围', icon: 'success' });
-            that.load();
-          } catch (err) {
-            wx.showToast({ title: friendly(err.code), icon: 'none' });
-          }
-        }
+      this.setData({
+        scopeSheetOpen: true,
+        scopeMode: 'add',
+        scopeTaskId: taskId,
+        scopeActivityId: t.activityId,
+        scopeTaskName: t.name || '',
+        scopeReason: ''
       });
     },
 
-    // 范围移除：将已发布任务移出范围（changeScope removed），历史不删。
     onRemoveScope(e) {
       const taskId = e.currentTarget.dataset.id;
       const t = this.data.tasks.find((x) => x._id === taskId);
       if (!t) return;
-      const that = this;
-      wx.showModal({
-        title: '移出范围',
-        content: '把「' + t.name + '」移出必要范围，历史保留',
-        editable: true,
-        placeholderText: '请填写变更原因',
-        success: async (r) => {
-          if (!r.confirm) return;
-          const reason = (r.content || '').trim();
-          if (!reason) {
-            wx.showToast({ title: '请填写原因', icon: 'none' });
-            return;
-          }
-          try {
-            await taskSvc.changeScope(t.activityId, [], [taskId], reason);
-            wx.showToast({ title: '已移出范围', icon: 'success' });
-            that.load();
-          } catch (err) {
-            wx.showToast({ title: friendly(err.code), icon: 'none' });
-          }
-        }
+      this.setData({
+        scopeSheetOpen: true,
+        scopeMode: 'remove',
+        scopeTaskId: taskId,
+        scopeActivityId: t.activityId,
+        scopeTaskName: t.name || '',
+        scopeReason: ''
       });
     },
 
-    // 直接分派底部抽屉（替代 6 人上限的 ActionSheet）
+    onCloseScopeSheet() {
+      if (this.data.sheetSubmitting) return;
+      this.setData({ scopeSheetOpen: false, scopeReason: '' });
+    },
+
+    onPickScopePreset(e) {
+      this.setData({ scopeReason: e.currentTarget.dataset.text || '' });
+    },
+
+    onScopeReasonInput(e) {
+      this.setData({ scopeReason: e.detail.value });
+    },
+
+    async onConfirmScope() {
+      if (this.data.sheetSubmitting) return;
+      const reason = (this.data.scopeReason || '').trim();
+      if (!reason) {
+        wx.showToast({ title: '请填写原因', icon: 'none' });
+        return;
+      }
+      const addIds = this.data.scopeMode === 'add' ? [this.data.scopeTaskId] : [];
+      const removeIds = this.data.scopeMode === 'remove' ? [this.data.scopeTaskId] : [];
+      this.setData({ sheetSubmitting: true });
+      try {
+        await taskSvc.changeScope(this.data.scopeActivityId, addIds, removeIds, reason);
+        haptics.medium();
+        wx.showToast({
+          title: this.data.scopeMode === 'add' ? '已纳入范围' : '已移出范围',
+          icon: 'success'
+        });
+        this.setData({ scopeSheetOpen: false, scopeReason: '' });
+        await this.load();
+      } catch (err) {
+        wx.showToast({ title: friendly(err.code), icon: 'none' });
+      } finally {
+        this.setData({ sheetSubmitting: false });
+      }
+    },
+
+    // 直接分派底部抽屉
     onAssign(e) {
       const taskId = e.currentTarget.dataset.id;
       const staff = this.data.staffMembers || [];
@@ -862,6 +1214,7 @@ Page(
     },
 
     onCloseAssign() {
+      if (this.data.sheetSubmitting) return;
       this.setData({ assignSheetOpen: false, assignSelectedId: '', assignKeyword: '' });
     },
 
@@ -877,6 +1230,7 @@ Page(
       const id = e.currentTarget.dataset.id;
       const target = this.data.assignCandidates.find((m) => m._id === id);
       if (!target || target.alreadyIn) return;
+      haptics.light();
       this.setData({ assignSelectedId: id });
     },
 
@@ -894,8 +1248,9 @@ Page(
       this.setData({ sheetSubmitting: true });
       try {
         await taskSvc.assignParticipant(assignTaskId, assignSelectedId, assignAsOwner);
+        haptics.medium();
         wx.showToast({ title: '已分派', icon: 'success' });
-        this.onCloseAssign();
+        this.setData({ assignSheetOpen: false, assignSelectedId: '', assignKeyword: '' });
         await this.load();
       } catch (err) {
         wx.showToast({ title: friendly(err.code), icon: 'none' });
@@ -904,7 +1259,7 @@ Page(
       }
     },
 
-    // 移出成员底部抽屉：仅列当前任务的实际在岗参与者
+    // 移出成员底部抽屉
     onRemoveMember(e) {
       const taskId = e.currentTarget.dataset.id;
       const t = this.data.tasks.find((x) => x._id === taskId);
@@ -939,6 +1294,7 @@ Page(
     },
 
     onCloseRemove() {
+      if (this.data.sheetSubmitting) return;
       this.setData({ removeSheetOpen: false, removeSelectedId: '', removeReason: '' });
     },
 
@@ -948,6 +1304,7 @@ Page(
       const newOwnerCandidates = removingIsOwner
         ? this.data.removeCandidates.filter((p) => p.memberId !== id)
         : [];
+      haptics.light();
       this.setData({
         removeSelectedId: id,
         removingIsOwner,
@@ -984,8 +1341,9 @@ Page(
         const opts = { removeMemberId: removeSelectedId, reason };
         if (newDeliverOwnerId) opts.newDeliverOwnerId = newDeliverOwnerId;
         await taskSvc.adjustParticipant(removeTaskId, opts);
+        haptics.medium();
         wx.showToast({ title: '已移出成员', icon: 'success' });
-        this.onCloseRemove();
+        this.setData({ removeSheetOpen: false, removeSelectedId: '', removeReason: '' });
         await this.load();
       } catch (err) {
         wx.showToast({ title: friendly(err.code), icon: 'none' });
@@ -1008,7 +1366,7 @@ Page(
       wx.navigateTo({ url: '/pages/tasks/task-detail?id=' + id });
     },
 
-    // 认领开放任务：先到先得，名额在云端事务内分配（CL-017、NFR-003）。
+    // 认领开放任务
     onClaim(e) {
       const taskId = e.currentTarget.dataset.id;
       const t = this.data.tasks.find((x) => x._id === taskId);
@@ -1019,8 +1377,10 @@ Page(
         content: '确认认领「' + t.name + '」？先到先得，名额有限',
         success: async (r) => {
           if (!r.confirm) return;
+          await subscribe.requestSubscribe(['taskUpdate']);
           try {
             await claimSvc.claimTask(taskId);
+            haptics.medium();
             wx.showToast({ title: '认领成功', icon: 'success' });
             that.load();
           } catch (err) {
@@ -1030,33 +1390,54 @@ Page(
       });
     },
 
-    // 申请退出：占用名额直到审批决定（TASK-007、CL-003）。
+    // 申请退出底部抽屉（替代 Editable Modal）
     onRequestExit(e) {
       const taskId = e.currentTarget.dataset.id;
-      const that = this;
-      wx.showModal({
-        title: '申请退出',
-        editable: true,
-        placeholderText: '请填写退出原因',
-        success: async (r) => {
-          if (!r.confirm) return;
-          const reason = (r.content || '').trim();
-          if (!reason) {
-            wx.showToast({ title: '请填写原因', icon: 'none' });
-            return;
-          }
-          try {
-            await claimSvc.requestExit(taskId, reason);
-            wx.showToast({ title: '已提交退出申请', icon: 'success' });
-            that.load();
-          } catch (err) {
-            wx.showToast({ title: friendly(err.code), icon: 'none' });
-          }
-        }
+      const t = this.data.tasks.find((x) => x._id === taskId);
+      this.setData({
+        exitApplySheetOpen: true,
+        exitApplyTaskId: taskId,
+        exitApplyTaskName: t ? t.name : '',
+        exitApplyReason: ''
       });
     },
 
-    // 退出审批底部抽屉（展示成员姓名与退出原因，无 6 条上限）
+    onCloseExitApply() {
+      if (this.data.sheetSubmitting) return;
+      this.setData({ exitApplySheetOpen: false, exitApplyReason: '' });
+    },
+
+    onPickExitApplyPreset(e) {
+      this.setData({ exitApplyReason: e.currentTarget.dataset.text || '' });
+    },
+
+    onExitApplyReasonInput(e) {
+      this.setData({ exitApplyReason: e.detail.value });
+    },
+
+    async onConfirmExitApply() {
+      if (this.data.sheetSubmitting) return;
+      const reason = (this.data.exitApplyReason || '').trim();
+      if (!reason) {
+        wx.showToast({ title: '请填写退出原因', icon: 'none' });
+        return;
+      }
+      this.setData({ sheetSubmitting: true });
+      try {
+        await subscribe.requestSubscribe(['taskUpdate']);
+        await claimSvc.requestExit(this.data.exitApplyTaskId, reason);
+        haptics.medium();
+        wx.showToast({ title: '已提交退出申请', icon: 'success' });
+        this.setData({ exitApplySheetOpen: false, exitApplyReason: '' });
+        await this.load();
+      } catch (err) {
+        wx.showToast({ title: friendly(err.code), icon: 'none' });
+      } finally {
+        this.setData({ sheetSubmitting: false });
+      }
+    },
+
+    // 退出审批底部抽屉
     async onReviewExit(e) {
       const taskId =
         (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.id) || '';
@@ -1085,6 +1466,7 @@ Page(
     },
 
     onCloseExitSheet() {
+      if (this.data.sheetSubmitting) return;
       this.setData({
         exitSheetOpen: false,
         exitRequests: [],
@@ -1106,10 +1488,11 @@ Page(
       this.setData({ sheetSubmitting: true });
       try {
         await claimSvc.reviewExit(id, 'approved', '');
+        haptics.medium();
         wx.showToast({ title: '已批准退出', icon: 'success' });
         const remain = this.data.exitRequests.filter((r) => r._id !== id);
         this.setData({ exitRequests: remain });
-        if (!remain.length) this.onCloseExitSheet();
+        if (!remain.length) this.setData({ exitSheetOpen: false });
         await this.load();
       } catch (err) {
         wx.showToast({ title: friendly(err.code), icon: 'none' });
@@ -1142,16 +1525,34 @@ Page(
       this.setData({ sheetSubmitting: true });
       try {
         await claimSvc.reviewExit(id, 'rejected', reason);
+        haptics.medium();
         wx.showToast({ title: '已拒绝退出', icon: 'success' });
         const remain = this.data.exitRequests.filter((r) => r._id !== id);
         this.setData({ exitRequests: remain, rejectingExitId: '', rejectExitReason: '' });
-        if (!remain.length) this.onCloseExitSheet();
+        if (!remain.length) this.setData({ exitSheetOpen: false });
         await this.load();
       } catch (err) {
         wx.showToast({ title: friendly(err.code), icon: 'none' });
       } finally {
         this.setData({ sheetSubmitting: false });
       }
+    },
+
+    onShareAppMessage(res) {
+      if (res && res.from === 'button' && res.target && res.target.dataset) {
+        const ds = res.target.dataset;
+        if (ds.id) {
+          const remainText = Number(ds.remain) > 0 ? '（余 ' + ds.remain + ' 席）' : '';
+          return {
+            title: '【拍摄招募】' + (ds.act ? ds.act + ' · ' : '') + (ds.name || '') + remainText,
+            path: '/pages/tasks/task-detail?id=' + ds.id
+          };
+        }
+      }
+      return {
+        title: '融媒同频 · 任务招募与协作工作台',
+        path: '/pages/tasks/tasks'
+      };
     }
   })
 );

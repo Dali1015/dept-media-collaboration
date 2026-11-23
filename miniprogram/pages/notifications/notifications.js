@@ -1,5 +1,7 @@
 const session = require('../../utils/session');
 const notificationSvc = require('../../services/notification');
+const schedule = require('../../utils/schedule');
+const haptics = require('../../utils/haptics');
 
 const TYPE_LABELS = {
   join_pending: '新成员待审核',
@@ -21,6 +23,38 @@ const TYPE_LABELS = {
   activity_cancelled: '活动取消',
   progress_anomaly: '进度异常'
 };
+
+function iconOf(type) {
+  if (type === 'join_pending' || type === 'join_approved') return 'members-active';
+  if (type === 'activity_submitted' || type === 'major_change_requested') return 'review';
+  if (
+    [
+      'activity_reviewed',
+      'major_change_reviewed',
+      'activity_cancelled',
+      'supplement_created',
+      'supplement_accepted'
+    ].indexOf(type) >= 0
+  ) {
+    return 'activities-active';
+  }
+  if (['deliverable_reviewed', 'teacher_reviewed', 'progress_anomaly'].indexOf(type) >= 0) {
+    return 'delivery';
+  }
+  if (
+    [
+      'task_assigned',
+      'task_claimed',
+      'task_published',
+      'task_adjusted',
+      'exit_requested',
+      'exit_reviewed'
+    ].indexOf(type) >= 0
+  ) {
+    return 'tasks-active';
+  }
+  return 'notifications-active';
+}
 
 function toneOf(n) {
   const type = n.type;
@@ -50,26 +84,6 @@ function toneOf(n) {
   )
     return 'warning';
   return 'info';
-}
-
-function pad(n) {
-  return n < 10 ? '0' + n : '' + n;
-}
-
-function formatTime(d) {
-  if (!d) return '';
-  const t = new Date(d);
-  return (
-    t.getFullYear() +
-    '-' +
-    pad(t.getMonth() + 1) +
-    '-' +
-    pad(t.getDate()) +
-    ' ' +
-    pad(t.getHours()) +
-    ':' +
-    pad(t.getMinutes())
-  );
 }
 
 function summarize(s) {
@@ -103,6 +117,7 @@ function canNavigate(n, caps) {
   if (n.type === 'activity_submitted' || n.type === 'major_change_requested')
     return !!(caps.reviewActivities || (caps.viewActivities && s.activityId));
   if (n.type === 'supplement_created') return !!(caps.manageTasks && s.activityId);
+  if (n.type === 'exit_requested') return !!caps.manageTasks;
   if (
     [
       'activity_reviewed',
@@ -154,8 +169,9 @@ Page(
           ...n,
           read: !!n.read,
           typeLabel: TYPE_LABELS[n.type] || n.type,
+          iconName: iconOf(n.type),
           tone: toneOf(n),
-          timeLabel: formatTime(n.createdAt),
+          timeLabel: schedule.formatRelativeTime(n.createdAt),
           summaryText: summarize(n.summary),
           canJump: canNavigate(n, caps)
         }));
@@ -168,11 +184,13 @@ Page(
     },
 
     onFilterChange(e) {
+      haptics.light();
       this.applyView(this.data.items, e.currentTarget.dataset.filter || 'all');
     },
 
     async onMarkAllRead() {
       if (!this.data.unreadCount) return;
+      haptics.medium();
       const updated = this.data.items.map((n) => ({ ...n, read: true }));
       this.applyView(updated);
       try {
@@ -208,6 +226,10 @@ Page(
       }
       if (t === 'supplement_created' && caps.manageTasks && s.activityId) {
         session.openTaskActivity(s.activityId);
+        return;
+      }
+      if (t === 'exit_requested' && caps.manageTasks) {
+        session.openTaskExitReview(s.activityId || '', s.taskId || '');
         return;
       }
       if (

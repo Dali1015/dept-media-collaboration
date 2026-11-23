@@ -49,7 +49,7 @@
     </block>
     <view wx:else class="card">
       <view wx:if="{{!filteredItems.length}}" class="empty-state">
-        <view class="empty-symbol" aria-hidden="true"></view>
+        <view class="empty-symbol is-check" aria-hidden="true"></view>
         <view class="empty-title"
           >{{filter === 'unread' ? '没有未读通知' : '暂时没有新动态'}}</view
         >
@@ -67,7 +67,7 @@
             <view wx:if="{{!item.read}}" class="unread-dot"></view>
           </view>
           <view class="notice-icon tone-{{item.tone}}">
-            <image src="/assets/icons/notifications-active.png" />
+            <image src="/assets/icons/{{item.iconName}}.png" />
           </view>
           <view class="row-info">
             <view class="row-heading">

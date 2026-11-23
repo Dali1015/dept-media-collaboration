@@ -1,5 +1,6 @@
 const session = require('../../utils/session');
 const guidanceSvc = require('../../services/guidance');
+const haptics = require('../../utils/haptics');
 
 const STATUS_LABELS = { draft: '草稿', enabled: '已启用', disabled: '已停用' };
 
@@ -64,6 +65,14 @@ function frameToApi(frame, index) {
   };
 }
 
+function scrollToEditor() {
+  if (typeof wx !== 'undefined' && typeof wx.pageScrollTo === 'function') {
+    setTimeout(() => {
+      wx.pageScrollTo({ selector: '#template-editor', duration: 280 });
+    }, 60);
+  }
+}
+
 Page(
   session.withGuard('maintainGuidance', {
     data: {
@@ -76,7 +85,10 @@ Page(
       editing: false,
       editingId: '',
       name: '',
-      frames: [blankFrame()]
+      frames: [blankFrame()],
+      typeSheetOpen: false,
+      typeCreating: false,
+      newTypeName: ''
     },
 
     onShow() {
@@ -86,6 +98,8 @@ Page(
     onPullDownRefresh() {
       return this.loadTypes().finally(() => wx.stopPullDownRefresh());
     },
+
+    noop() {},
 
     onPreviewSample(e) {
       const url = e.currentTarget.dataset.url;
@@ -128,8 +142,7 @@ Page(
       }
     },
 
-    onPickType(e) {
-      const index = Number(e.detail.value);
+    selectTypeByIndex(index) {
       const type = this.data.types[index];
       this.setData({
         typeIndex: index,
@@ -140,28 +153,52 @@ Page(
       if (type) this.loadTemplates(type._id);
     },
 
+    onPickType(e) {
+      this.selectTypeByIndex(Number(e.detail.value));
+    },
+
+    onTapTypeChip(e) {
+      haptics.light();
+      this.selectTypeByIndex(Number(e.currentTarget.dataset.index));
+    },
+
     onCreateType() {
-      wx.showModal({
-        title: '新建指导类型',
-        editable: true,
-        placeholderText: '如 迎新晚会',
-        success: async (r) => {
-          if (!r.confirm) return;
-          const name = (r.content || '').trim();
-          if (!name) {
-            wx.showToast({ title: '请输入类型名称', icon: 'none' });
-            return;
-          }
-          try {
-            await guidanceSvc.createType(name);
-            wx.showToast({ title: '已创建类型', icon: 'success' });
-            this.setData({ typeIndex: -1, typeLabel: '' });
-            this.loadTypes();
-          } catch (err) {
-            wx.showToast({ title: friendly(err.code), icon: 'none' });
-          }
-        }
-      });
+      this.setData({ typeSheetOpen: true, newTypeName: '' });
+    },
+
+    onCloseTypeSheet() {
+      if (this.data.typeCreating) return;
+      this.setData({ typeSheetOpen: false, newTypeName: '' });
+    },
+
+    onNewTypeInput(e) {
+      this.setData({ newTypeName: e.detail.value });
+    },
+
+    async onConfirmCreateType() {
+      if (this.data.typeCreating) return;
+      const name = (this.data.newTypeName || '').trim();
+      if (!name) {
+        wx.showToast({ title: '请输入类型名称', icon: 'none' });
+        return;
+      }
+      this.setData({ typeCreating: true });
+      try {
+        await guidanceSvc.createType(name);
+        haptics.medium();
+        wx.showToast({ title: '已创建类型', icon: 'success' });
+        this.setData({
+          typeSheetOpen: false,
+          newTypeName: '',
+          typeIndex: -1,
+          typeLabel: ''
+        });
+        await this.loadTypes();
+      } catch (err) {
+        wx.showToast({ title: friendly(err.code), icon: 'none' });
+      } finally {
+        this.setData({ typeCreating: false });
+      }
     },
 
     onNewTemplate() {
@@ -170,6 +207,7 @@ Page(
         return;
       }
       this.setData({ editing: true, editingId: '', name: '', frames: [blankFrame()] });
+      scrollToEditor();
     },
 
     onEditTemplate(e) {
@@ -182,6 +220,7 @@ Page(
         name: t.name || '',
         frames: (t.frames || []).length ? t.frames.map(frameToUi) : [blankFrame()]
       });
+      scrollToEditor();
     },
 
     onCancelEdit() {
@@ -200,18 +239,62 @@ Page(
 
     onToggleVerified(e) {
       const index = Number(e.currentTarget.dataset.index);
-      this.setData({ ['frames[' + index + '].sampleVerified']: !!e.detail.value.length });
+      const cur = !!(this.data.frames[index] && this.data.frames[index].sampleVerified);
+      haptics.light();
+      this.setData({ ['frames[' + index + '].sampleVerified']: !cur });
     },
 
     onAddFrame() {
+      haptics.light();
       this.setData({ frames: this.data.frames.concat([blankFrame()]) });
+    },
+
+    onMoveFrameUp(e) {
+      const index = Number(e.currentTarget.dataset.index);
+      if (index <= 0) return;
+      const frames = this.data.frames.slice();
+      const tmp = frames[index - 1];
+      frames[index - 1] = frames[index];
+      frames[index] = tmp;
+      haptics.light();
+      this.setData({ frames });
+    },
+
+    onMoveFrameDown(e) {
+      const index = Number(e.currentTarget.dataset.index);
+      if (index < 0 || index >= this.data.frames.length - 1) return;
+      const frames = this.data.frames.slice();
+      const tmp = frames[index + 1];
+      frames[index + 1] = frames[index];
+      frames[index] = tmp;
+      haptics.light();
+      this.setData({ frames });
     },
 
     onRemoveFrame(e) {
       const index = Number(e.currentTarget.dataset.index);
-      const frames = this.data.frames.slice();
-      frames.splice(index, 1);
-      this.setData({ frames: frames.length ? frames : [blankFrame()] });
+      const target = this.data.frames[index];
+      const doRemove = () => {
+        const frames = this.data.frames.slice();
+        frames.splice(index, 1);
+        this.setData({ frames: frames.length ? frames : [blankFrame()] });
+      };
+      const hasContent =
+        target &&
+        (target.title || target.description || target.checklistText || target.sampleFileId);
+      if (hasContent && typeof wx !== 'undefined' && typeof wx.showModal === 'function') {
+        wx.showModal({
+          title: '删除关键画面',
+          content: '确认删除「关键画面 ' + (index + 1) + '」？已填内容及样片引用将移除。',
+          confirmText: '删除',
+          cancelText: '取消',
+          success: (r) => {
+            if (r && r.confirm) doRemove();
+          }
+        });
+        return;
+      }
+      doRemove();
     },
 
     onPickSample(e) {
@@ -227,6 +310,7 @@ Page(
           try {
             const fileId = await guidanceSvc.uploadSample(file.tempFilePath);
             that.setData({ ['frames[' + index + '].sampleFileId']: fileId });
+            haptics.light();
             wx.showToast({ title: '样片已上传', icon: 'success' });
           } catch (err) {
             wx.showToast({ title: '上传失败，请重试', icon: 'none' });
@@ -238,6 +322,7 @@ Page(
     },
 
     async onSave() {
+      if (this.data.saving) return;
       const d = this.data;
       const type = d.types[d.typeIndex];
       if (!type) {
@@ -262,6 +347,7 @@ Page(
           name,
           frames
         });
+        haptics.medium();
         wx.showToast({ title: '模板已保存', icon: 'success' });
         this.setData({ editing: false, editingId: '', name: '', frames: [blankFrame()] });
         this.loadTemplates(type._id);
@@ -276,6 +362,7 @@ Page(
       const id = e.currentTarget.dataset.id;
       try {
         await guidanceSvc.enableTemplate(id);
+        haptics.medium();
         wx.showToast({ title: '已启用', icon: 'success' });
         const type = this.data.types[this.data.typeIndex];
         if (type) this.loadTemplates(type._id);
@@ -288,6 +375,7 @@ Page(
       const id = e.currentTarget.dataset.id;
       try {
         await guidanceSvc.disableTemplate(id);
+        haptics.light();
         wx.showToast({ title: '已停用', icon: 'success' });
         const type = this.data.types[this.data.typeIndex];
         if (type) this.loadTemplates(type._id);

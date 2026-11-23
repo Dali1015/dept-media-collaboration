@@ -15,7 +15,7 @@ beforeEach(() => {
 });
 
 test.each([
-  ['admin', '/pages/admin/admin', ['成员', '通知']],
+  ['admin', '/pages/admin/admin', ['通知', '成员']],
   ['admin_department', '/pages/activities/activities', ['活动', '任务', '通知', '统计']],
   ['image_director', '/pages/activities/activities', ['活动', '任务', '通知', '统计']],
   ['image_staff', '/pages/tasks/tasks', ['任务', '通知', '统计']]
@@ -26,12 +26,13 @@ test.each([
 
 test('兼任权限合并，纯管理员不自动具备业务页面', () => {
   expect(tabsFor(profile(['admin', 'image_director'])).map((t) => t.text)).toEqual([
-    '成员',
     '活动',
     '任务',
     '通知',
-    '统计'
+    '统计',
+    '成员'
   ]);
+  expect(homePath(profile(['admin', 'image_director']))).toBe('/pages/activities/activities');
   expect(tabsFor(null)).toEqual([]);
   expect(homePath(profile([]))).toBe('');
 });

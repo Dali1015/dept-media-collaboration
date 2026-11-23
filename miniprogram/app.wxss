@@ -482,6 +482,11 @@ button::after {
   color: var(--success);
   font-weight: 600;
 }
+.mini-btn-warn {
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-weight: 600;
+}
 button[disabled],
 button[disabled][type='primary'] {
   opacity: 0.48;
@@ -646,10 +651,10 @@ button:focus-visible {
 }
 .empty-symbol {
   position: relative;
-  width: 68rpx;
-  height: 68rpx;
+  width: 76rpx;
+  height: 76rpx;
   margin-bottom: 18rpx;
-  border-radius: 20rpx;
+  border-radius: 24rpx;
   background: var(--surface-secondary);
 }
 .empty-symbol::before,
@@ -657,15 +662,80 @@ button:focus-visible {
   content: '';
   position: absolute;
   height: 3rpx;
-  left: 16rpx;
-  right: 16rpx;
-  top: 24rpx;
+  left: 18rpx;
+  right: 18rpx;
+  top: 28rpx;
   border-radius: 4rpx;
   background: var(--label-tertiary);
 }
 .empty-symbol::after {
-  top: 38rpx;
+  top: 44rpx;
+  right: 30rpx;
+}
+/* 取景框语义空态 */
+.empty-symbol.is-frame {
+  background: var(--accent-soft);
+}
+.empty-symbol.is-frame::before {
+  left: 16rpx;
+  right: 16rpx;
+  top: 20rpx;
+  bottom: 20rpx;
+  height: auto;
+  border: 3rpx solid var(--accent);
+  background: transparent;
+  border-radius: 10rpx;
+}
+.empty-symbol.is-frame::after {
+  width: 16rpx;
+  height: 16rpx;
+  left: 50%;
+  top: 50%;
+  right: auto;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 3rpx solid var(--accent);
+  background: transparent;
+}
+/* 审毕清零对勾语义空态 */
+.empty-symbol.is-check {
+  background: var(--success-soft);
+}
+.empty-symbol.is-check::before {
+  left: 24rpx;
+  right: auto;
+  top: 30rpx;
+  width: 28rpx;
+  height: 14rpx;
+  background: transparent;
+  border-left: 4rpx solid var(--success);
+  border-bottom: 4rpx solid var(--success);
+  border-radius: 0;
+  transform: rotate(-45deg);
+}
+.empty-symbol.is-check::after {
+  display: none;
+}
+/* 胶片语义空态 */
+.empty-symbol.is-film {
+  background: var(--indigo-soft);
+}
+.empty-symbol.is-film::before {
+  left: 18rpx;
+  right: 18rpx;
+  top: 22rpx;
+  bottom: 22rpx;
+  height: auto;
+  border: 3rpx solid var(--indigo);
+  background: transparent;
+  border-radius: 8rpx;
+}
+.empty-symbol.is-film::after {
+  left: 26rpx;
   right: 26rpx;
+  top: 37rpx;
+  height: 3rpx;
+  background: var(--indigo);
 }
 .empty-title {
   color: var(--label);
@@ -696,6 +766,46 @@ button:focus-visible {
   color: var(--warning);
   font-size: 24rpx;
   line-height: 1.6;
+}
+.danger-panel {
+  margin-top: 16rpx;
+  padding: 18rpx 22rpx;
+  border-radius: var(--radius-control);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 24rpx;
+  line-height: 1.6;
+}
+.clash-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 14rpx;
+  margin-top: 16rpx;
+  padding: 18rpx 22rpx;
+  border-radius: 20rpx;
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: 23rpx;
+  line-height: 1.55;
+}
+.clash-dot {
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 50%;
+  background: var(--warning);
+  margin-top: 10rpx;
+  flex-shrink: 0;
+}
+.clash-body {
+  flex: 1;
+  min-width: 0;
+}
+.clash-title {
+  font-weight: 600;
+}
+.clash-item {
+  margin-top: 4rpx;
+  opacity: 0.92;
 }
 .muted {
   color: var(--label-secondary);
@@ -744,16 +854,45 @@ button:focus-visible {
   color: var(--accent);
 }
 
-/* Borderless iOS Search Bar */
+/* Borderless iOS Search Bar with CSS Lens */
 .search-bar {
   display: flex;
   align-items: center;
-  gap: 12rpx;
+  gap: 14rpx;
   padding: 0 24rpx;
   height: 76rpx;
   margin-bottom: 20rpx;
   border-radius: 22rpx;
   background: var(--surface-secondary);
+}
+.search-lens {
+  position: relative;
+  width: 26rpx;
+  height: 26rpx;
+  flex-shrink: 0;
+}
+.search-lens::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 20rpx;
+  height: 20rpx;
+  border: 3rpx solid var(--label-tertiary);
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+.search-lens::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 1rpx;
+  width: 9rpx;
+  height: 3rpx;
+  background: var(--label-tertiary);
+  border-radius: 3rpx;
+  transform: rotate(45deg);
+  transform-origin: center;
 }
 .search-icon {
   font-size: 26rpx;
@@ -1118,9 +1257,13 @@ button:focus-visible {
   }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .sheet-mask {
+  .sheet-mask,
+  .sticky-action-bar {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
+  }
+  .sticky-action-bar {
+    background: var(--surface);
   }
   .nav-btn {
     background: var(--surface);
@@ -1134,4 +1277,475 @@ button:focus-visible {
   .picker-value {
     border: 1rpx solid var(--label-secondary);
   }
+}
+
+/* 009: Unified Apple Circular Check, Stepper, Date Badge, Todo Strip, Calendar & Sticky Bar */
+.apple-check {
+  width: 42rpx;
+  height: 42rpx;
+  border-radius: 50%;
+  border: 3rpx solid var(--label-tertiary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22rpx;
+  font-weight: 700;
+  color: var(--on-accent);
+  flex-shrink: 0;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease;
+}
+.apple-check.checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.apple-check-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  min-height: 46px;
+  padding: 16rpx 22rpx;
+  border-radius: 20rpx;
+  background: var(--surface-secondary);
+  margin-top: 12rpx;
+}
+.apple-check-row.checked {
+  background: var(--accent-soft);
+}
+.apple-check-label {
+  flex: 1;
+  min-width: 0;
+  font-size: 26rpx;
+  color: var(--label);
+  line-height: 1.45;
+}
+.quota-stepper {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+}
+.quota-stepper .stepper-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 84rpx;
+  min-width: 84rpx;
+  max-width: 84rpx;
+  flex: 0 0 84rpx;
+  height: 84rpx;
+  margin: 0;
+  padding: 0;
+  border-radius: var(--radius-control);
+  background: var(--surface-secondary);
+  color: var(--label);
+  font-size: 36rpx;
+  font-weight: 500;
+  line-height: 1;
+}
+.stepper-input {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  font-family: var(--font-numeric);
+  font-size: 34rpx;
+  font-weight: 700;
+}
+
+/* 首屏待办聚合条 */
+.todo-strip {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  flex-wrap: wrap;
+  padding: 16rpx 20rpx;
+  margin-bottom: 22rpx;
+  border-radius: 26rpx;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.todo-strip-kicker {
+  font-size: 22rpx;
+  font-weight: 600;
+  color: var(--warning);
+  margin-right: 4rpx;
+}
+.todo-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
+  min-height: 54rpx;
+  padding: 6rpx 18rpx;
+  border-radius: 999rpx;
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: 23rpx;
+  font-weight: 600;
+}
+.todo-pill.tone-accent {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.todo-pill.tone-danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.todo-pill.tone-sage {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+/* 列表卡片左侧撕页日期铭牌 */
+.row-with-date {
+  display: flex;
+  align-items: flex-start;
+  gap: 20rpx;
+}
+.date-badge {
+  width: 88rpx;
+  padding: 10rpx 6rpx 12rpx;
+  border-radius: 20rpx;
+  background: var(--surface-subtle);
+  text-align: center;
+  flex-shrink: 0;
+}
+.date-badge.today {
+  background: var(--accent-soft);
+}
+.date-badge-month {
+  font-size: 19rpx;
+  font-weight: 600;
+  color: var(--label-secondary);
+  line-height: 1.2;
+}
+.date-badge.today .date-badge-month {
+  color: var(--accent);
+}
+.date-badge-day {
+  margin-top: 2rpx;
+  font-family: var(--font-numeric);
+  font-size: 34rpx;
+  font-weight: 700;
+  color: var(--label);
+  line-height: 1.1;
+}
+.date-badge.today .date-badge-day {
+  color: var(--accent);
+}
+.date-badge-rel {
+  margin-top: 4rpx;
+  font-size: 18rpx;
+  color: var(--label-tertiary);
+  line-height: 1.2;
+}
+.date-badge.today .date-badge-rel {
+  color: var(--accent);
+  font-weight: 600;
+}
+.row-body-flex {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 视图切换与筛选工具条 */
+.toolbar-row {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  margin-bottom: 20rpx;
+}
+.toolbar-row .search-bar {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 0;
+}
+.view-switch {
+  display: inline-flex;
+  padding: 6rpx;
+  border-radius: 20rpx;
+  background: var(--seg-bg);
+  flex-shrink: 0;
+}
+.view-switch-btn {
+  min-width: 78rpx;
+  height: 64rpx;
+  padding: 0 18rpx;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 15rpx;
+  font-size: 23rpx;
+  font-weight: 500;
+  color: var(--label-secondary);
+}
+.view-switch-btn.active {
+  background: var(--seg-active);
+  color: var(--label);
+  font-weight: 600;
+  box-shadow: var(--shadow-seg);
+}
+
+/* 排期月历卡片 */
+.calendar-card {
+  padding: 24rpx 22rpx 22rpx;
+  margin-bottom: 24rpx;
+}
+.cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18rpx;
+}
+.cal-title {
+  font-family: var(--font-display);
+  font-size: 30rpx;
+  font-weight: 700;
+  color: var(--label);
+}
+.cal-nav {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+.cal-head .cal-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 58rpx;
+  height: 58rpx;
+  min-width: 58rpx;
+  max-width: 58rpx;
+  flex: 0 0 58rpx;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--surface-secondary);
+  color: var(--accent);
+  font-size: 32rpx;
+  line-height: 1;
+}
+.cal-weekdays,
+.cal-grid {
+  display: flex;
+  flex-wrap: wrap;
+}
+.cal-wk {
+  width: 14.2857%;
+  text-align: center;
+  font-size: 20rpx;
+  color: var(--label-tertiary);
+  padding-bottom: 10rpx;
+}
+.cal-cell {
+  width: 14.2857%;
+  min-height: 78rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16rpx;
+  padding: 6rpx 0;
+}
+.cal-cell.selected {
+  background: var(--accent);
+}
+.cal-cell.today:not(.selected) {
+  background: var(--accent-soft);
+}
+.cal-day {
+  font-family: var(--font-numeric);
+  font-size: 25rpx;
+  font-weight: 600;
+  color: var(--label);
+  line-height: 1.2;
+}
+.cal-cell.selected .cal-day {
+  color: var(--on-accent);
+}
+.cal-cell.today:not(.selected) .cal-day {
+  color: var(--accent);
+}
+.cal-dots {
+  display: flex;
+  align-items: center;
+  gap: 4rpx;
+  margin-top: 6rpx;
+  height: 10rpx;
+}
+.cal-dot {
+  width: 8rpx;
+  height: 8rpx;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.cal-cell.selected .cal-dot {
+  background: var(--on-accent);
+}
+.cal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16rpx;
+  padding-top: 14rpx;
+  border-top: 1rpx solid var(--separator);
+  font-size: 23rpx;
+  color: var(--label-secondary);
+}
+.cal-clear {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* 详情页 4 节点极简流程进度条 */
+.flow-stepper {
+  display: flex;
+  align-items: flex-start;
+  padding: 24rpx 22rpx;
+  margin-bottom: 24rpx;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.flow-step {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.flow-step::before {
+  content: '';
+  position: absolute;
+  top: 15rpx;
+  left: -50%;
+  right: 50%;
+  height: 4rpx;
+  background: var(--surface-secondary);
+  z-index: 0;
+}
+.flow-step:first-child::before {
+  display: none;
+}
+.flow-step.done::before,
+.flow-step.current::before {
+  background: var(--accent);
+}
+.flow-step.danger::before {
+  background: var(--danger);
+}
+.flow-node {
+  position: relative;
+  z-index: 1;
+  width: 32rpx;
+  height: 32rpx;
+  border-radius: 50%;
+  background: var(--surface-secondary);
+  border: 4rpx solid var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18rpx;
+  font-weight: 700;
+  color: var(--on-accent);
+}
+.flow-step.done .flow-node {
+  background: var(--accent);
+}
+.flow-step.current .flow-node {
+  background: var(--accent);
+  box-shadow: 0 0 0 6rpx var(--accent-soft);
+}
+.flow-step.danger .flow-node {
+  background: var(--danger);
+  box-shadow: 0 0 0 6rpx var(--danger-soft);
+}
+.flow-label {
+  margin-top: 10rpx;
+  font-size: 21rpx;
+  color: var(--label-tertiary);
+  line-height: 1.3;
+}
+.flow-step.done .flow-label,
+.flow-step.current .flow-label {
+  color: var(--label);
+  font-weight: 600;
+}
+.flow-step.danger .flow-label {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+/* 详情页底部悬浮毛玻璃操作栏 */
+.detail-page-with-bar {
+  padding-bottom: calc(170rpx + env(safe-area-inset-bottom));
+}
+.sticky-action-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  padding: 18rpx 28rpx calc(20rpx + env(safe-area-inset-bottom));
+  background: var(--glass);
+  backdrop-filter: saturate(180%) blur(24px);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  border-top: 1rpx solid var(--separator-strong);
+}
+.sticky-action-bar .btn {
+  flex: 1;
+  min-width: 0;
+  margin-top: 0;
+  min-height: 44px;
+  padding: 16rpx 20rpx;
+  font-size: 27rpx;
+  border-radius: 22rpx;
+}
+.sticky-action-bar .sticky-sub-btn {
+  flex: 0 0 auto;
+  width: auto;
+  padding: 16rpx 24rpx;
+}
+
+/* 粘贴拆单折叠面板 */
+.smart-paste-box {
+  margin-bottom: 24rpx;
+  padding: 20rpx 22rpx;
+  border-radius: 24rpx;
+  background: var(--surface-tinted);
+}
+.smart-paste-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+.smart-paste-title {
+  font-size: 25rpx;
+  font-weight: 600;
+  color: var(--accent);
+}
+.smart-paste-sub {
+  margin-top: 6rpx;
+  font-size: 22rpx;
+  color: var(--label-secondary);
+}
+.smart-paste-textarea {
+  margin-top: 14rpx;
+  height: 170rpx;
+  background: var(--surface);
+}
+.smart-paste-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12rpx;
+  margin-top: 14rpx;
+}
+.chip-quick-row {
+  margin-top: 12rpx;
 }

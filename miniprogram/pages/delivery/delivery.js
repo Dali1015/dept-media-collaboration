@@ -2,6 +2,8 @@ const session = require('../../utils/session');
 const taskSvc = require('../../services/task');
 const deliverySvc = require('../../services/delivery');
 const memberSvc = require('../../services/member');
+const subscribe = require('../../utils/subscribe');
+const haptics = require('../../utils/haptics');
 
 const STATUS_LABELS = {
   pending_arrange: '待安排',
@@ -66,6 +68,22 @@ function decorateSubmission(sub) {
   };
 }
 
+function confirmDiscard(onConfirm) {
+  if (typeof wx !== 'undefined' && typeof wx.showModal === 'function') {
+    wx.showModal({
+      title: '放弃未提交内容？',
+      content: '当前已填写内容尚未提交，关闭后将不会保留。',
+      confirmText: '放弃并关闭',
+      cancelText: '继续填写',
+      success: (r) => {
+        if (r && r.confirm) onConfirm();
+      }
+    });
+    return;
+  }
+  onConfirm();
+}
+
 Page(
   session.withGuard('viewDelivery', {
     data: {
@@ -102,13 +120,13 @@ Page(
       contributeTaskName: '',
       contributeNote: '',
       contributeLocation: '',
+      contributeIsOwner: false,
+      contributeAlsoFinal: false,
 
-      // 进度反馈抽屉
+      // 异常上报抽屉
       progressSheetOpen: false,
       progressTaskId: '',
       progressTaskName: '',
-      progressCanUpdateStatus: false,
-      progressStatus: '',
       progressAnomaly: '',
 
       // 追加历史贡献抽屉
@@ -203,10 +221,12 @@ Page(
 
     onSwitchDirectorTab(e) {
       this.directorTabChosen = true;
+      haptics.light();
       this.setData({ directorTab: e.currentTarget.dataset.tab });
     },
 
     onSwitchStaffTab(e) {
+      haptics.light();
       this.setData({ staffTab: e.currentTarget.dataset.tab });
     },
 
@@ -220,11 +240,32 @@ Page(
       if (!data || !wx.setClipboardData) return;
       wx.setClipboardData({
         data,
-        success: () => wx.showToast({ title: '已复制素材位置', icon: 'success' })
+        success: () => {
+          haptics.light();
+          wx.showToast({ title: '已复制素材位置', icon: 'success' });
+        }
       });
     },
 
-    // 进度反馈抽屉
+    // 一键开始执行（从异常上报中分离）
+    async onQuickStartExec(e) {
+      if (this.data.submitting) return;
+      const taskId = e.currentTarget.dataset.id;
+      if (!taskId) return;
+      this.setData({ submitting: true });
+      try {
+        await deliverySvc.reportProgress(taskId, 'executing', null);
+        haptics.medium();
+        wx.showToast({ title: '已开始执行', icon: 'success' });
+        await this.load();
+      } catch (err) {
+        wx.showToast({ title: friendly(err.code), icon: 'none' });
+      } finally {
+        this.setData({ submitting: false });
+      }
+    },
+
+    // 独立异常上报抽屉
     onProgress(e) {
       const taskId = e.currentTarget.dataset.id;
       const t = this.data.tasks.find((x) => x._id === taskId);
@@ -233,30 +274,18 @@ Page(
         progressSheetOpen: true,
         progressTaskId: taskId,
         progressTaskName: t.name || '',
-        progressCanUpdateStatus: !!(t.viewer && t.viewer.canUpdateStatus),
-        progressStatus: t.status || '',
         progressAnomaly: ''
       });
     },
 
     onCloseProgress() {
-      this.setData({ progressSheetOpen: false, progressAnomaly: '' });
-    },
-
-    async onSetExecStatus(e) {
       if (this.data.submitting) return;
-      const status = e.currentTarget.dataset.status;
-      this.setData({ submitting: true });
-      try {
-        await deliverySvc.reportProgress(this.data.progressTaskId, status, null);
-        wx.showToast({ title: '已更新进度', icon: 'success' });
-        this.onCloseProgress();
-        await this.load();
-      } catch (err) {
-        wx.showToast({ title: friendly(err.code), icon: 'none' });
-      } finally {
-        this.setData({ submitting: false });
+      const close = () => this.setData({ progressSheetOpen: false, progressAnomaly: '' });
+      if ((this.data.progressAnomaly || '').trim()) {
+        confirmDiscard(close);
+        return;
       }
+      close();
     },
 
     onAnomalyInput(e) {
@@ -273,8 +302,9 @@ Page(
       this.setData({ submitting: true });
       try {
         await deliverySvc.reportProgress(this.data.progressTaskId, null, anomaly);
-        wx.showToast({ title: '已登记异常', icon: 'success' });
-        this.onCloseProgress();
+        haptics.medium();
+        wx.showToast({ title: '已上报异常', icon: 'success' });
+        this.setData({ progressSheetOpen: false, progressAnomaly: '' });
         await this.load();
       } catch (err) {
         wx.showToast({ title: friendly(err.code), icon: 'none' });
@@ -283,30 +313,46 @@ Page(
       }
     },
 
-    // 结构化提交个人贡献抽屉（支持成果说明 + 原始素材存放位置）
+    // 提交个人贡献抽屉（责任人支持一键同步最终提交）
     onContribute(e) {
       const taskId = e.currentTarget.dataset.id;
       const t = this.data.tasks.find((x) => x._id === taskId);
+      const isOwner = !!(t && t.viewer && t.viewer.canFinalSubmit);
+      const singlePerson = !t || (t.quota || 1) <= 1;
       this.setData({
         contributeSheetOpen: true,
         contributeTaskId: taskId,
         contributeTaskName: t ? t.name : '',
         contributeNote: '',
-        contributeLocation: ''
+        contributeLocation: '',
+        contributeIsOwner: isOwner,
+        contributeAlsoFinal: isOwner && singlePerson
       });
     },
 
     onCloseContribute() {
-      this.setData({
-        contributeSheetOpen: false,
-        contributeNote: '',
-        contributeLocation: ''
-      });
+      if (this.data.submitting) return;
+      const close = () =>
+        this.setData({
+          contributeSheetOpen: false,
+          contributeNote: '',
+          contributeLocation: ''
+        });
+      if ((this.data.contributeNote || '').trim() || (this.data.contributeLocation || '').trim()) {
+        confirmDiscard(close);
+        return;
+      }
+      close();
     },
 
     onContributeInput(e) {
       const field = e.currentTarget.dataset.field;
       this.setData({ [field]: e.detail.value });
+    },
+
+    onToggleContributeFinal() {
+      haptics.light();
+      this.setData({ contributeAlsoFinal: !this.data.contributeAlsoFinal });
     },
 
     async onSubmitContribute() {
@@ -317,15 +363,32 @@ Page(
         wx.showToast({ title: '请填写成果说明', icon: 'none' });
         return;
       }
+      const alsoFinal = !!(this.data.contributeIsOwner && this.data.contributeAlsoFinal);
       const content = location ? { note, location } : { note };
       this.setData({ submitting: true });
+      let contribSaved = false;
       try {
+        if (alsoFinal) await subscribe.requestSubscribe(['deliveryReview']);
         await deliverySvc.submitContribution(this.data.contributeTaskId, content);
-        wx.showToast({ title: '已提交贡献', icon: 'success' });
-        this.onCloseContribute();
+        contribSaved = true;
+        if (alsoFinal) {
+          await deliverySvc.finalSubmit(this.data.contributeTaskId);
+        }
+        haptics.medium();
+        wx.showToast({ title: alsoFinal ? '已提交并送审' : '已提交贡献', icon: 'success' });
+        this.setData({ contributeSheetOpen: false, contributeNote: '', contributeLocation: '' });
         await this.load();
       } catch (err) {
-        wx.showToast({ title: friendly(err.code), icon: 'none' });
+        if (contribSaved && alsoFinal) {
+          wx.showToast({
+            title: '个人贡献已保存，最终提交失败，请单独点击「最终提交」',
+            icon: 'none'
+          });
+          this.setData({ contributeSheetOpen: false, contributeNote: '', contributeLocation: '' });
+          await this.load();
+        } else {
+          wx.showToast({ title: friendly(err.code), icon: 'none' });
+        }
       } finally {
         this.setData({ submitting: false });
       }
@@ -342,8 +405,10 @@ Page(
         content: '确认代表任务最终提交「' + t.name + '」？提交后进入审核链',
         success: async (r) => {
           if (!r.confirm) return;
+          await subscribe.requestSubscribe(['deliveryReview']);
           try {
             await deliverySvc.finalSubmit(taskId);
+            haptics.medium();
             wx.showToast({ title: '已最终提交', icon: 'success' });
             that.load();
           } catch (err) {
@@ -368,6 +433,7 @@ Page(
           if (!m.confirm) return;
           try {
             await deliverySvc.reviewDeliverable(submissionId, 'approve');
+            haptics.medium();
             wx.showToast({ title: '已批准', icon: 'success' });
             that.load();
           } catch (err) {
@@ -391,7 +457,14 @@ Page(
     },
 
     onCloseRejectSheet() {
-      this.setData({ rejectSheetOpen: false, rejectSubId: '', rejectReason: '' });
+      if (this.data.submitting) return;
+      const close = () =>
+        this.setData({ rejectSheetOpen: false, rejectSubId: '', rejectReason: '' });
+      if ((this.data.rejectReason || '').trim()) {
+        confirmDiscard(close);
+        return;
+      }
+      close();
     },
 
     onPickRejectPreset(e) {
@@ -412,8 +485,9 @@ Page(
       this.setData({ submitting: true });
       try {
         await deliverySvc.reviewDeliverable(this.data.rejectSubId, 'reject', reason);
+        haptics.medium();
         wx.showToast({ title: '已退回', icon: 'success' });
-        this.onCloseRejectSheet();
+        this.setData({ rejectSheetOpen: false, rejectSubId: '', rejectReason: '' });
         await this.load();
       } catch (err) {
         wx.showToast({ title: friendly(err.code), icon: 'none' });
@@ -422,7 +496,7 @@ Page(
       }
     },
 
-    // 老师终审单页表单抽屉（彻底替换 6 层 Modal 套娃）
+    // 老师终审单页表单抽屉
     onOpenTeacherSheet(e) {
       const submissionId = e.currentTarget.dataset.id;
       const sub = this.data.teacherPending.find((s) => s._id === submissionId);
@@ -439,7 +513,14 @@ Page(
     },
 
     onCloseTeacherSheet() {
-      this.setData({ teacherSheetOpen: false, teacherSubId: '', teacherBasis: '' });
+      if (this.data.submitting) return;
+      const close = () =>
+        this.setData({ teacherSheetOpen: false, teacherSubId: '', teacherBasis: '' });
+      if ((this.data.teacherName || '').trim() || (this.data.teacherBasis || '').trim()) {
+        confirmDiscard(close);
+        return;
+      }
+      close();
     },
 
     onPickTeacherConclusion(e) {
@@ -482,8 +563,9 @@ Page(
           d.teacherConclusion,
           basis
         );
+        haptics.medium();
         wx.showToast({ title: '已登记终审', icon: 'success' });
-        this.onCloseTeacherSheet();
+        this.setData({ teacherSheetOpen: false, teacherSubId: '', teacherBasis: '' });
         await this.load();
       } catch (err) {
         wx.showToast({ title: friendly(err.code), icon: 'none' });
@@ -492,7 +574,7 @@ Page(
       }
     },
 
-    // 追加历史贡献（选人而非手填 ID）
+    // 追加历史贡献
     onAppendHistorical(e) {
       const taskId = e.currentTarget.dataset.id;
       const t = this.data.tasks.find((x) => x._id === taskId);
@@ -508,6 +590,7 @@ Page(
     },
 
     onCloseHistorical() {
+      if (this.data.submitting) return;
       this.setData({
         historicalSheetOpen: false,
         historicalMemberId: '',
@@ -518,6 +601,7 @@ Page(
     },
 
     onPickHistoricalMember(e) {
+      haptics.light();
       this.setData({ historicalMemberId: e.currentTarget.dataset.id });
     },
 
@@ -549,8 +633,15 @@ Page(
           content,
           remark || null
         );
+        haptics.medium();
         wx.showToast({ title: '已登记历史贡献', icon: 'success' });
-        this.onCloseHistorical();
+        this.setData({
+          historicalSheetOpen: false,
+          historicalMemberId: '',
+          historicalNote: '',
+          historicalLocation: '',
+          historicalRemark: ''
+        });
         await this.load();
       } catch (err) {
         wx.showToast({ title: friendly(err.code), icon: 'none' });

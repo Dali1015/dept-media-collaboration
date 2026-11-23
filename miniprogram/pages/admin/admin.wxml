@@ -42,10 +42,16 @@
       <view class="desc">选中申请后统一分配部门与角色，每批最多 5 人，通过后自动绑定微信。</view>
       <view wx:if="{{loading && !queueLoaded}}" class="checking">正在加载申请…</view>
       <view wx:elif="{{queueError}}" class="note-panel">{{queueError}}</view>
-      <checkbox-group wx:else bindchange="onSelectApplications">
+      <view wx:else>
         <view class="application-row" wx:for="{{applications}}" wx:key="_id">
-          <label class="application-select">
-            <checkbox value="{{item._id}}" checked="{{item.checked}}" disabled="{{reviewing}}" />
+          <view
+            class="application-select"
+            data-id="{{item._id}}"
+            bindtap="onToggleAppCheck"
+          >
+            <view class="apple-check {{item.checked ? 'checked' : ''}}">
+              <text wx:if="{{item.checked}}">✓</text>
+            </view>
             <view class="member-avatar tone-ochre">{{item.name ? item.name[0] : '申'}}</view>
             <view class="application-info">
               <view class="member-name">{{item.name}}</view>
@@ -54,7 +60,7 @@
                 <text class="t-mono">{{item.version}}</text> 次申请</view
               >
             </view>
-          </label>
+          </view>
           <view class="application-tools">
             <picker
               class="link-picker"
@@ -79,31 +85,37 @@
             </button>
           </view>
         </view>
-      </checkbox-group>
+      </view>
 
       <view wx:if="{{selectedCount}}" class="approval-panel">
         <view class="title">为所选 {{selectedCount}} 人分配身份</view>
         <view class="field">
           <view class="field-label">最终部门</view>
-          <picker
-            range="{{deptOptions}}"
-            range-key="label"
-            disabled="{{reviewing}}"
-            bindchange="onApprovalDeptChange"
-          >
-            <view class="picker-value">{{approvalDepartmentLabel || '请选择最终部门'}}</view>
-          </picker>
+          <view class="chip-group">
+            <view
+              class="chip {{approvalDepartment === item.value ? 'active' : ''}}"
+              wx:for="{{deptOptions}}"
+              wx:key="value"
+              data-value="{{item.value}}"
+              bindtap="onPickApprovalDept"
+            >
+              <text wx:if="{{approvalDepartment === item.value}}">✓</text>{{item.label}}
+            </view>
+          </view>
         </view>
         <view class="field-label roles-label">业务角色<text class="field-note">可多选</text></view>
-        <checkbox-group bindchange="onApprovalRolesChange">
-          <label class="role-item" wx:for="{{approvalRoleOptions}}" wx:key="value">
-            <checkbox
-              value="{{item.value}}"
-              checked="{{item.checked}}"
-              disabled="{{reviewing}}"
-            />{{item.label}}
-          </label>
-        </checkbox-group>
+        <view
+          class="apple-check-row {{item.checked ? 'checked' : ''}}"
+          wx:for="{{approvalRoleOptions}}"
+          wx:key="value"
+          data-value="{{item.value}}"
+          bindtap="onToggleApprovalRole"
+        >
+          <view class="apple-check {{item.checked ? 'checked' : ''}}">
+            <text wx:if="{{item.checked}}">✓</text>
+          </view>
+          <text class="apple-check-label">{{item.label}}</text>
+        </view>
         <view class="note-panel approval-note"
           >通过后自动绑定申请人的微信。关联已有档案会保留原姓名和历史，请确认是同一成员。</view
         >
@@ -124,7 +136,7 @@
 
     <!-- 成员搜索与分段筛选 -->
     <view class="search-bar">
-      <text class="search-icon">⌕</text>
+      <view class="search-lens" aria-hidden="true"></view>
       <input
         class="search-input"
         placeholder="搜索成员姓名或角色"
@@ -242,17 +254,32 @@
           </view>
           <view class="field">
             <view class="field-label">所属部门<text class="field-note">必选</text></view>
-            <picker mode="selector" range="{{deptOptions}}" range-key="label" bindchange="onDeptChange">
-              <view class="picker-value">{{departmentLabel || '请选择所属部门'}}</view>
-            </picker>
+            <view class="chip-group">
+              <view
+                class="chip {{department === item.value ? 'active' : ''}}"
+                wx:for="{{deptOptions}}"
+                wx:key="value"
+                data-value="{{item.value}}"
+                bindtap="onPickCreateDept"
+              >
+                <text wx:if="{{department === item.value}}">✓</text>{{item.label}}
+              </view>
+            </view>
           </view>
           <view class="field">
             <view class="field-label">业务角色<text class="field-note">可多选</text></view>
-            <checkbox-group bindchange="onRolesChange">
-              <label class="role-item" wx:for="{{roleOptions}}" wx:key="value">
-                <checkbox value="{{item.value}}" checked="{{item.checked}}" />{{item.label}}
-              </label>
-            </checkbox-group>
+            <view
+              class="apple-check-row {{item.checked ? 'checked' : ''}}"
+              wx:for="{{roleOptions}}"
+              wx:key="value"
+              data-value="{{item.value}}"
+              bindtap="onToggleCreateRole"
+            >
+              <view class="apple-check {{item.checked ? 'checked' : ''}}">
+                <text wx:if="{{item.checked}}">✓</text>
+              </view>
+              <text class="apple-check-label">{{item.label}}</text>
+            </view>
           </view>
         </scroll-view>
         <view class="sheet-footer">
@@ -278,7 +305,9 @@
         <view class="sheet-handle"></view>
         <view class="sheet-header">
           <view class="sheet-title">调整成员 · {{adjustMemberName}}</view>
-          <button class="sheet-close" bindtap="onCloseAdjust">关闭</button>
+          <button class="sheet-close" disabled="{{adjustSaving}}" bindtap="onCloseAdjust"
+            >关闭</button
+          >
         </view>
         <scroll-view class="sheet-body" scroll-y="true">
           <view class="field-label">所属部门</view>
@@ -321,6 +350,93 @@
             bindtap="onSaveAdjust"
           >
             保存调整
+          </button>
+        </view>
+      </view>
+    </view>
+
+    <!-- 退回加入申请底部抽屉（替代 Editable Modal） -->
+    <view class="sheet-mask" wx:if="{{rejectAppSheetOpen}}" bindtap="onCloseRejectApp">
+      <view class="sheet-panel" catchtap="noop">
+        <view class="sheet-handle"></view>
+        <view class="sheet-header">
+          <view class="sheet-title">退回申请 · {{rejectAppName}}</view>
+          <button class="sheet-close" disabled="{{reviewing}}" bindtap="onCloseRejectApp"
+            >关闭</button
+          >
+        </view>
+        <scroll-view class="sheet-body" scroll-y="true">
+          <view class="note-panel">成员收到退回原因后，可修改姓名或部门再次申请。</view>
+          <view class="field">
+            <view class="field-label">快捷原因</view>
+            <view class="chip-group">
+              <view
+                class="chip {{rejectAppReason === item ? 'active' : ''}}"
+                wx:for="{{rejectAppPresets}}"
+                wx:key="*this"
+                data-text="{{item}}"
+                bindtap="onPickRejectAppPreset"
+              >
+                {{item}}
+              </view>
+            </view>
+          </view>
+          <view class="field">
+            <view class="field-label">退回原因<text class="field-note">必填</text></view>
+            <textarea
+              class="input textarea"
+              placeholder="退回原因（1至200字）"
+              maxlength="200"
+              value="{{rejectAppReason}}"
+              bindinput="onRejectAppReasonInput"
+            />
+          </view>
+        </scroll-view>
+        <view class="sheet-footer">
+          <button
+            class="btn btn-danger"
+            loading="{{reviewing}}"
+            disabled="{{reviewing}}"
+            bindtap="onConfirmRejectApp"
+          >
+            确认退回申请
+          </button>
+        </view>
+      </view>
+    </view>
+
+    <!-- 停用成员底部抽屉（替代 Editable Modal） -->
+    <view class="sheet-mask" wx:if="{{disableSheetOpen}}" bindtap="onCloseDisable">
+      <view class="sheet-panel" catchtap="noop">
+        <view class="sheet-handle"></view>
+        <view class="sheet-header">
+          <view class="sheet-title">停用成员 · {{disableMemberName}}</view>
+          <button class="sheet-close" disabled="{{disableSubmitting}}" bindtap="onCloseDisable"
+            >关闭</button
+          >
+        </view>
+        <scroll-view class="sheet-body" scroll-y="true">
+          <view class="warn-panel"
+            >停用后该成员立即无法登录，其未使用的凭证会被撤销（不影响已认领的任务占位）。</view
+          >
+          <view class="field">
+            <view class="field-label">停用原因<text class="field-note">选填</text></view>
+            <textarea
+              class="input textarea"
+              placeholder="例如已离职、换届交接完成"
+              value="{{disableReason}}"
+              bindinput="onDisableReasonInput"
+            />
+          </view>
+        </scroll-view>
+        <view class="sheet-footer">
+          <button
+            class="btn btn-danger"
+            loading="{{disableSubmitting}}"
+            disabled="{{disableSubmitting}}"
+            bindtap="onConfirmDisable"
+          >
+            确认停用成员
           </button>
         </view>
       </view>

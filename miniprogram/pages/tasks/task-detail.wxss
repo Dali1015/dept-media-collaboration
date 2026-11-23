@@ -6,6 +6,15 @@
   font-size: 46rpx;
   line-height: 1.24;
 }
+.reason-card {
+  padding: 20rpx 24rpx;
+}
+.reason-card .danger-panel {
+  margin-top: 0;
+}
+.reason-kicker {
+  font-weight: 600;
+}
 .kv-card {
   padding: 8rpx 30rpx;
 }

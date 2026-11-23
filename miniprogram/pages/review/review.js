@@ -1,5 +1,7 @@
 const session = require('../../utils/session');
 const activitySvc = require('../../services/activity');
+const schedule = require('../../utils/schedule');
+const haptics = require('../../utils/haptics');
 
 const FIELD_LABELS = {
   time: '活动时间',
@@ -69,12 +71,20 @@ Page(
       try {
         const res = await activitySvc.listActivities();
         const all = res.activities || [];
-        const pending = all.filter(
-          (a) =>
-            a.type !== 'supplement' &&
-            a.closeStatus === 'open' &&
-            a.reviewStatus === 'pending_review'
+        const acceptedOpen = all.filter(
+          (a) => a.closeStatus === 'open' && a.reviewStatus === 'accepted'
         );
+        const pending = all
+          .filter(
+            (a) =>
+              a.type !== 'supplement' &&
+              a.closeStatus === 'open' &&
+              a.reviewStatus === 'pending_review'
+          )
+          .map((a) => ({
+            ...a,
+            clashes: schedule.detectClashes(a.time, acceptedOpen, a._id)
+          }));
         const majorPending = all
           .filter((a) => a.majorChangeStatus === 'major_change_pending')
           .map((a) => {
@@ -103,8 +113,17 @@ Page(
       if (decision === 'accept') {
         try {
           await activitySvc.reviewDecision(id, 'accept');
-          wx.showToast({ title: '已承接', icon: 'success' });
-          this.load();
+          haptics.medium();
+          await this.load();
+          wx.showModal({
+            title: '已承接活动',
+            content: '是否立即前往任务工作台安排拍摄任务？',
+            confirmText: '去排班',
+            cancelText: '留在本页',
+            success: (r) => {
+              if (r && r.confirm) session.openTaskActivity(id);
+            }
+          });
         } catch (err) {
           wx.showToast({ title: friendly(err.code), icon: 'none' });
         }
@@ -134,6 +153,7 @@ Page(
               if (!r.confirm) return;
               try {
                 await activitySvc.reviewMajorChange(id, 'approved');
+                haptics.medium();
                 wx.showToast({ title: '已通过', icon: 'success' });
                 this.load();
               } catch (err) {
@@ -145,6 +165,7 @@ Page(
         }
         try {
           await activitySvc.reviewMajorChange(id, 'approved');
+          haptics.medium();
           wx.showToast({ title: '已通过', icon: 'success' });
           this.load();
         } catch (err) {
@@ -164,6 +185,7 @@ Page(
     },
 
     onCloseDecisionSheet() {
+      if (this.data.submitting) return;
       this.setData({ decisionSheetOpen: false, decisionReason: '' });
     },
 
@@ -195,7 +217,8 @@ Page(
           await activitySvc.reviewDecision(this.data.decisionId, this.data.decisionAction, reason);
           wx.showToast({ title: '已处理', icon: 'success' });
         }
-        this.onCloseDecisionSheet();
+        haptics.medium();
+        this.setData({ decisionSheetOpen: false, decisionReason: '' });
         await this.load();
       } catch (err) {
         wx.showToast({ title: friendly(err.code), icon: 'none' });

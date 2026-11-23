@@ -1,5 +1,9 @@
 const session = require('../../utils/session');
 const guidanceSvc = require('../../services/guidance');
+const claimSvc = require('../../services/claim');
+const deliverySvc = require('../../services/delivery');
+const subscribe = require('../../utils/subscribe');
+const haptics = require('../../utils/haptics');
 
 const STATUS_LABELS = {
   pending_arrange: '待安排',
@@ -30,13 +34,16 @@ const REASON_LABELS = {
 
 function friendly(code) {
   const map = {
-    AUTH_DENIED: '无权查看该任务指导',
+    AUTH_DENIED: '无权查看或操作',
     AUTH_NOT_BOUND: '尚未登录',
     GEN_INVALID: '任务不存在',
     GUIDE_BAD_STATE: '当前状态不可修改自查',
     GUIDE_NOT_MATCHED: '该任务没有匹配指导',
     GUIDE_ITEM_INVALID: '自查条目无效',
-    GEN_INTERNAL: '加载失败，请重试'
+    CLAIM_NO_QUOTA: '名额已满',
+    CLAIM_DUP: '您已认领该任务',
+    TASK_BAD_STATE: '任务状态不允许该操作',
+    GEN_INTERNAL: '操作失败，请重试'
   };
   return map[code] || '操作失败，请重试';
 }
@@ -57,10 +64,60 @@ function decorateCheckView(frames, checklist, checks) {
   return { frames: mappedFrames, checklist: mappedList, checkCount };
 }
 
+function buildFlowSteps(task) {
+  if (!task) return [];
+  const st = task.status;
+  const inExec = [
+    'executing',
+    'pending_review',
+    'director_review',
+    'teacher_review_pending',
+    'done',
+    'returned'
+  ];
+  const inReview = [
+    'pending_review',
+    'director_review',
+    'teacher_review_pending',
+    'done',
+    'returned'
+  ];
+  let execState = 'pending';
+  if (st === 'executing') execState = 'current';
+  else if (inReview.indexOf(st) >= 0) execState = 'done';
+
+  let reviewState = 'pending';
+  if (st === 'returned') reviewState = 'danger';
+  else if (st === 'done') reviewState = 'done';
+  else if (['pending_review', 'director_review', 'teacher_review_pending'].indexOf(st) >= 0) {
+    reviewState = 'current';
+  }
+
+  return [
+    {
+      label: '待执行',
+      state: inExec.indexOf(st) >= 0 ? 'done' : 'current'
+    },
+    {
+      label: '执行中',
+      state: execState
+    },
+    {
+      label: st === 'returned' ? '已退回' : '成果审核',
+      state: reviewState
+    },
+    {
+      label: '已完成',
+      state: st === 'done' ? 'done' : 'pending'
+    }
+  ];
+}
+
 Page(
   session.withGuard('viewTasks', {
     data: {
       loading: false,
+      acting: false,
       task: null,
       statusLabel: '',
       categoryLabel: '',
@@ -68,9 +125,16 @@ Page(
       activityName: '',
       activityTime: '',
       activityPlace: '',
+      activityShootingFocus: '',
+      activityMediaRequirement: '',
+      activityDeliverDeadline: '',
       deliverOwnerName: '',
       activeCount: 0,
       participantNames: [],
+      latestReturnReason: '',
+      viewer: {},
+      flowSteps: [],
+      hasStickyActions: false,
       applicable: true,
       unconfigured: false,
       readOnly: true,
@@ -80,7 +144,9 @@ Page(
       checklist: [],
       checkCount: 0,
       myCheck: {},
-      checkSummaries: []
+      checkSummaries: [],
+      exitApplySheetOpen: false,
+      exitApplyReason: ''
     },
 
     onLoad(options) {
@@ -94,6 +160,8 @@ Page(
     onPullDownRefresh() {
       return this.load().finally(() => wx.stopPullDownRefresh());
     },
+
+    noop() {},
 
     async load() {
       if (!this.taskId) {
@@ -138,6 +206,13 @@ Page(
           task && Array.isArray(task.deliverables)
             ? task.deliverables.map((d) => DELIVERABLE_LABELS[d] || d).join('、')
             : '';
+        const viewer = res.viewer || {};
+        const hasStickyActions = !!(
+          task &&
+          (viewer.canClaim ||
+            (viewer.isParticipant && (viewer.canExecute || viewer.canRequestExit)) ||
+            this.data.capabilities.manageTasks)
+        );
 
         this.setData({
           task,
@@ -147,9 +222,16 @@ Page(
           activityName: res.activityName || '',
           activityTime: res.activityTime || '',
           activityPlace: res.activityPlace || '',
+          activityShootingFocus: res.activityShootingFocus || '',
+          activityMediaRequirement: res.activityMediaRequirement || '',
+          activityDeliverDeadline: res.activityDeliverDeadline || '',
           deliverOwnerName: res.deliverOwnerName || '',
           activeCount: typeof res.activeCount === 'number' ? res.activeCount : 0,
           participantNames: res.participantNames || [],
+          latestReturnReason: res.latestReturnReason || '',
+          viewer,
+          flowSteps: buildFlowSteps(task),
+          hasStickyActions,
           applicable: res.applicable,
           unconfigured: !!res.unconfigured,
           readOnly: !!res.readOnly,
@@ -170,7 +252,8 @@ Page(
             checklist: [],
             checkSummaries: [],
             myCheck: {},
-            readOnly: true
+            readOnly: true,
+            hasStickyActions: false
           });
         wx.showToast({ title: friendly(e.code), icon: 'none' });
       } finally {
@@ -214,7 +297,6 @@ Page(
       if (nextVal) nextChecks[itemId] = true;
       else delete nextChecks[itemId];
 
-      // 乐观更新 + 轻震动反馈
       const optimistic = decorateCheckView(this.data.frames, this.data.checklist, nextChecks);
       this.setData({
         myCheck: nextChecks,
@@ -222,14 +304,11 @@ Page(
         checklist: optimistic.checklist,
         checkCount: optimistic.checkCount
       });
-      if (wx.vibrateShort) {
-        wx.vibrateShort({ type: 'light' });
-      }
+      haptics.light();
 
       try {
         await guidanceSvc.setCheck(this.taskId, itemId, nextVal);
       } catch (err) {
-        // 失败回滚
         const rollback = decorateCheckView(this.data.frames, this.data.checklist, prevChecks);
         this.setData({
           myCheck: prevChecks,
@@ -239,6 +318,97 @@ Page(
         });
         wx.showToast({ title: friendly(err.code), icon: 'none' });
       }
+    },
+
+    async onClaimTask() {
+      if (this.data.acting || !this.taskId) return;
+      this.setData({ acting: true });
+      try {
+        await subscribe.requestSubscribe(['taskUpdate']);
+        await claimSvc.claimTask(this.taskId);
+        haptics.medium();
+        wx.showToast({ title: '认领成功', icon: 'success' });
+        await this.load();
+      } catch (err) {
+        wx.showToast({ title: friendly(err.code), icon: 'none' });
+      } finally {
+        this.setData({ acting: false });
+      }
+    },
+
+    async onStartExec() {
+      if (this.data.acting || !this.taskId) return;
+      this.setData({ acting: true });
+      try {
+        await deliverySvc.reportProgress(this.taskId, 'executing', null);
+        haptics.medium();
+        wx.showToast({ title: '已开始执行', icon: 'success' });
+        await this.load();
+      } catch (err) {
+        wx.showToast({ title: friendly(err.code), icon: 'none' });
+      } finally {
+        this.setData({ acting: false });
+      }
+    },
+
+    goDelivery() {
+      wx.navigateTo({ url: '/pages/delivery/delivery' });
+    },
+
+    goTaskWorkspace() {
+      const t = this.data.task;
+      if (t && t.activityId) session.openTaskActivity(t.activityId);
+      else wx.switchTab({ url: '/pages/tasks/tasks' });
+    },
+
+    onOpenExitApply() {
+      this.setData({ exitApplySheetOpen: true, exitApplyReason: '' });
+    },
+
+    onCloseExitApply() {
+      if (this.data.acting) return;
+      this.setData({ exitApplySheetOpen: false, exitApplyReason: '' });
+    },
+
+    onExitApplyReasonInput(e) {
+      this.setData({ exitApplyReason: e.detail.value });
+    },
+
+    async onConfirmExitApply() {
+      if (this.data.acting || !this.taskId) return;
+      const reason = (this.data.exitApplyReason || '').trim();
+      if (!reason) {
+        wx.showToast({ title: '请填写退出原因', icon: 'none' });
+        return;
+      }
+      this.setData({ acting: true });
+      try {
+        await subscribe.requestSubscribe(['taskUpdate']);
+        await claimSvc.requestExit(this.taskId, reason);
+        haptics.medium();
+        wx.showToast({ title: '已提交退出申请', icon: 'success' });
+        this.setData({ exitApplySheetOpen: false, exitApplyReason: '' });
+        await this.load();
+      } catch (err) {
+        wx.showToast({ title: friendly(err.code), icon: 'none' });
+      } finally {
+        this.setData({ acting: false });
+      }
+    },
+
+    onShareAppMessage() {
+      const t = this.data.task;
+      const remain = t ? Math.max(0, (t.quota || 0) - (this.data.activeCount || 0)) : 0;
+      const remainText = remain > 0 ? '（余 ' + remain + ' 席）' : '';
+      return {
+        title: t
+          ? '【拍摄招募】' +
+            (this.data.activityName ? this.data.activityName + ' · ' : '') +
+            t.name +
+            remainText
+          : '任务详情',
+        path: '/pages/tasks/task-detail?id=' + (this.taskId || '')
+      };
     }
   })
 );

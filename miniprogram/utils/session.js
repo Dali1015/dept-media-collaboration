@@ -30,7 +30,17 @@ function goHome() {
 }
 
 function openTaskActivity(activityId) {
-  getApp().globalData.pendingTaskActivityId = activityId;
+  const app = getApp();
+  app.globalData = app.globalData || {};
+  app.globalData.pendingTaskActivityId = activityId;
+  wx.switchTab({ url: '/pages/tasks/tasks' });
+}
+
+function openTaskExitReview(activityId, taskId) {
+  const app = getApp();
+  app.globalData = app.globalData || {};
+  if (activityId) app.globalData.pendingTaskActivityId = activityId;
+  if (taskId) app.globalData.pendingOpenExitTaskId = taskId;
   wx.switchTab({ url: '/pages/tasks/tasks' });
 }
 
@@ -193,4 +203,11 @@ function withGuard(capability, definition) {
   return guarded;
 }
 
-module.exports = { withGuard, remember: cache.remember, goHome, openTaskActivity, setUnreadCount };
+module.exports = {
+  withGuard,
+  remember: cache.remember,
+  goHome,
+  openTaskActivity,
+  openTaskExitReview,
+  setUnreadCount
+};

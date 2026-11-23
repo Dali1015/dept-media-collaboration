@@ -75,12 +75,38 @@ function newestFirst(a, b) {
 }
 
 const actions = {
-  /** VIEW-001、CL-010：按角色裁剪返回活动列表（行政/负责人全量，干事仅必要字段）。 */
+  /** VIEW-001、CL-010：按角色裁剪返回活动列表（行政/负责人全量，干事仅必要字段），附带最新审核/变更决定。 */
   'activity.list': async (store, ctx, args) => {
     const filter = (args && args.filter) || {};
-    const activities = (await store.find('activities', filter)).sort(newestFirst);
+    const [rawActivities, rawDecisions] = await Promise.all([
+      store.find('activities', filter),
+      store.find('activityDecisions', {})
+    ]);
+    const decisionByActivity = {};
+    (rawDecisions || []).forEach((raw) => {
+      const d = cropDoc(ctx.roles, OBJECTS.ACTIVITY_DECISION, raw);
+      if (!d || !d.activityId) return;
+      const prev = decisionByActivity[d.activityId];
+      const t = new Date(d.decidedAt || d.createdAt || 0).getTime() || 0;
+      const prevT = prev ? new Date(prev.decidedAt || prev.createdAt || 0).getTime() || 0 : -1;
+      if (!prev || t >= prevT) {
+        decisionByActivity[d.activityId] = {
+          kind: d.kind || 'review',
+          decision: d.decision || '',
+          reason: d.reason || null,
+          decidedAt: d.decidedAt || d.createdAt || null
+        };
+      }
+    });
+    const activities = rawActivities.sort(newestFirst);
     const cropped = activities
-      .map((a) => cropDoc(ctx.roles, OBJECTS.ACTIVITY, a))
+      .map((a) => {
+        const doc = cropDoc(ctx.roles, OBJECTS.ACTIVITY, a);
+        if (doc == null) return null;
+        return Object.assign({}, doc, {
+          latestDecision: decisionByActivity[a._id] || null
+        });
+      })
       .filter((a) => a != null);
     return { activities: cropped };
   },

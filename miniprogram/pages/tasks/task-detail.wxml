@@ -1,5 +1,5 @@
 <block wx:if="{{sessionReady && accessAllowed}}">
-  <view class="page detail-page">
+  <view class="page detail-page {{task ? 'detail-page-with-bar' : ''}}">
     <view class="hero">
       <view class="eyebrow">任务档案</view>
       <view class="badge-line" wx:if="{{task}}">
@@ -24,6 +24,24 @@
     </block>
     <view wx:elif="{{!task}}" class="hint">任务不存在或无权查看</view>
     <block wx:else>
+      <!-- 4 节点流程条 -->
+      <view class="flow-stepper" wx:if="{{flowSteps.length}}">
+        <view class="flow-step {{item.state}}" wx:for="{{flowSteps}}" wx:key="label">
+          <view class="flow-node">
+            <text wx:if="{{item.state === 'done'}}">✓</text>
+            <text wx:elif="{{item.state === 'danger'}}">!</text>
+          </view>
+          <text class="flow-label">{{item.label}}</text>
+        </view>
+      </view>
+
+      <!-- 退回原因醒目提示 -->
+      <view wx:if="{{task.status === 'returned' && latestReturnReason}}" class="card reason-card">
+        <view class="danger-panel">
+          <text class="reason-kicker">退回修改意见：</text>{{latestReturnReason}}
+        </view>
+      </view>
+
       <view class="group-header"><text class="group-title">任务概览</text></view>
       <view class="card kv-card">
         <view class="row" wx:if="{{activityName}}">
@@ -35,6 +53,17 @@
         </view>
         <view class="row" wx:if="{{activityPlace}}">
           <text class="label">活动地点</text><text class="value">{{activityPlace}}</text>
+        </view>
+        <view class="row" wx:if="{{activityMediaRequirement}}">
+          <text class="label">影像需求</text
+          ><text class="value">{{activityMediaRequirement}}</text>
+        </view>
+        <view class="row" wx:if="{{activityShootingFocus}}">
+          <text class="label">拍摄重点</text><text class="value">{{activityShootingFocus}}</text>
+        </view>
+        <view class="row" wx:if="{{activityDeliverDeadline}}">
+          <text class="label">交付截止</text
+          ><text class="value t-mono">{{activityDeliverDeadline}}</text>
         </view>
         <view class="row" wx:if="{{deliverableLabels}}">
           <text class="label">交付物</text><text class="value">{{deliverableLabels}}</text>
@@ -178,6 +207,85 @@
         </view>
       </block>
     </block>
+
+    <!-- 底部悬浮主操作栏 -->
+    <view class="sticky-action-bar" wx:if="{{task && hasStickyActions}}">
+      <block wx:if="{{viewer.canClaim}}">
+        <button class="btn" type="primary" disabled="{{acting}}" bindtap="onClaimTask">
+          报名认领
+        </button>
+        <button class="btn btn-plain sticky-sub-btn" open-type="share">转发招募</button>
+      </block>
+      <block wx:elif="{{viewer.isParticipant && (viewer.canExecute || viewer.canRequestExit)}}">
+        <button
+          wx:if="{{viewer.canUpdateStatus && (task.status === 'pending_exec' || task.status === 'pending_arrange')}}"
+          class="btn"
+          type="primary"
+          disabled="{{acting}}"
+          bindtap="onStartExec"
+        >
+          开始执行
+        </button>
+        <button
+          wx:if="{{viewer.canExecute}}"
+          class="btn {{viewer.canUpdateStatus && (task.status === 'pending_exec' || task.status === 'pending_arrange') ? 'btn-plain sticky-sub-btn' : ''}}"
+          type="{{viewer.canUpdateStatus && (task.status === 'pending_exec' || task.status === 'pending_arrange') ? 'default' : 'primary'}}"
+          bindtap="goDelivery"
+        >
+          去提交成果
+        </button>
+        <button
+          wx:if="{{viewer.canRequestExit}}"
+          class="btn btn-danger sticky-sub-btn"
+          bindtap="onOpenExitApply"
+        >
+          退出
+        </button>
+      </block>
+      <block wx:elif="{{capabilities.manageTasks}}">
+        <button class="btn" type="primary" bindtap="goTaskWorkspace">在工作台管理 ›</button>
+        <button
+          wx:if="{{task.publishStatus === 'published' && task.mode === 'open_claim' && activeCount < task.quota && task.status !== 'done'}}"
+          class="btn btn-plain sticky-sub-btn"
+          open-type="share"
+        >
+          转发招募
+        </button>
+      </block>
+    </view>
+
+    <!-- 申请退出抽屉 -->
+    <view class="sheet-mask" wx:if="{{exitApplySheetOpen}}" bindtap="onCloseExitApply">
+      <view class="sheet-panel" catchtap="noop">
+        <view class="sheet-handle"></view>
+        <view class="sheet-header">
+          <view class="sheet-title">申请退出 · {{task ? task.name : ''}}</view>
+          <button class="sheet-close" disabled="{{acting}}" bindtap="onCloseExitApply">关闭</button>
+        </view>
+        <scroll-view class="sheet-body" scroll-y="true">
+          <view class="warn-panel">提交后原名额仍保留至负责人审批决定；批准后释放名额。</view>
+          <view class="field">
+            <view class="field-label">退出原因<text class="field-note">必填</text></view>
+            <textarea
+              class="input textarea"
+              placeholder="请填写退出原因"
+              value="{{exitApplyReason}}"
+              bindinput="onExitApplyReasonInput"
+            />
+          </view>
+        </scroll-view>
+        <view class="sheet-footer">
+          <button
+            class="btn btn-danger"
+            loading="{{acting}}"
+            disabled="{{acting}}"
+            bindtap="onConfirmExitApply"
+          >
+            提交退出申请
+          </button>
+        </view>
+      </view>
+    </view>
   </view>
 </block>
 <view wx:elif="{{sessionReady}}" class="page">

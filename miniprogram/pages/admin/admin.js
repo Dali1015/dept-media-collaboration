@@ -6,8 +6,8 @@ const session = require('../../utils/session');
 
 const memberSvc = require('../../services/member');
 const authSvc = require('../../services/auth');
+const haptics = require('../../utils/haptics');
 
-// 角色/部门枚举镜像自 _shared/constants.js，仅用于表单展示。
 const ROLE_OPTIONS = [
   { value: 'admin_department', label: '行政部成员' },
   { value: 'image_director', label: '影像部负责人' },
@@ -17,6 +17,12 @@ const ROLE_OPTIONS = [
 const DEPT_OPTIONS = [
   { value: 'office', label: '行政部' },
   { value: 'image', label: '影像部' }
+];
+
+const REJECT_APP_PRESETS = [
+  '请使用真实全名后重新申请',
+  '申请部门有误，请重新选择',
+  '暂非本部门成员，如有疑问请联系管理员'
 ];
 
 const ROLE_LABELS = ROLE_OPTIONS.reduce((m, r) => {
@@ -44,7 +50,6 @@ function friendly(code) {
   return map[code] || '操作失败，请重试';
 }
 
-// 给成员记录补上中文标签，方便模板直接展示。
 function decorate(m) {
   return Object.assign({}, m, {
     initial: (m.name || '?').slice(0, 1),
@@ -63,15 +68,22 @@ function computeMemberView(members, memberFilter, memberKeyword) {
     if (m.department === 'office') counts.office += 1;
     if (m.department === 'image') counts.image += 1;
   });
-  const filteredMembers = members.filter((m) => {
-    if (memberFilter === 'office' && m.department !== 'office') return false;
-    if (memberFilter === 'image' && m.department !== 'image') return false;
-    if (memberFilter === 'disabled' && m.status !== 'disabled') return false;
-    if (!kw) return true;
-    return [m.name, m.departmentLabel, m.roleLabels].some(
-      (f) => f && String(f).toLowerCase().indexOf(kw) >= 0
-    );
-  });
+  const filteredMembers = members
+    .filter((m) => {
+      if (memberFilter === 'office' && m.department !== 'office') return false;
+      if (memberFilter === 'image' && m.department !== 'image') return false;
+      if (memberFilter === 'disabled' && m.status !== 'disabled') return false;
+      if (!kw) return true;
+      return [m.name, m.departmentLabel, m.roleLabels].some(
+        (f) => f && String(f).toLowerCase().indexOf(kw) >= 0
+      );
+    })
+    .slice()
+    .sort((a, b) => {
+      const sa = a.status === 'disabled' ? 1 : 0;
+      const sb = b.status === 'disabled' ? 1 : 0;
+      return sa - sb;
+    });
   return { memberCounts: counts, filteredMembers };
 }
 
@@ -81,6 +93,7 @@ Page(
       loading: false,
       creating: false,
       adjustSaving: false,
+      disableSubmitting: false,
       members: [],
       filteredMembers: [],
       memberFilter: 'all',
@@ -112,6 +125,20 @@ Page(
       adjustDepartment: '',
       adjustRoles: [],
       adjustRoleOptions: ROLE_OPTIONS.map((r) => ({ ...r, checked: false })),
+
+      // 退回申请抽屉
+      rejectAppSheetOpen: false,
+      rejectAppId: '',
+      rejectAppVersion: 0,
+      rejectAppName: '',
+      rejectAppReason: '',
+      rejectAppPresets: REJECT_APP_PRESETS,
+
+      // 停用成员抽屉
+      disableSheetOpen: false,
+      disableMemberId: '',
+      disableMemberName: '',
+      disableReason: '',
 
       queueLoaded: false,
       queueError: ''
@@ -190,6 +217,7 @@ Page(
     },
 
     onMemberFilterChange(e) {
+      haptics.light();
       this.applyMemberView(
         this.data.members,
         e.currentTarget.dataset.filter || 'all',
@@ -212,7 +240,16 @@ Page(
     onDeptChange(e) {
       const idx = Number(e.detail.value);
       const d = DEPT_OPTIONS[idx];
-      this.setData({ department: d.value, departmentLabel: d.label });
+      if (d) this.setData({ department: d.value, departmentLabel: d.label });
+    },
+
+    onPickCreateDept(e) {
+      const val = e.currentTarget.dataset.value;
+      const d = DEPT_OPTIONS.find((x) => x.value === val);
+      if (d) {
+        haptics.light();
+        this.setData({ department: d.value, departmentLabel: d.label });
+      }
     },
 
     onRolesChange(e) {
@@ -221,6 +258,17 @@ Page(
         Object.assign({}, r, { checked: selected.indexOf(r.value) >= 0 })
       );
       this.setData({ roleOptions, roles: selected });
+    },
+
+    onToggleCreateRole(e) {
+      const val = e.currentTarget.dataset.value;
+      const cur = this.data.roles || [];
+      const selected = cur.indexOf(val) >= 0 ? cur.filter((x) => x !== val) : cur.concat(val);
+      haptics.light();
+      this.setData({
+        roles: selected,
+        roleOptions: ROLE_OPTIONS.map((r) => ({ ...r, checked: selected.indexOf(r.value) >= 0 }))
+      });
     },
 
     async onCreate() {
@@ -246,6 +294,7 @@ Page(
           department: this.data.department,
           roles: this.data.roles
         });
+        haptics.medium();
         wx.showToast({ title: '建档成功', icon: 'success' });
         this.setData({
           showCreate: false,
@@ -281,13 +330,55 @@ Page(
       });
     },
 
+    onToggleAppCheck(e) {
+      if (this.data.reviewing) return;
+      const id = e.currentTarget.dataset.id;
+      const target = this.data.applications.find((a) => a._id === id);
+      if (!target) return;
+      const nextChecked = !target.checked;
+      if (nextChecked && this.data.selectedCount >= 5) {
+        wx.showToast({ title: '每批最多选择5人', icon: 'none' });
+        return;
+      }
+      haptics.light();
+      const applications = this.data.applications.map((a) =>
+        a._id === id ? { ...a, checked: nextChecked } : a
+      );
+      this.setData({
+        applications,
+        selectedCount: applications.filter((a) => a.checked).length
+      });
+    },
+
     onApprovalDeptChange(e) {
       const d = DEPT_OPTIONS[Number(e.detail.value)];
       if (d) this.setData({ approvalDepartment: d.value, approvalDepartmentLabel: d.label });
     },
 
+    onPickApprovalDept(e) {
+      if (this.data.reviewing) return;
+      const val = e.currentTarget.dataset.value;
+      const d = DEPT_OPTIONS.find((x) => x.value === val);
+      if (d) {
+        haptics.light();
+        this.setData({ approvalDepartment: d.value, approvalDepartmentLabel: d.label });
+      }
+    },
+
     onApprovalRolesChange(e) {
       const roles = e.detail.value || [];
+      this.setData({
+        approvalRoles: roles,
+        approvalRoleOptions: ROLE_OPTIONS.map((r) => ({ ...r, checked: roles.includes(r.value) }))
+      });
+    },
+
+    onToggleApprovalRole(e) {
+      if (this.data.reviewing) return;
+      const val = e.currentTarget.dataset.value;
+      const cur = this.data.approvalRoles || [];
+      const roles = cur.indexOf(val) >= 0 ? cur.filter((x) => x !== val) : cur.concat(val);
+      haptics.light();
       this.setData({
         approvalRoles: roles,
         approvalRoleOptions: ROLE_OPTIONS.map((r) => ({ ...r, checked: roles.includes(r.value) }))
@@ -327,6 +418,7 @@ Page(
           department: this.data.approvalDepartment,
           roles: this.data.approvalRoles
         });
+        haptics.medium();
         wx.showToast({ title: '审核通过，已自动绑定', icon: 'success' });
         this.setData({
           applications: this.data.applications.filter((a) => !a.checked),
@@ -344,40 +436,58 @@ Page(
       if (this.data.reviewing) return;
       const application = this.data.applications.find((a) => a._id === e.currentTarget.dataset.id);
       if (!application) return;
-      wx.showModal({
-        title: '退回加入申请',
-        content: '请填写原因，成员可修改资料后重新申请。',
-        editable: true,
-        placeholderText: '退回原因（必填，最多200字）',
-        success: async (result) => {
-          if (!result.confirm || this.data.reviewing) return;
-          const reason = (result.content || '').trim();
-          if (!reason || reason.length > 200) {
-            wx.showToast({ title: '请填写1至200字原因', icon: 'none' });
-            return;
-          }
-          this.setData({ reviewing: true });
-          try {
-            await authSvc.rejectJoinApplication({
-              applicationId: application._id,
-              version: application.version,
-              reason
-            });
-            wx.showToast({ title: '已退回申请', icon: 'success' });
-            this.setData({
-              applications: this.data.applications.filter((a) => a._id !== application._id)
-            });
-            await this.loadMembers();
-          } catch (error) {
-            wx.showToast({ title: friendly(error.code), icon: 'none' });
-          } finally {
-            this.setData({ reviewing: false });
-          }
-        }
+      this.setData({
+        rejectAppSheetOpen: true,
+        rejectAppId: application._id,
+        rejectAppVersion: application.version,
+        rejectAppName: application.name || '',
+        rejectAppReason: ''
       });
     },
 
-    // 单层底部抽屉：同屏调整部门与多选业务角色（回显既有状态）
+    onCloseRejectApp() {
+      if (this.data.reviewing) return;
+      this.setData({ rejectAppSheetOpen: false, rejectAppReason: '' });
+    },
+
+    onPickRejectAppPreset(e) {
+      this.setData({ rejectAppReason: e.currentTarget.dataset.text || '' });
+    },
+
+    onRejectAppReasonInput(e) {
+      this.setData({ rejectAppReason: e.detail.value });
+    },
+
+    async onConfirmRejectApp() {
+      if (this.data.reviewing) return;
+      const reason = (this.data.rejectAppReason || '').trim();
+      if (!reason || reason.length > 200) {
+        wx.showToast({ title: '请填写1至200字原因', icon: 'none' });
+        return;
+      }
+      this.setData({ reviewing: true });
+      try {
+        await authSvc.rejectJoinApplication({
+          applicationId: this.data.rejectAppId,
+          version: this.data.rejectAppVersion,
+          reason
+        });
+        haptics.medium();
+        wx.showToast({ title: '已退回申请', icon: 'success' });
+        this.setData({
+          rejectAppSheetOpen: false,
+          rejectAppReason: '',
+          applications: this.data.applications.filter((a) => a._id !== this.data.rejectAppId)
+        });
+        await this.loadMembers();
+      } catch (error) {
+        wx.showToast({ title: friendly(error.code), icon: 'none' });
+      } finally {
+        this.setData({ reviewing: false });
+      }
+    },
+
+    // 单层底部抽屉：同屏调整部门与多选业务角色
     onAdjustMember(e) {
       const memberId = e.currentTarget.dataset.id;
       const member = this.data.members.find((m) => m._id === memberId);
@@ -398,10 +508,12 @@ Page(
     },
 
     onCloseAdjust() {
+      if (this.data.adjustSaving) return;
       this.setData({ adjustSheetOpen: false, adjustMemberId: '' });
     },
 
     onPickAdjustDept(e) {
+      haptics.light();
       this.setData({ adjustDepartment: e.currentTarget.dataset.value });
     },
 
@@ -410,6 +522,7 @@ Page(
       const val = e.currentTarget.dataset.value;
       const cur = this.data.adjustRoles || [];
       const next = cur.indexOf(val) >= 0 ? cur.filter((x) => x !== val) : cur.concat(val);
+      haptics.light();
       this.setData({
         adjustRoles: next,
         adjustRoleOptions: ROLE_OPTIONS.map((r) => ({
@@ -448,8 +561,9 @@ Page(
       this.setData({ adjustSaving: true });
       try {
         await memberSvc.updateMember(payload);
+        haptics.medium();
         wx.showToast({ title: '已调整', icon: 'success' });
-        this.onCloseAdjust();
+        this.setData({ adjustSheetOpen: false, adjustMemberId: '' });
         await this.loadMembers();
       } catch (err) {
         wx.showToast({ title: friendly(err.code), icon: 'none' });
@@ -460,22 +574,39 @@ Page(
 
     onDisable(e) {
       const memberId = e.currentTarget.dataset.id;
-      wx.showModal({
-        title: '停用成员',
-        content: '停用后该成员立即无法登录，其未使用的凭证会被撤销（不影响已经认领的任务占位）。',
-        editable: true,
-        placeholderText: '停用原因（可选）',
-        success: async (res) => {
-          if (!res.confirm) return;
-          try {
-            await memberSvc.disableMember(memberId, (res.content || '').trim() || undefined);
-            wx.showToast({ title: '已停用', icon: 'success' });
-            this.loadMembers();
-          } catch (err) {
-            wx.showToast({ title: friendly(err.code), icon: 'none' });
-          }
-        }
+      const member = this.data.members.find((m) => m._id === memberId);
+      this.setData({
+        disableSheetOpen: true,
+        disableMemberId: memberId,
+        disableMemberName: member ? member.name : '',
+        disableReason: ''
       });
+    },
+
+    onCloseDisable() {
+      if (this.data.disableSubmitting) return;
+      this.setData({ disableSheetOpen: false, disableMemberId: '', disableReason: '' });
+    },
+
+    onDisableReasonInput(e) {
+      this.setData({ disableReason: e.detail.value });
+    },
+
+    async onConfirmDisable() {
+      if (this.data.disableSubmitting || !this.data.disableMemberId) return;
+      this.setData({ disableSubmitting: true });
+      try {
+        const reason = (this.data.disableReason || '').trim() || undefined;
+        await memberSvc.disableMember(this.data.disableMemberId, reason);
+        haptics.medium();
+        wx.showToast({ title: '已停用', icon: 'success' });
+        this.setData({ disableSheetOpen: false, disableMemberId: '', disableReason: '' });
+        await this.loadMembers();
+      } catch (err) {
+        wx.showToast({ title: friendly(err.code), icon: 'none' });
+      } finally {
+        this.setData({ disableSubmitting: false });
+      }
     }
   })
 );

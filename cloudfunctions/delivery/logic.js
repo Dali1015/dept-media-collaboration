@@ -238,7 +238,7 @@ const actions = {
           eventId: 'anomaly:' + taskId + ':' + memberId,
           recipients: [t.deliverOwnerId],
           type: 'progress_anomaly',
-          summary: { taskId, memberId, anomaly }
+          summary: { taskId, taskName: t.name, memberId, anomaly }
         });
       }
 
@@ -515,7 +515,12 @@ const actions = {
           await reviewRecipients(tx, t, activePreview, directors)
         ),
         type: 'deliverable_reviewed',
-        summary: { taskId: t._id, result }
+        summary: {
+          taskId: t._id,
+          taskName: t.name,
+          result,
+          reason: result === 'reject' ? reason : null
+        }
       });
       await writeAudit(tx, {
         actorId: memberId,
@@ -605,7 +610,7 @@ const actions = {
           await reviewRecipients(tx, t, activePreview, directors)
         ),
         type: 'teacher_reviewed',
-        summary: { taskId: t._id, conclusion }
+        summary: { taskId: t._id, taskName: t.name, conclusion }
       });
       await writeAudit(tx, {
         actorId: memberId,

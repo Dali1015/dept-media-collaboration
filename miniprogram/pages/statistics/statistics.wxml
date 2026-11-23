@@ -1,8 +1,22 @@
 <block wx:if="{{sessionReady && accessAllowed}}">
   <view class="page">
     <view class="hero">
-      <view class="eyebrow">月度数据 · 回顾</view>
-      <view class="page-title">工作概览</view>
+      <view class="hero-row">
+        <view class="hero-main">
+          <view class="eyebrow">月度数据 · 回顾</view>
+          <view class="page-title">工作概览</view>
+        </view>
+        <button
+          wx:if="{{!isCurrentMonth}}"
+          hover-class="button-hover"
+          hover-start-time="0"
+          hover-stay-time="80"
+          class="hero-action hero-action-soft"
+          bindtap="onResetCurrentMonth"
+        >
+          回本月
+        </button>
+      </view>
     </view>
 
     <view class="month-bar">
@@ -31,7 +45,8 @@
         hover-class="button-hover"
         hover-start-time="0"
         hover-stay-time="80"
-        class="month-nav-btn"
+        class="month-nav-btn {{isCurrentMonth ? 'disabled' : ''}}"
+        disabled="{{isCurrentMonth}}"
         bindtap="onNextMonth"
       >
         ›
@@ -45,35 +60,146 @@
         <view class="skeleton-bar short"></view>
       </view>
     </block>
-    <view wx:elif="{{staffOnly}}" class="card">
-      <view class="completion-heading">
-        <view class="metric-kicker">我的本月参与</view>
-        <text class="badge badge-neutral t-mono">{{month}}</text>
+
+    <!-- 干事：有温度的个人影像成长档案（严守业务汇总权限边界） -->
+    <block wx:elif="{{staffOnly}}">
+      <view class="card archive-hero">
+        <view class="completion-heading">
+          <view class="metric-kicker">我的本月出勤</view>
+          <text class="badge badge-accepted t-mono">{{month}}</text>
+        </view>
+        <view class="personal-number t-num"
+          >{{participation.pairs}}<text class="metric-unit">项任务</text></view
+        >
+        <view class="archive-kpis" wx:if="{{personalArchive}}">
+          <view class="archive-kpi">
+            <view class="archive-kpi-val t-num">{{personalArchive.totalTasks}}</view>
+            <view class="archive-kpi-label">累计参与</view>
+          </view>
+          <view class="archive-kpi">
+            <view class="archive-kpi-val t-num">{{personalArchive.completedTasks}}</view>
+            <view class="archive-kpi-label">已完成</view>
+          </view>
+          <view class="archive-kpi">
+            <view class="archive-kpi-val t-num">{{personalArchive.deliverOwnerCount}}</view>
+            <view class="archive-kpi-label">任责任人</view>
+          </view>
+        </view>
+        <view class="note-panel">业务汇总仅对行政部与影像部负责人开放。</view>
       </view>
-      <view class="personal-number t-num"
-        >{{participation.pairs}}<text class="metric-unit">项任务</text></view
-      >
-      <view class="note-panel">业务汇总仅对行政部与影像部负责人开放。</view>
-    </view>
+
+      <block wx:if="{{personalArchive}}">
+        <view class="group-header" wx:if="{{personalArchive.badges.length}}">
+          <text class="group-title">影像成长微勋章</text>
+          <text class="group-count">{{personalArchive.badges.length}} 枚</text>
+        </view>
+        <view class="card" wx:if="{{personalArchive.badges.length}}">
+          <view class="badge-grid">
+            <view class="honor-chip" wx:for="{{personalArchive.badges}}" wx:key="id">
+              <view class="honor-title">{{item.title}}</view>
+              <view class="honor-desc">{{item.desc}}</view>
+            </view>
+          </view>
+        </view>
+
+        <view class="group-header"><text class="group-title">工种分布</text></view>
+        <view class="card">
+          <view class="dist-row" wx:for="{{archiveCategoryBars}}" wx:key="key">
+            <text class="dist-label">{{item.label}}</text>
+            <view class="quota-track dist-track">
+              <view class="quota-fill" style="width: {{item.percent}}%"></view>
+            </view>
+            <text class="dist-val t-mono">{{item.count}}</text>
+          </view>
+        </view>
+
+        <view class="group-header" wx:if="{{personalArchive.recentTasks.length}}">
+          <text class="group-title">我的近期拍摄记录</text>
+          <text class="group-count">{{personalArchive.recentTasks.length}} 项</text>
+        </view>
+        <view class="card" wx:if="{{personalArchive.recentTasks.length}}">
+          <view
+            class="row"
+            wx:for="{{personalArchive.recentTasks}}"
+            wx:key="taskId"
+            data-id="{{item.taskId}}"
+            bindtap="goTaskDetail"
+          >
+            <view class="row-info">
+              <view class="row-heading">
+                <view class="row-name">{{item.name}}</view>
+                <text class="badge badge-{{item.status}}">{{item.statusLabel}}</text>
+              </view>
+              <view class="row-meta">
+                {{item.activityName}}<text wx:if="{{item.activityTime}}" class="t-mono">
+                  · {{item.activityTime}}</text
+                >
+                · {{item.categoryLabel}}{{item.isDeliverOwner ? ' · ★责任人' : ''}}
+              </view>
+            </view>
+          </view>
+        </view>
+
+        <button class="btn btn-surface brief-btn" bindtap="onCopyPersonalBrief">
+          复制我的工作汇总简报
+        </button>
+      </block>
+    </block>
+
+    <!-- 行政 / 负责人：业务统计仪表盘 + 趋势柱图 -->
     <block wx:else>
-      <!-- Hero 完成率卡片 -->
       <view class="card completion-card">
         <view class="completion-heading">
           <text class="metric-kicker">本月任务完成率</text>
           <text class="badge badge-accepted t-mono">{{month}}</text>
         </view>
-        <view class="rate-number t-num">
-          {{completionRate && completionRate.denominator ? completionRate.rate : '—'}}<text
+        <view class="completion-hero">
+          <view class="completion-left">
+            <view class="rate-number t-num">
+              {{completionRate && completionRate.denominator ? completionRate.rate : '—'}}<text
+                wx:if="{{completionRate && completionRate.denominator}}"
+                class="percent"
+                >%</text
+              >
+            </view>
+            <view class="rate-desc">{{rateText || '暂无可统计数据'}}</view>
+            <view wx:if="{{rateDeltaText}}" class="delta-pill {{rateDeltaTone}}">
+              {{rateDeltaText}}
+            </view>
+          </view>
+          <view
             wx:if="{{completionRate && completionRate.denominator}}"
-            class="percent"
-            >%</text
+            class="ring-gauge"
+            style="background: conic-gradient(var(--accent) 0deg, var(--success) {{ringDeg}}deg, var(--surface-secondary) {{ringDeg}}deg 360deg);"
           >
+            <view class="ring-inner t-num">{{completionRate.rate}}%</view>
+          </view>
         </view>
-        <view class="rate-desc">{{rateText || '暂无可统计数据'}}</view>
         <view class="rate-track" wx:if="{{completionRate && completionRate.denominator}}">
           <view class="rate-fill" style="width: {{completionRate.rate}}%"></view>
         </view>
       </view>
+
+      <!-- 近 6 个月趋势柱状图 -->
+      <block wx:if="{{trendBars.length}}">
+        <view class="group-header">
+          <text class="group-title">近 6 个月任务与活动趋势</text>
+        </view>
+        <view class="card trend-card">
+          <view class="trend-cols">
+            <view class="trend-col" wx:for="{{trendBars}}" wx:key="month">
+              <view class="trend-val t-mono">{{item.tasks}}</view>
+              <view class="trend-bar-wrap">
+                <view
+                  class="trend-bar {{item.isCurrent ? 'current' : ''}}"
+                  style="height: {{item.heightPct}}%"
+                ></view>
+              </view>
+              <view class="trend-lbl">{{item.label}}</view>
+            </view>
+          </view>
+        </view>
+      </block>
 
       <!-- 2x2 Bento 活动分布 -->
       <view class="group-header"><text class="group-title">活动分布</text></view>
@@ -127,12 +253,36 @@
           >
         </view>
         <view class="part-row">
-          <text class="part-label">成员—任务总组合</text>
+          <text class="part-label">累计参与人次</text>
           <view class="part-val t-num tone-sage"
             >{{participation.pairs}}<text class="part-unit">次</text></view
           >
         </view>
       </view>
+
+      <!-- 兼任干事时同样提供本人成长简报入口 -->
+      <block wx:if="{{personalArchive}}">
+        <view class="group-header"><text class="group-title">我的个人参与履历</text></view>
+        <view class="card">
+          <view class="archive-kpis">
+            <view class="archive-kpi">
+              <view class="archive-kpi-val t-num">{{personalArchive.monthPairs}}</view>
+              <view class="archive-kpi-label">本月参与</view>
+            </view>
+            <view class="archive-kpi">
+              <view class="archive-kpi-val t-num">{{personalArchive.totalTasks}}</view>
+              <view class="archive-kpi-label">累计参与</view>
+            </view>
+            <view class="archive-kpi">
+              <view class="archive-kpi-val t-num">{{personalArchive.completedTasks}}</view>
+              <view class="archive-kpi-label">已完成</view>
+            </view>
+          </view>
+          <button class="btn btn-plain" bindtap="onCopyPersonalBrief">
+            复制我的工作汇总简报
+          </button>
+        </view>
+      </block>
     </block>
     <env-footer />
   </view>

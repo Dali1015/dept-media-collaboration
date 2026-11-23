@@ -1,5 +1,4 @@
 const TABS = [
-  { pagePath: 'pages/admin/admin', text: '成员', capability: 'manageMembers', icon: 'members' },
   {
     pagePath: 'pages/activities/activities',
     text: '活动',
@@ -18,7 +17,8 @@ const TABS = [
     text: '统计',
     capability: 'viewStats',
     icon: 'statistics'
-  }
+  },
+  { pagePath: 'pages/admin/admin', text: '成员', capability: 'manageMembers', icon: 'members' }
 ];
 
 function tabsFor(profile) {
@@ -27,6 +27,10 @@ function tabsFor(profile) {
 }
 
 function homePath(profile) {
+  const caps = (profile && profile.capabilities) || {};
+  if (caps.viewActivities) return '/pages/activities/activities';
+  if (caps.viewTasks) return '/pages/tasks/tasks';
+  if (caps.manageMembers) return '/pages/admin/admin';
   const first = tabsFor(profile)[0];
   return first ? '/' + first.pagePath : '';
 }

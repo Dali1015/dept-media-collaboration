@@ -18,27 +18,39 @@
       </view>
     </view>
 
-    <view class="group-header"><text class="group-title">指导类型</text></view>
-    <view class="card picker-card">
-      <picker mode="selector" range="{{types}}" range-key="name" bindchange="onPickType">
-        <view class="type-row">
-          <text class="type-label">当前类型</text>
-          <view class="type-val">
-            <text class="type-val-text">{{typeLabel || '请选择指导类型'}}</text>
-            <text class="detail-arrow">›</text>
-          </view>
+    <view class="group-header">
+      <text class="group-title">指导类型</text>
+      <text class="group-count">{{types.length}} 类</text>
+    </view>
+    <scroll-view wx:if="{{types.length}}" class="type-chip-scroll" scroll-x="true">
+      <view class="type-chip-row">
+        <view
+          class="chip {{typeIndex === index ? 'active' : ''}}"
+          wx:for="{{types}}"
+          wx:key="_id"
+          data-index="{{index}}"
+          bindtap="onTapTypeChip"
+        >
+          {{item.name}}
         </view>
-      </picker>
+      </view>
+    </scroll-view>
+    <view wx:else class="card">
+      <view class="empty-state">
+        <view class="empty-symbol is-frame" aria-hidden="true"></view>
+        <view class="empty-title">暂无指导类型</view>
+        <view class="empty-note">点击右上角「＋ 新建类型」，如报告厅、迎新晚会。</view>
+      </view>
     </view>
 
     <view class="group-header">
-      <text class="group-title">模板列表</text>
+      <text class="group-title">模板列表{{typeLabel ? ' · ' + typeLabel : ''}}</text>
       <text class="group-count">{{templates.length}} 份</text>
     </view>
     <view class="card">
       <view wx:if="{{loading && !templates.length}}" class="checking">加载中…</view>
       <view wx:elif="{{!templates.length}}" class="empty-state">
-        <view class="empty-symbol" aria-hidden="true"></view>
+        <view class="empty-symbol is-frame" aria-hidden="true"></view>
         <view class="empty-title">该类型暂无模板</view>
         <view class="empty-note">新建模板，整理关键画面与标准样片。</view>
       </view>
@@ -105,7 +117,7 @@
     </view>
 
     <block wx:if="{{editing}}">
-      <view class="group-header">
+      <view id="template-editor" class="group-header">
         <text class="group-title">{{editingId ? '编辑模板' : '新建模板'}}</text>
       </view>
       <view class="card">
@@ -118,17 +130,37 @@
           <view class="frame-head">
             <text class="frame-num t-mono">{{index + 1}}</text>
             <text class="frame-title">关键画面 {{index + 1}}</text>
-            <button
-              hover-class="button-hover"
-              hover-start-time="0"
-              hover-stay-time="80"
-              class="mini-btn mini-btn-danger frame-del"
-              size="mini"
-              data-index="{{index}}"
-              bindtap="onRemoveFrame"
-            >
-              删除
-            </button>
+            <view class="frame-ops">
+              <button
+                wx:if="{{index > 0}}"
+                class="mini-btn frame-op-btn"
+                size="mini"
+                data-index="{{index}}"
+                bindtap="onMoveFrameUp"
+              >
+                ↑
+              </button>
+              <button
+                wx:if="{{index < frames.length - 1}}"
+                class="mini-btn frame-op-btn"
+                size="mini"
+                data-index="{{index}}"
+                bindtap="onMoveFrameDown"
+              >
+                ↓
+              </button>
+              <button
+                hover-class="button-hover"
+                hover-start-time="0"
+                hover-stay-time="80"
+                class="mini-btn mini-btn-danger frame-del"
+                size="mini"
+                data-index="{{index}}"
+                bindtap="onRemoveFrame"
+              >
+                删除
+              </button>
+            </view>
           </view>
           <view class="field">
             <view class="field-label">画面名称</view>
@@ -195,12 +227,16 @@
               bindinput="onFrameInput"
             />
           </view>
-          <checkbox-group data-index="{{index}}" bindchange="onToggleVerified">
-            <label class="verify-row">
-              <checkbox value="1" checked="{{item.sampleVerified}}" />
-              <text>已确认该样片真实、可预览、可用于内部指导</text>
-            </label>
-          </checkbox-group>
+          <view
+            class="apple-check-row {{item.sampleVerified ? 'checked' : ''}}"
+            data-index="{{index}}"
+            bindtap="onToggleVerified"
+          >
+            <view class="apple-check {{item.sampleVerified ? 'checked' : ''}}">
+              <text wx:if="{{item.sampleVerified}}">✓</text>
+            </view>
+            <text class="apple-check-label">已确认该样片真实、可预览、可用于内部指导</text>
+          </view>
         </view>
 
         <button
@@ -219,6 +255,7 @@
           class="btn"
           type="primary"
           loading="{{saving}}"
+          disabled="{{saving}}"
           bindtap="onSave"
         >
           保存模板
@@ -234,6 +271,42 @@
         </button>
       </view>
     </block>
+
+    <!-- 新建指导类型底部抽屉（替代 Editable Modal） -->
+    <view class="sheet-mask" wx:if="{{typeSheetOpen}}" bindtap="onCloseTypeSheet">
+      <view class="sheet-panel" catchtap="noop">
+        <view class="sheet-handle"></view>
+        <view class="sheet-header">
+          <view class="sheet-title">新建指导类型</view>
+          <button class="sheet-close" disabled="{{typeCreating}}" bindtap="onCloseTypeSheet"
+            >关闭</button
+          >
+        </view>
+        <scroll-view class="sheet-body" scroll-y="true">
+          <view class="section-caption">按活动场景分类，例如报告厅、迎新晚会、户外赛事。</view>
+          <view class="field">
+            <view class="field-label">类型名称<text class="field-note">必填</text></view>
+            <input
+              class="input"
+              placeholder="如 迎新晚会"
+              value="{{newTypeName}}"
+              bindinput="onNewTypeInput"
+            />
+          </view>
+        </scroll-view>
+        <view class="sheet-footer">
+          <button
+            class="btn"
+            type="primary"
+            loading="{{typeCreating}}"
+            disabled="{{typeCreating}}"
+            bindtap="onConfirmCreateType"
+          >
+            确认创建
+          </button>
+        </view>
+      </view>
+    </view>
   </view>
 </block>
 <view wx:elif="{{sessionReady}}" class="page">

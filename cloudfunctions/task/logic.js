@@ -92,15 +92,23 @@ const actions = {
   /** VIEW-001、CL-010：按角色裁剪返回任务列表。 */
   'task.list': async (store, ctx, args) => {
     const filter = (args && args.filter) || {};
-    const [rawTasks, activities, members, activePartList, pendingExitList, ownParticipants] =
-      await Promise.all([
-        store.find('tasks', filter),
-        store.find('activities', {}),
-        store.find('members', {}),
-        store.find('taskParticipants', { state: PARTICIPANT_STATE.ACTIVE }),
-        store.find('exitRequests', { status: EXIT_STATUS.PENDING }),
-        store.find('taskParticipants', { memberId: ctx.memberId })
-      ]);
+    const [
+      rawTasks,
+      activities,
+      members,
+      activePartList,
+      pendingExitList,
+      ownParticipants,
+      submissionsList
+    ] = await Promise.all([
+      store.find('tasks', filter),
+      store.find('activities', {}),
+      store.find('members', {}),
+      store.find('taskParticipants', { state: PARTICIPANT_STATE.ACTIVE }),
+      store.find('exitRequests', { status: EXIT_STATUS.PENDING }),
+      store.find('taskParticipants', { memberId: ctx.memberId }),
+      store.find('submissions', {})
+    ]);
     let tasks = rawTasks;
     // F7（PM 11-03）：活动收尾状态（open/closed/cancelled），已取消与已结束同样处理。
     const activityStatus = {};
@@ -124,6 +132,21 @@ const actions = {
     const pendingExitByTask = {};
     pendingExitList.forEach((r) => {
       pendingExitByTask[r.taskId] = (pendingExitByTask[r.taskId] || 0) + 1;
+    });
+    const contribUsersByTask = {};
+    const returnedSubByTask = {};
+    (submissionsList || []).forEach((s) => {
+      if (!s || !s.taskId) return;
+      if (!s.submittedById && s.contributorId && s.status !== 'historical') {
+        const set = contribUsersByTask[s.taskId] || (contribUsersByTask[s.taskId] = {});
+        set[s.contributorId] = true;
+      }
+      if (s.submittedById && s.status === 'returned') {
+        const prev = returnedSubByTask[s.taskId];
+        const ver = s.version || 0;
+        const prevVer = prev ? prev.version || 0 : -1;
+        if (!prev || ver >= prevVer) returnedSubByTask[s.taskId] = s;
+      }
     });
 
     // 干事仅看开放及本人相关任务；行政/负责人看全量（CL-010、VIEW-001）。
@@ -175,12 +198,21 @@ const actions = {
           open &&
           t.publishStatus === TASK_PUBLISH.DRAFT &&
           a.majorChangeStatus !== MAJOR_CHANGE.PENDING;
+        const returnedSub =
+          t.status === TASK_EXEC.RETURNED ? returnedSubByTask[t._id] || null : null;
+        const latestReturnReason = returnedSub
+          ? returnedSub.reviewReason || '老师终审未通过，请结合负责人意见修改后重新提交'
+          : '';
         const extra = {
           activityName: a ? a.name : '',
+          activityTime: a ? a.time || '' : '',
+          activityPlace: a ? a.place || '' : '',
           activityStatus: activityStatus[t.activityId] || ACTIVITY_CLOSE.OPEN,
           // 兼容字段（F7 首版），与 activityStatus === 'cancelled' 等价。
           activityCancelled: activityStatus[t.activityId] === ACTIVITY_CLOSE.CANCELLED,
           activeCount: activeIds.length,
+          contributionCount: Object.keys(contribUsersByTask[t._id] || {}).length,
+          latestReturnReason,
           deliverOwnerName: t.deliverOwnerId ? memberNameMap[t.deliverOwnerId] || '' : '',
           participantNames: activeIds.map((id) => memberNameMap[id]).filter(Boolean),
           viewer: {

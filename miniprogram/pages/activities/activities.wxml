@@ -19,6 +19,20 @@
       </view>
     </view>
 
+    <!-- 首屏待办聚合条（无待办自动收起） -->
+    <view class="todo-strip" wx:if="{{todoItems.length}}">
+      <text class="todo-strip-kicker">待我处理</text>
+      <view
+        class="todo-pill {{item.tone}}"
+        wx:for="{{todoItems}}"
+        wx:key="key"
+        data-kind="{{item.kind}}"
+        bindtap="onTapTodo"
+      >
+        {{item.label}} ›
+      </view>
+    </view>
+
     <!-- 柔和低饱和 2 列摘要磁贴 -->
     <view class="tile-grid" wx:if="{{capabilities.reviewActivities || capabilities.manageMembers}}">
       <view
@@ -49,15 +63,69 @@
       </view>
     </view>
 
-    <view class="search-bar">
-      <text class="search-icon">⌕</text>
-      <input
-        class="search-input"
-        placeholder="搜索活动名称、地点、主办部门"
-        value="{{searchKeyword}}"
-        bindinput="onSearchInput"
-      />
-      <text wx:if="{{searchKeyword}}" class="search-clear" bindtap="onClearSearch">清空</text>
+    <view class="toolbar-row">
+      <view class="search-bar">
+        <view class="search-lens" aria-hidden="true"></view>
+        <input
+          class="search-input"
+          placeholder="搜索活动名称、地点、主办部门"
+          value="{{searchKeyword}}"
+          bindinput="onSearchInput"
+        />
+        <text wx:if="{{searchKeyword}}" class="search-clear" bindtap="onClearSearch">清空</text>
+      </view>
+      <view class="view-switch">
+        <view
+          class="view-switch-btn {{viewMode === 'list' ? 'active' : ''}}"
+          data-mode="list"
+          bindtap="onSwitchViewMode"
+        >
+          列表
+        </view>
+        <view
+          class="view-switch-btn {{viewMode === 'calendar' ? 'active' : ''}}"
+          data-mode="calendar"
+          bindtap="onSwitchViewMode"
+        >
+          日历
+        </view>
+      </view>
+    </view>
+
+    <!-- 排期月历视图 -->
+    <view class="card calendar-card" wx:if="{{viewMode === 'calendar'}}">
+      <view class="cal-head">
+        <text class="cal-title">{{calYear}} 年 {{calMonth}} 月</text>
+        <view class="cal-nav">
+          <button class="cal-nav-btn" bindtap="onCalPrevMonth">‹</button>
+          <button class="cal-nav-btn" bindtap="onCalNextMonth">›</button>
+        </view>
+      </view>
+      <view class="cal-weekdays">
+        <text class="cal-wk" wx:for="{{calWeekdays}}" wx:key="*this">{{item}}</text>
+      </view>
+      <view class="cal-grid">
+        <view
+          class="cal-cell {{item.empty ? '' : (selectedDate === item.dateKey ? 'selected' : (item.isToday ? 'today' : ''))}}"
+          wx:for="{{calCells}}"
+          wx:key="key"
+          data-date="{{item.dateKey}}"
+          bindtap="onCalPickDate"
+        >
+          <text wx:if="{{!item.empty}}" class="cal-day">{{item.day}}</text>
+          <view wx:if="{{!item.empty && item.count > 0}}" class="cal-dots">
+            <view class="cal-dot"></view>
+            <view wx:if="{{item.count > 1}}" class="cal-dot"></view>
+          </view>
+        </view>
+      </view>
+      <view class="cal-foot" wx:if="{{selectedDate}}">
+        <text>已筛选 {{selectedDate}} 的活动（{{filteredActivities.length}} 场）</text>
+        <text class="cal-clear" bindtap="onCalClearDate">查看本月全部</text>
+      </view>
+      <view class="cal-foot" wx:else>
+        <text>点击带圆点日期，查看当天拍摄档期</text>
+      </view>
     </view>
 
     <view class="segmented">
@@ -111,41 +179,59 @@
 
     <view wx:else class="card">
       <view wx:if="{{!filteredActivities.length}}" class="empty-state">
-        <view class="empty-symbol" aria-hidden="true"></view>
+        <view class="empty-symbol is-frame" aria-hidden="true"></view>
         <view class="empty-title"
           >{{activities.length ? '没有匹配的活动记录' : '还没有活动记录'}}</view
         >
         <view class="empty-note">
-          {{activities.length ? '试试切换筛选条件或清除搜索关键字。' : capabilities.manageActivities
-          ? '点击右上角「新建」，开始部门协作。' : '行政提交活动后，会显示在这里。'}}
+          {{activities.length ? '试试切换筛选条件、清除搜索关键字或换一天看看。' :
+          capabilities.manageActivities ? '点击右上角「新建」，开始部门协作。' :
+          '行政提交活动后，会显示在这里。'}}
         </view>
       </view>
       <view wx:else>
         <view class="row" wx:for="{{filteredActivities}}" wx:key="_id">
           <view class="row-info" bindtap="goDetail" data-id="{{item._id}}">
-            <view class="row-heading">
-              <view class="row-name">{{item.name}}</view>
-              <text class="detail-arrow">›</text>
-            </view>
-            <view class="row-meta">
-              <text class="row-meta-mono">{{item.time || '时间待定'}}</text> ·
-              {{item.place || '地点待定'}}
-            </view>
-            <view class="row-meta" wx:if="{{item.host || item.mediaRequirement}}">
-              {{item.host ? item.host : ''}}{{item.host && item.mediaRequirement ? ' · ' :
-              ''}}{{item.mediaRequirement ? item.mediaRequirement : ''}}
-            </view>
-            <view class="badge-line">
-              <text class="badge badge-{{item.reviewStatus}}">{{item.reviewLabel}}</text>
-              <text class="badge badge-{{item.closeStatus}}">{{item.closeLabel}}</text>
-              <text wx:if="{{item.type === 'supplement'}}" class="badge badge-supplement"
-                >补充需求</text
-              >
-              <text
-                wx:if="{{item.majorChangeStatus === 'major_change_pending'}}"
-                class="badge badge-major"
-                >变更待复核</text
-              >
+            <view class="row-with-date">
+              <view class="date-badge {{item.isToday ? 'today' : ''}}">
+                <view class="date-badge-month">{{item.dateMonth}}</view>
+                <view class="date-badge-day">{{item.dateDay}}</view>
+                <view wx:if="{{item.dateRel}}" class="date-badge-rel">{{item.dateRel}}</view>
+              </view>
+              <view class="row-body-flex">
+                <view class="row-heading">
+                  <view class="row-name">{{item.name}}</view>
+                  <text class="detail-arrow">›</text>
+                </view>
+                <view class="row-meta">
+                  <text class="row-meta-mono">{{item.time || '时间待定'}}</text> ·
+                  {{item.place || '地点待定'}}
+                </view>
+                <view class="row-meta" wx:if="{{item.host || item.mediaRequirement}}">
+                  {{item.host ? item.host : ''}}{{item.host && item.mediaRequirement ? ' · ' :
+                  ''}}{{item.mediaRequirement ? item.mediaRequirement : ''}}
+                </view>
+                <view class="badge-line">
+                  <text
+                    class="badge badge-{{item.closeStatus !== 'open' ? item.closeStatus : item.reviewStatus}}"
+                    >{{item.primaryBadgeLabel}}</text
+                  >
+                  <text wx:if="{{item.type === 'supplement'}}" class="badge badge-supplement"
+                    >补充需求</text
+                  >
+                  <text
+                    wx:if="{{item.majorChangeStatus === 'major_change_pending'}}"
+                    class="badge badge-major"
+                    >变更待复核</text
+                  >
+                </view>
+                <view
+                  wx:if="{{(item.reviewStatus === 'rejected' || item.reviewStatus === 'need_more') && item.latestDecision && item.latestDecision.reason}}"
+                  class="{{item.reviewStatus === 'rejected' ? 'danger-panel' : 'warn-panel'}}"
+                >
+                  审核意见：{{item.latestDecision.reason}}
+                </view>
+              </view>
             </view>
           </view>
           <view class="row-actions">
@@ -236,9 +322,34 @@
         <view class="sheet-handle"></view>
         <view class="sheet-header">
           <view class="sheet-title">{{editingId ? '编辑活动' : '新建活动'}}</view>
-          <button class="sheet-close" bindtap="onCloseForm">关闭</button>
+          <button class="sheet-close" disabled="{{saving}}" bindtap="onCloseForm">关闭</button>
         </view>
         <scroll-view class="sheet-body" scroll-y="true">
+          <!-- 创新：粘贴微信通知自动拆单 -->
+          <view class="smart-paste-box" wx:if="{{!editingId}}">
+            <view class="smart-paste-head" bindtap="onTogglePaste">
+              <view>
+                <view class="smart-paste-title">✨ 粘贴微信通知自动填单</view>
+                <view class="smart-paste-sub">把群消息整段粘进来，自动识别时间、地点与需求</view>
+              </view>
+              <text class="detail-arrow">{{pasteOpen ? '⌃' : '⌄'}}</text>
+            </view>
+            <block wx:if="{{pasteOpen}}">
+              <textarea
+                class="input textarea smart-paste-textarea"
+                placeholder="例如：下周三 14:30 在报告厅举办青年论坛，校团委主办，需要现场照片和视频，重点拍颁奖环节，联系张老师 138xxxx"
+                value="{{pasteText}}"
+                bindinput="onPasteInput"
+              />
+              <view class="smart-paste-actions">
+                <button class="mini-btn" size="mini" bindtap="onClearPaste">清空</button>
+                <button class="mini-btn mini-btn-solid" size="mini" bindtap="onParsePaste">
+                  智能识别填充
+                </button>
+              </view>
+            </block>
+          </view>
+
           <view class="section-caption">整理活动信息，让后续拍摄安排更清楚。</view>
           <view class="field">
             <view class="field-label">活动名称<text class="field-note">必填</text></view>
@@ -252,7 +363,7 @@
             <view wx:if="{{errors.name}}" class="field-error">{{errors.name}}</view>
           </view>
           <view class="field">
-            <view class="field-label">活动形式<text class="field-note">必填</text></view>
+            <view class="field-label">活动形式<text class="field-note">必填 · 可点选或输入</text></view>
             <input
               class="input {{errors.form ? 'input-invalid' : ''}}"
               placeholder="例如现场拍摄、人物专访"
@@ -260,6 +371,17 @@
               data-field="form"
               bindinput="onInput"
             />
+            <view class="chip-group chip-quick-row">
+              <view
+                class="chip {{form === item ? 'active' : ''}}"
+                wx:for="{{formPresets}}"
+                wx:key="*this"
+                data-value="{{item}}"
+                bindtap="onPickFormPreset"
+              >
+                {{item}}
+              </view>
+            </view>
             <view wx:if="{{errors.form}}" class="field-error">{{errors.form}}</view>
           </view>
           <view class="field">
@@ -277,6 +399,16 @@
               </picker>
             </view>
             <view wx:if="{{errors.time}}" class="field-error">{{errors.time}}</view>
+            <!-- 创新：实时撞期雷达 -->
+            <view class="clash-banner" wx:if="{{formClashes.length}}">
+              <view class="clash-dot"></view>
+              <view class="clash-body">
+                <view class="clash-title">同时段已有 {{formClashes.length}} 场活动档期相近</view>
+                <view class="clash-item" wx:for="{{formClashes}}" wx:key="_id">
+                  · {{item.name}}（{{item.time}}{{item.place ? ' · ' + item.place : ''}}）
+                </view>
+              </view>
+            </view>
           </view>
           <view class="field">
             <view class="field-label">活动地点<text class="field-note">必填</text></view>
@@ -301,7 +433,7 @@
             <view wx:if="{{errors.host}}" class="field-error">{{errors.host}}</view>
           </view>
           <view class="field">
-            <view class="field-label">影像需求<text class="field-note">必填</text></view>
+            <view class="field-label">影像需求<text class="field-note">必填 · 可快捷点选</text></view>
             <input
               class="input {{errors.mediaRequirement ? 'input-invalid' : ''}}"
               placeholder="例如活动照片、现场视频"
@@ -309,6 +441,17 @@
               data-field="mediaRequirement"
               bindinput="onInput"
             />
+            <view class="chip-group chip-quick-row">
+              <view
+                class="chip"
+                wx:for="{{reqPresets}}"
+                wx:key="*this"
+                data-value="{{item}}"
+                bindtap="onToggleReqPreset"
+              >
+                ＋ {{item}}
+              </view>
+            </view>
             <view wx:if="{{errors.mediaRequirement}}" class="field-error"
               >{{errors.mediaRequirement}}</view
             >
@@ -383,9 +526,20 @@
             type="primary"
             loading="{{saving}}"
             disabled="{{saving}}"
+            bindtap="onSaveAndSubmit"
+          >
+            {{editingId ? '保存并提交审核' : '创建并提交审核'}}
+          </button>
+          <button
+            hover-class="button-hover"
+            hover-start-time="0"
+            hover-stay-time="80"
+            class="btn btn-plain"
+            loading="{{saving}}"
+            disabled="{{saving}}"
             bindtap="onSave"
           >
-            {{editingId ? '保存修改' : '创建活动'}}
+            {{editingId ? '仅保存修改' : '暂存草稿'}}
           </button>
         </view>
       </view>
@@ -401,7 +555,9 @@
         <view class="sheet-handle"></view>
         <view class="sheet-header">
           <view class="sheet-title">重大变更：{{majorActivityName}}</view>
-          <button class="sheet-close" bindtap="onCancelMajorChange">关闭</button>
+          <button class="sheet-close" disabled="{{majorSaving}}" bindtap="onCancelMajorChange"
+            >关闭</button
+          >
         </view>
         <scroll-view class="sheet-body" scroll-y="true">
           <view class="warn-panel"
@@ -490,6 +646,99 @@
             bindtap="onSubmitMajorChange"
           >
             提交复核
+          </button>
+        </view>
+      </view>
+    </view>
+
+    <!-- 补充需求底部抽屉（替代 Editable Modal） -->
+    <view
+      class="sheet-mask"
+      wx:if="{{capabilities.manageActivities && supplementSheetOpen}}"
+      bindtap="onCloseSupplement"
+    >
+      <view class="sheet-panel" catchtap="noop">
+        <view class="sheet-handle"></view>
+        <view class="sheet-header">
+          <view class="sheet-title">补充需求 · {{supplementActivityName}}</view>
+          <button class="sheet-close" disabled="{{sheetSubmitting}}" bindtap="onCloseSupplement"
+            >关闭</button
+          >
+        </view>
+        <scroll-view class="sheet-body" scroll-y="true">
+          <view class="note-panel">为已关闭活动录入追加影像需求；原活动及已完成任务保持不变。</view>
+          <view class="field">
+            <view class="field-label">补充需求说明<text class="field-note">必填</text></view>
+            <textarea
+              class="input textarea"
+              placeholder="例如需补拍获奖大合照与活动花絮精修"
+              value="{{supplementRequirement}}"
+              bindinput="onSupplementInput"
+            />
+          </view>
+        </scroll-view>
+        <view class="sheet-footer">
+          <button
+            class="btn"
+            type="primary"
+            loading="{{sheetSubmitting}}"
+            disabled="{{sheetSubmitting}}"
+            bindtap="onConfirmSupplement"
+          >
+            提交补充需求
+          </button>
+        </view>
+      </view>
+    </view>
+
+    <!-- 取消活动底部抽屉（替代 Editable Modal） -->
+    <view
+      class="sheet-mask"
+      wx:if="{{capabilities.manageActivities && cancelSheetOpen}}"
+      bindtap="onCloseCancel"
+    >
+      <view class="sheet-panel" catchtap="noop">
+        <view class="sheet-handle"></view>
+        <view class="sheet-header">
+          <view class="sheet-title">取消活动 · {{cancelActivityName}}</view>
+          <button class="sheet-close" disabled="{{sheetSubmitting}}" bindtap="onCloseCancel"
+            >关闭</button
+          >
+        </view>
+        <scroll-view class="sheet-body" scroll-y="true">
+          <view class="warn-panel">取消后不可恢复，未完成拍摄任务将同步停止，已认领人员占位释放。</view>
+          <view class="field">
+            <view class="field-label">快捷原因</view>
+            <view class="chip-group">
+              <view
+                class="chip {{cancelReason === item ? 'active' : ''}}"
+                wx:for="{{cancelPresets}}"
+                wx:key="*this"
+                data-text="{{item}}"
+                bindtap="onPickCancelPreset"
+              >
+                {{item}}
+              </view>
+            </view>
+          </view>
+          <view class="field">
+            <view class="field-label">取消原因<text class="field-note">选填</text></view>
+            <textarea
+              class="input textarea"
+              placeholder="说明活动取消的原因（将通知相关协作人员）"
+              value="{{cancelReason}}"
+              bindinput="onCancelReasonInput"
+            />
+          </view>
+        </scroll-view>
+        <view class="sheet-footer">
+          <button
+            class="btn btn-danger"
+            loading="{{sheetSubmitting}}"
+            disabled="{{sheetSubmitting}}"
+            bindtap="onConfirmCancel"
+          >
+            确认取消活动
           </button>
         </view>
       </view>

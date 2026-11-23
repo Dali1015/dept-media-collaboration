@@ -29,6 +29,10 @@
   line-height: 1;
   flex-shrink: 0;
 }
+.month-bar .month-nav-btn.disabled {
+  opacity: 0.28;
+  background: transparent;
+}
 .month-picker {
   flex: 1;
   min-width: 0;
@@ -49,7 +53,7 @@
   font-size: 21rpx;
 }
 .completion-card {
-  padding: 36rpx 34rpx;
+  padding: 34rpx 34rpx 32rpx;
 }
 .completion-heading {
   display: flex;
@@ -57,14 +61,24 @@
   justify-content: space-between;
   gap: 16rpx;
 }
+.completion-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24rpx;
+  margin: 16rpx 0 22rpx;
+}
+.completion-left {
+  flex: 1;
+  min-width: 0;
+}
 .metric-kicker {
   font-size: 25rpx;
   font-weight: 500;
   color: var(--label-secondary);
 }
 .rate-number {
-  margin: 18rpx 0 6rpx;
-  font-size: 100rpx;
+  font-size: 92rpx;
   font-weight: 700;
   letter-spacing: -4rpx;
   line-height: 1.05;
@@ -73,15 +87,55 @@
 }
 .percent {
   margin-left: 8rpx;
-  font-size: 42rpx;
+  font-size: 40rpx;
   font-weight: 500;
   letter-spacing: 0;
   color: var(--label-tertiary);
 }
 .rate-desc {
-  margin: 10rpx 0 26rpx;
+  margin-top: 8rpx;
   font-size: 24rpx;
   color: var(--label-secondary);
+}
+.delta-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 10rpx;
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  font-size: 21rpx;
+  font-weight: 600;
+  background: var(--surface-secondary);
+  color: var(--label-secondary);
+}
+.delta-pill.up {
+  background: var(--success-soft);
+  color: var(--success);
+}
+.delta-pill.down {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.ring-gauge {
+  width: 144rpx;
+  height: 144rpx;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.ring-inner {
+  width: 112rpx;
+  height: 112rpx;
+  border-radius: 50%;
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 27rpx;
+  font-weight: 700;
+  color: var(--label);
 }
 .rate-track {
   height: 14rpx;
@@ -94,6 +148,51 @@
   border-radius: 999rpx;
   background: linear-gradient(90deg, var(--accent), var(--success));
   transition: width 0.3s ease;
+}
+/* 近 6 个月趋势柱状图 */
+.trend-card {
+  padding: 26rpx 24rpx 22rpx;
+}
+.trend-cols {
+  display: flex;
+  align-items: flex-end;
+  gap: 12rpx;
+  height: 180rpx;
+}
+.trend-col {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+}
+.trend-val {
+  font-size: 21rpx;
+  color: var(--label-secondary);
+  margin-bottom: 8rpx;
+}
+.trend-bar-wrap {
+  width: 100%;
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.trend-bar {
+  width: 34rpx;
+  border-radius: 12rpx 12rpx 8rpx 8rpx;
+  background: var(--accent-soft);
+  min-height: 8rpx;
+}
+.trend-bar.current {
+  background: var(--accent);
+}
+.trend-lbl {
+  margin-top: 10rpx;
+  font-size: 21rpx;
+  color: var(--label-tertiary);
 }
 .stats {
   display: flex;
@@ -195,4 +294,77 @@
   font-weight: 400;
   margin-left: 14rpx;
   color: var(--label-secondary);
+}
+/* 干事个人影像成长档案 */
+.archive-kpis {
+  display: flex;
+  gap: 14rpx;
+  margin-top: 22rpx;
+}
+.archive-kpi {
+  flex: 1;
+  min-width: 0;
+  padding: 18rpx 14rpx;
+  border-radius: 22rpx;
+  background: var(--surface-subtle);
+  text-align: center;
+}
+.archive-kpi-val {
+  font-size: 38rpx;
+  font-weight: 700;
+  color: var(--label);
+}
+.archive-kpi-label {
+  margin-top: 4rpx;
+  font-size: 21rpx;
+  color: var(--label-secondary);
+}
+.badge-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14rpx;
+}
+.honor-chip {
+  flex: 1 1 calc(50% - 10rpx);
+  min-width: 0;
+  padding: 18rpx 20rpx;
+  border-radius: 22rpx;
+  background: var(--surface-tinted);
+}
+.honor-title {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: var(--accent);
+}
+.honor-desc {
+  margin-top: 4rpx;
+  font-size: 21rpx;
+  color: var(--label-secondary);
+  line-height: 1.45;
+}
+.dist-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 12rpx 0;
+}
+.dist-label {
+  width: 112rpx;
+  font-size: 24rpx;
+  color: var(--label);
+  flex-shrink: 0;
+}
+.dist-track {
+  flex: 1;
+}
+.dist-val {
+  width: 48rpx;
+  text-align: right;
+  font-size: 24rpx;
+  color: var(--label-secondary);
+}
+.brief-btn {
+  margin-top: 0;
+  margin-bottom: 24rpx;
+  color: var(--accent);
 }

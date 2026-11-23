@@ -13,7 +13,9 @@ const {
   TASK_EXEC,
   ACTIVITY_REVIEW,
   ACTIVITY_CLOSE,
-  PARTICIPANT_STATE
+  PARTICIPANT_STATE,
+  EXIT_STATUS,
+  SUBMISSION_STATUS
 } = require('./shared/constants');
 const { participantId, checkStateId } = require('./shared/ids');
 const { writeAudit } = require('./shared/audit');
@@ -309,7 +311,9 @@ const actions = {
     const snapshot = await store.get('taskGuidanceSnapshots', taskId);
     const roles = ctx.roles || [];
     const isDirector = roles.indexOf('image_director') >= 0;
-    const isOffice = !isDirector && roles.indexOf('admin_department') >= 0;
+    const hasOffice = roles.indexOf('admin_department') >= 0;
+    const isOffice = !isDirector && hasOffice;
+    const isStaff = roles.indexOf('image_staff') >= 0;
 
     const ownParticipants = await store.find('taskParticipants', {
       taskId,
@@ -324,18 +328,20 @@ const actions = {
     }
 
     const active = ownParticipants.find((p) => p.state === PARTICIPANT_STATE.ACTIVE);
-    const editable = !!(
-      active &&
-      task.publishStatus === TASK_PUBLISH.PUBLISHED &&
-      task.status !== TASK_EXEC.DONE &&
+    const open = !!(
       activity &&
       activity.reviewStatus === ACTIVITY_REVIEW.ACCEPTED &&
       activity.closeStatus === ACTIVITY_CLOSE.OPEN
     );
+    const published = task.publishStatus === TASK_PUBLISH.PUBLISHED;
+    const taskEditable = open && published && task.status !== TASK_EXEC.DONE;
+    const editable = !!(active && taskEditable);
 
-    const [members, activeParts] = await Promise.all([
+    const [members, activeParts, pendingExits, taskSubs] = await Promise.all([
       store.find('members', {}),
-      store.find('taskParticipants', { taskId, state: PARTICIPANT_STATE.ACTIVE })
+      store.find('taskParticipants', { taskId, state: PARTICIPANT_STATE.ACTIVE }),
+      store.find('exitRequests', { taskId, status: EXIT_STATUS.PENDING }),
+      store.find('submissions', { taskId })
     ]);
     const memberMap = {};
     members.forEach((m) => {
@@ -345,6 +351,44 @@ const actions = {
       ? task.activeParticipantMemberIds
       : activeParts.map((p) => p.memberId);
 
+    let latestReturnReason = '';
+    if (task.status === TASK_EXEC.RETURNED) {
+      const returnedFinals = (taskSubs || [])
+        .filter((s) => s.submittedById && s.status === SUBMISSION_STATUS.RETURNED)
+        .sort((a, b) => (b.version || 0) - (a.version || 0));
+      const latestRet = returnedFinals[0];
+      if (latestRet) {
+        if (latestRet.reviewReason) {
+          latestReturnReason = latestRet.reviewReason;
+        } else if (isDirector) {
+          const tr = await store.findOne('teacherReviews', { submissionId: latestRet._id });
+          latestReturnReason = (tr && tr.basis) || '老师终审未通过，请结合意见修改后重新提交';
+        } else {
+          latestReturnReason = '老师终审未通过，请结合负责人意见修改后重新提交';
+        }
+      }
+    }
+
+    const owner = !!(active && task.deliverOwnerId === ctx.memberId);
+    const hasPendingExit = (pendingExits || []).some((r) => r.memberId === ctx.memberId);
+    const viewer = {
+      isParticipant: !!active,
+      isDeliverOwner: owner,
+      canClaim:
+        isStaff &&
+        taskEditable &&
+        task.mode === TASK_MODE.OPEN_CLAIM &&
+        !active &&
+        activeIds.length < task.quota,
+      canRequestExit: isStaff && !!active && taskEditable && !hasPendingExit,
+      canExecute: isStaff && !!active && taskEditable,
+      canUpdateStatus: isStaff && owner && taskEditable,
+      canFinalSubmit: isStaff && owner && taskEditable,
+      canAssign: isDirector && taskEditable,
+      canReviewExit: isDirector,
+      pendingExitCount: isDirector ? (pendingExits || []).length : 0
+    };
+
     const result = {
       applicable: isApplicable(task),
       readOnly: !editable,
@@ -353,9 +397,18 @@ const actions = {
       activityName: activity ? activity.name || '' : '',
       activityTime: activity ? activity.time || '' : '',
       activityPlace: activity ? activity.place || '' : '',
+      activityShootingFocus: activity ? activity.shootingFocus || '' : '',
+      activityMediaRequirement: activity ? activity.mediaRequirement || '' : '',
+      activityDeliverDeadline:
+        (isDirector || hasOffice) && activity ? activity.deliverDeadline || '' : '',
+      activityCloseStatus: activity
+        ? activity.closeStatus || ACTIVITY_CLOSE.OPEN
+        : ACTIVITY_CLOSE.OPEN,
       deliverOwnerName: task.deliverOwnerId ? memberMap[task.deliverOwnerId] || '' : '',
       activeCount: activeIds.length,
       participantNames: activeIds.map((id) => memberMap[id]).filter(Boolean),
+      latestReturnReason,
+      viewer,
       snapshot: snapshot ? cropDoc(ctx.roles, OBJECTS.GUIDANCE_SNAPSHOT, snapshot) : null
     };
 

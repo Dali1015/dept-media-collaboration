@@ -112,7 +112,13 @@ test('US2：管理员退回后，申请人看到原因并重新提交新轮次',
   const admin = pageAt('admin/admin');
   await admin.onShow();
   admin.onRejectApplication({ currentTarget: { dataset: { id: admin.data.applications[0]._id } } });
-  await Promise.all(dialogs);
+  expect(admin.data.rejectAppSheetOpen).toBe(true);
+  expect(admin.data.rejectAppReason).toBe('');
+  await admin.onConfirmRejectApp();
+  expect(admin.data.applications).toHaveLength(1);
+  admin.onRejectAppReasonInput(change('请填写真实姓名'));
+  await admin.onConfirmRejectApp();
+  expect(admin.data.rejectAppSheetOpen).toBe(false);
   expect(admin.data.applications).toHaveLength(0);
   actor = 'applicant';
   await login.onRefresh();

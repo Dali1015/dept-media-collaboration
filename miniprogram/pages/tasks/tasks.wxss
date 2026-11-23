@@ -180,3 +180,10 @@
   border-radius: 24rpx;
   background: var(--surface-subtle);
 }
+.upcoming-banner {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.upcoming-dot {
+  background: var(--accent);
+}
