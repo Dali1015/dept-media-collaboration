@@ -66,3 +66,34 @@ npm run format:check
 使用当前实际目录 `/Users/xiaoma/Documents/Project/01部门对接微信小程序` 与已有 Node 运行时，完成 56 套件 / 717 项全量测试、ESLint 与 Prettier 检查。初次失败的加入申请退回测试仍假设旧 editable Modal；已改为打开 Sheet、校验空原因不退回、输入原因、确认退回，再验证申请人看到原因并提交新轮次，完整业务断言保留。三个格式问题已修复。
 
 日历翻月与名额步进控件沿用 008 默认按钮宽度兼容约束。当前仅完成源码检查与修正；固定提交、构建、云端更新和工具内验证的最终结果将在执行后补记，未执行项不宣称通过。
+
+
+## 本轮最终执行结果（2026-11-23）
+
+- 单独提交 main：b8dcb6eec878e6699f9ec44af6b134bdddb64c46，包含 Antigravity 前后端、4 个工具模块、009 规格、测试与本轮修正；其他既有整理未混入，未推送。
+- 固定构建：build/production/prod-20261123-095524-b8dcb6ee/；artifactHash：71a1de4d2053995f5ae6ca33644a636dc253b2fa7bc989157d833a363ed58a80。部署前后完整性通过，本机前后端目录均指向此构建。
+- 56 套件 / 717 项 Jest、ESLint、Prettier 通过，208 份 shared 副本正常同步，_shared 源未改变。全局 app.wxss 与 11 页 WXML/WXSS 共 23 项微信编译成功。
+
+### 获准云端操作
+
+用户明确批准 b8dcb6e 到现有 Production（dept-media-collaboration-d063585），仅更新 activity/task/delivery/guidance/stat 的 5 个 logic.js 及 13 个 shared/build-target.json。部署前下载 13 函数，比对差异仅上述 18 文件；逐个增量部署成功。先业务文件再版本标记，config 标记最后更新，随后重新编译客户端。
+
+部署后再次下载全部函数，排除 node_modules 后所有代码文件均与构建一致。本机账本位于 Git 忽略的 config/deploy-ledger.local/prod-20261123-095524-b8dcb6ee*.json。不传变量、触发器、依赖安装或资源修改参数，不改集合、索引、成员权限和云配置。
+
+### 开发者工具复核（实际执行）
+
+Stable 2.02.2609250、基础库 2.32.3，使用现有已登录兼任角色成员，没有伪造或更改授权。确认 Production / ok=true / offline=false，页面 sessionReady=true / accessAllowed=true。
+
+1. 活动首页及活动、任务、通知、统计、成员的新底栏顺序正常；日期卡片和 latestDecision 字段已加载。
+2. 日历切换后生成 42 格，七列对齐、活动圆点与翻月按钮显示正常。
+3. 新建活动仅本地解析虚构群通知：名称、2026-11-24 14:30、报告厅、校团委、会议论坛、现场照片均正确回填。未保存，随后清空表单。
+4. 统计 hasStats=true、trendBars.length=6、personalArchive 存在，完成率环图、趋势柱图和双列卡片显示正常。
+5. 从已有活动打开新任务 Sheet：类别/模式胶囊、名额步进器和底部按钮显示正常，quota=1；列表有 activityTime、contributionCount。随后关闭空表单，未创建或发布任务。
+6. 已有任务详情加载成功，4 步流程、viewer、活动需求字段及受权限约束的操作栏存在。未认领、退出、交付或修改状态。
+7. 控制台按 error/exception/failed/ENV_ 筛查无命中，不将其描述为平台零警告。最后回到活动首页。
+
+### 清理与未执行项
+
+只保留本轮最新构建；原 prod-20261122-205508-4b2823ba、本轮临时云端下载、截图和临时排查文件已清理。上文只保留真实执行结果，不将临时文件作为现存证据。回退需从相应提交重新构建核对。
+
+本轮未上传手机体验版，手机 1.0.1 仍是前一版；未提交审核或正式发布。未执行手机真机、其他角色实机切换、深色/窄屏与全量业务写入验收；未手工创建或清理业务数据。
